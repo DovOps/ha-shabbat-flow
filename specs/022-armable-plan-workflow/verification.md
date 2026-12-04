@@ -14,3 +14,9 @@ Stages 2–4 remain pending: evidence reuse/invalidation, unattended ownership r
 ## 0.22.3 deployment
 
 Package checksum and all 77 installed files verified. Four Shabbat Flow storage files were byte-identical immediately after installation; prior integration and stores backed up on-host. Preflight found no armed/control or active rehearsal, and observation was scheduled rather than running. One HA restart loaded the versioned panel. The planner overview then showed the same scheduled observation and no active/pending control; the new grouped action drawer rendered. No draft was saved, observation modified or control armed. Physical phone acceptance and stages 2–4 remain pending.
+
+## Stage 2 preview-first review
+
+AW-FR-011 regression coverage verifies that only eligible devices with scheduled events are bulk-selected, idle devices are shown separately, and questions appear once per source with fields for selected devices. The fictional approval request retains its exact device IDs, verification notes, source/device answers, and exclusion acknowledgment. Approval and arming remain separate.
+
+Verified 94 core tests and 73 web tests. Repository hygiene, generated HA asset consistency and whitespace checks passed. A Chromium fixture at 360 CSS pixels verified keyboard selection and opening an automation disclosure in English and Hebrew RTL. Live Home Assistant and the HA compatibility matrix were outside this frontend checkpoint. Backend conflict analysis, reusable qualification evidence, and deployment remain pending.

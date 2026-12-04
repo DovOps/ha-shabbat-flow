@@ -3,6 +3,7 @@
 - [x] Stage 1: collapsible mobile toolbar and grouped actions.
 - [x] Stage 1: read-only status overview and compact next-action summaries.
 - [x] Stage 1: tests, EN/HE mobile review and documentation checkpoint.
+- [x] Stage 2: preview-first device selection and grouped automation questions.
 - [ ] Stage 2: rehearsal evidence reuse and validity checks.
 - [ ] Stage 2: target-aware scheduled conflict review and readiness checklist.
 - [ ] Stage 2: frozen plan view and authoritative draft difference indicator.

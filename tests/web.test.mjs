@@ -703,6 +703,71 @@ test('away defaults meals and returning home asks fresh choices',()=>{
  assert.deepEqual(Object.keys(executionWords.en).sort(),Object.keys(executionWords.he).sort());
 });
 
+test('scheduled review leads with preview devices and groups ownership answers without changing approval',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/execution.mjs',import.meta.url),'utf8')
+  .replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(){}
+ }
+ const root=new Element('section'),calls=[];
+ const all=node=>[node,...node.children.flatMap(all)];
+ const event={utc:'2027-01-08T21:00:00Z',action:{state:'off'}};
+ const load=(id,first_event,reasons=[])=>({
+  physical_id:id,entity_id:'light.'+id,name:{en:id,he:id},first_event,last_event:first_event,reasons,writers:[]
+ });
+ const report={
+  has_home:true,start:event.utc,end:event.utc,deadline:event.utc,review_digest:'reviewed',
+  loads:[load('selected',event),load('deselected',event),load('blocked',event,['execute_writer']),load('unused',null)],
+  unknown_sources:[{id:'automation.unresolved',name:'Unresolved fixture'}]
+ };
+ const request=async(_,options)=>{
+  const body=options&&JSON.parse(options.body);
+  if(body)calls.push(body);
+  return {ok:true,json:async()=>body?.op==='review'?report:{runs:[]}};
+ };
+ const bundle={plan:{snapshot:{timezone:'UTC'}}};
+ const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
+  crypto:{randomUUID:()=>'fictional-request'},bundle};
+ runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en'});",context);
+ const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
+ await button('review').onclick();
+ const checkbox=id=>all(root).find(node=>node.tag==='label'&&node.children.some(child=>child.textContent===`Include: ${id} · light.${id}`))?.children[0];
+ assert.equal(checkbox('unused'),undefined);
+ assert.ok(all(root).some(node=>node.tag==='summary'&&node.textContent==='Devices with no scheduled actions (1)'));
+ const automationDisclosures=all(root).filter(node=>node.tag==='details'&&node.children[0].textContent==='Unresolved fixture');
+ assert.equal(automationDisclosures.length,1);
+ const questionRows=automationDisclosures[0].children.filter(node=>node.tag==='label');
+ assert.equal(questionRows.length,2);
+ assert.ok(questionRows.every(node=>node.hidden));
+ button('select_all').onclick();
+ assert.ok(checkbox('selected').checked&&checkbox('deselected').checked);
+ assert.ok(checkbox('blocked').disabled&&!checkbox('blocked').checked);
+ assert.ok(questionRows.every(node=>!node.hidden));
+ button('clear_all').onclick();
+ assert.ok(questionRows.every(node=>node.hidden));
+ checkbox('selected').checked=true;
+ checkbox('selected').onchange();
+ assert.equal(questionRows[0].hidden,false);
+ assert.equal(questionRows[1].hidden,true);
+ const deviceCard=all(root).find(node=>node.children.some(child=>child.children.includes(checkbox('selected'))));
+ all(deviceCard).find(node=>node.tag==='textarea').value='Fictional On/Off test';
+ questionRows[0].children.find(node=>node.tag==='textarea').value='Fictional source explanation';
+ all(root).find(node=>node.tag==='label'&&node.children.some(child=>child.textContent===executionWords.en.exclusions)).children[0].checked=true;
+ await button('approve').onclick();
+ const approval=calls.at(-1);
+ assert.equal(approval.op,'approve');
+ assert.deepEqual(approval.included,['selected']);
+ assert.deepEqual(approval.qualifications,{selected:'Fictional On/Off test'});
+ assert.deepEqual(approval.attestations,{'automation.unresolved|selected':'Fictional source explanation'});
+ assert.equal(approval.acknowledge_exclusions,true);
+ assert.equal(approval.review_digest,'reviewed');
+ assert.ok(!calls.some(call=>call.op==='arm'));
+});
+
 const {rehearsalWords}=await import('../src/shabbat_flow/web/rehearsal.mjs');
 test('rehearsal strings cover both default languages and keep explicit control boundaries',()=>{
  assert.deepEqual(Object.keys(rehearsalWords.en).sort(),Object.keys(rehearsalWords.he).sort());

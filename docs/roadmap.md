@@ -148,3 +148,7 @@ AW-FR-001–004 and applicable AW-NFR-001/002/004 are implemented and locally ve
 
 
 Stage 1 deployed as 0.22.3 after owner authorization: 77 installed files verified, four stores unchanged during installation, on-host backup and one HA restart. Installed planner shows the same scheduled observation and no active/pending control. No household settings, observation or activation changed. Later stages remain pending.
+
+## Feature 022 — preview-first scheduled review
+
+AW-FR-011 groups the lighting pilot review around devices with preview events. Eligible devices support bulk selection, devices without events appear in a collapsed list, and automation questions are grouped by source. The current approval payload and server validation still require answers for each selected device. Target-aware conflict review and rehearsal evidence reuse are pending. This change is tested locally and awaits deployment.
