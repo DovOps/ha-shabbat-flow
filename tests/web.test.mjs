@@ -703,7 +703,7 @@ test('away defaults meals and returning home asks fresh choices',()=>{
  assert.deepEqual(Object.keys(executionWords.en).sort(),Object.keys(executionWords.he).sort());
 });
 
-test('scheduled review leads with preview devices and groups ownership answers without changing approval',async()=>{
+test('executable preview arms its exact displayed events with one click and no consent form',async()=>{
  const {runInNewContext}=await import('node:vm');
  const source=fs.readFileSync(new URL('../src/shabbat_flow/web/execution.mjs',import.meta.url),'utf8')
   .replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
@@ -722,12 +722,13 @@ test('scheduled review leads with preview devices and groups ownership answers w
  const report={
   has_home:true,start:event.utc,end:event.utc,deadline:event.utc,review_digest:'reviewed',
   loads:[load('selected',event),load('deselected',event),load('blocked',event,['execute_writer']),load('unused',null)],
+  events:[{...event,physical_id:'selected'},{...event,physical_id:'deselected'}],
   unknown_sources:[{id:'automation.unresolved',name:'Unresolved fixture'}]
  };
  const request=async(_,options)=>{
   const body=options&&JSON.parse(options.body);
   if(body)calls.push(body);
-  return {ok:true,json:async()=>body?.op==='review'?report:{runs:[]}};
+  return {ok:true,json:async()=>body?.op==='readiness'?report:body?.op==='activate'?{status:'armed',included:body.included}:{runs:[]}};
  };
  const bundle={plan:{snapshot:{timezone:'UTC'}}};
  const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
@@ -735,37 +736,16 @@ test('scheduled review leads with preview devices and groups ownership answers w
  runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en'});",context);
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
- const checkbox=id=>all(root).find(node=>node.tag==='label'&&node.children.some(child=>child.textContent===`Include: ${id} · light.${id}`))?.children[0];
- assert.equal(checkbox('unused'),undefined);
- assert.ok(all(root).some(node=>node.tag==='summary'&&node.textContent==='Devices with no scheduled actions (1)'));
- const automationDisclosures=all(root).filter(node=>node.tag==='details'&&node.children[0].textContent==='Unresolved fixture');
- assert.equal(automationDisclosures.length,1);
- const questionRows=automationDisclosures[0].children.filter(node=>node.tag==='label');
- assert.equal(questionRows.length,2);
- assert.ok(questionRows.every(node=>node.hidden));
- button('select_all').onclick();
- assert.ok(checkbox('selected').checked&&checkbox('deselected').checked);
- assert.ok(checkbox('blocked').disabled&&!checkbox('blocked').checked);
- assert.ok(questionRows.every(node=>!node.hidden));
- button('clear_all').onclick();
- assert.ok(questionRows.every(node=>node.hidden));
- checkbox('selected').checked=true;
- checkbox('selected').onchange();
- assert.equal(questionRows[0].hidden,false);
- assert.equal(questionRows[1].hidden,true);
- const deviceCard=all(root).find(node=>node.children.some(child=>child.children.includes(checkbox('selected'))));
- all(deviceCard).find(node=>node.tag==='textarea').value='Fictional On/Off test';
- questionRows[0].children.find(node=>node.tag==='textarea').value='Fictional source explanation';
- all(root).find(node=>node.tag==='label'&&node.children.some(child=>child.textContent===executionWords.en.exclusions)).children[0].checked=true;
- await button('approve').onclick();
- const approval=calls.at(-1);
- assert.equal(approval.op,'approve');
- assert.deepEqual(approval.included,['selected']);
- assert.deepEqual(approval.qualifications,{selected:'Fictional On/Off test'});
- assert.deepEqual(approval.attestations,{'automation.unresolved|selected':'Fictional source explanation'});
- assert.equal(approval.acknowledge_exclusions,true);
- assert.equal(approval.review_digest,'reviewed');
- assert.ok(!calls.some(call=>call.op==='arm'));
+ assert.ok(!all(root).some(node=>node.tag==='textarea'||node.tag==='input'));
+ assert.ok(all(root).some(node=>node.textContent?.includes('Existing automation')||node.textContent?.includes('existing automation')));
+ const timeline=all(root).find(node=>node.tag==='ol');
+ assert.equal(timeline.children.length,2);
+ assert.equal(button('arm').disabled,false);
+ await button('arm').onclick();
+ const activation=calls.at(-1);
+ assert.equal(activation.op,'activate');assert.deepEqual(activation.included,['selected','deselected']);assert.equal(activation.confirmed,true);
+ assert.ok(!calls.some(call=>call.op==='approve'||call.op==='arm'));
+ assert.ok(all(root).some(node=>node.textContent===executionWords.en.armed));
 });
 
 const {rehearsalWords}=await import('../src/shabbat_flow/web/rehearsal.mjs');

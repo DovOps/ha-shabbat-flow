@@ -214,3 +214,153 @@ async def test_status_overview_is_admin_read_only_and_skips_inventory_discovery(
     assert data['study_sources']=={} and data['weather_sources']==[]
     assert data['execution']['runs'][0]['status']=='approved'
     assert not c
+
+
+def recorded_tests(hass, report, physical, now):
+    rehearsal = hass.data['shabbat_flow']['rehearsal']
+    rehearsal.data['runs'] = {
+        'fictional-proof': {'id': 'fictional-proof', 'status': 'completed',
+            'mapping': {physical: deepcopy(report['mapping'][physical])},
+            'contracts': {physical: {'domain': 'light', 'settings': {}}},
+            'ledger': {action: {'physical_id': physical, 'wanted': action,
+                'status': 'confirmed', 'context_id': 'fixture-context',
+                'confirmed_at': now.isoformat()} for action in ('on', 'off')}}}
+    return rehearsal.data['runs']['fictional-proof']
+
+
+@pytest.mark.asyncio
+async def test_readiness_reuses_both_tests_and_one_confirmation_arms(host, monkeypatch):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    assert 'execute_test_missing' in (await x.readiness(b,now))['loads'][0]['reasons']
+    recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    assert not ready['loads'][0]['reasons']
+    assert set(ready['loads'][0]['test_evidence'])=={'on','off'}
+    with pytest.raises(ValueError,match='execute_exclusions'):
+        await x.activate(b,[p],ready['review_digest'],'activation-fixture','owner',False,now)
+    assert not x.data['runs'] and not c
+    run=await x.activate(b,[p],ready['review_digest'],'activation-fixture','owner',True,now)
+    assert run['status']=='armed' and not c
+    again=await x.activate(b,[p],ready['review_digest'],'activation-fixture','owner',True,now)
+    assert again==run and len(x.data['runs'])==1
+    assert len(hass.data['shabbat_flow']['observer'].data['runs'])==1
+    with pytest.raises(ValueError,match='execute_stale'):
+        await x.activate(b,[p],'changed-review','activation-fixture','owner',True,now)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('change',['missing_off','uncertain','already_correct','interrupted','expired','future','mapping','settings','store','writer','unknown'])
+async def test_readiness_excludes_unproven_or_conflicted_devices(host,monkeypatch,change):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    run=recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    if change=='missing_off':del run['ledger']['off']
+    if change in ('uncertain','already_correct'):run['ledger']['off']['status']=change
+    if change=='interrupted':run['status']='interrupted'
+    if change=='expired':run['ledger']['off']['confirmed_at']=(now-timedelta(days=91)).isoformat()
+    if change=='future':run['ledger']['off']['confirmed_at']=(now+timedelta(days=1)).isoformat()
+    if change=='mapping':run['mapping'][p]['registry_id']='changed'
+    if change=='settings':run['contracts'][p]['settings']={'temperature':20}
+    if change=='store':hass.data['shabbat_flow']['rehearsal'].error='execute_store'
+    if change in ('writer','unknown'):
+        raw={'actions':[{'action':'light.turn_on','target':{'entity_id':e.entity_id}}] if change=='writer' else [{'action':'script.unresolved'}]}
+        hass.states.async_set('automation.fixture','on')
+        hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
+    changed=await x.readiness(b,now)
+    assert changed['loads'][0]['reasons']
+    with pytest.raises(ValueError,match='execute_stale'):
+        await x.activate(b,[p],ready['review_digest'],'changed-fixture','owner',True,now)
+    with pytest.raises(ValueError,match='execute_blocked'):
+        await x.activate(b,[p],changed['review_digest'],'blocked-fixture','owner',True,now)
+    assert not c and not x.data['runs']
+
+
+@pytest.mark.asyncio
+async def test_activation_failure_remains_unarmed_and_retry_reuses_approval(host,monkeypatch):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    original=x.arm
+    async def fail(*args,**kwargs):raise ValueError('execute_overlap')
+    monkeypatch.setattr(x,'arm',fail)
+    with pytest.raises(ValueError,match='execute_overlap'):
+        await x.activate(b,[p],ready['review_digest'],'retry-fixture','owner',True,now)
+    assert len(x.data['runs'])==1
+    assert next(iter(x.data['runs'].values()))['status']=='approved'
+    assert not c
+    monkeypatch.setattr(x,'arm',original)
+    run=await x.activate(b,[p],ready['review_digest'],'retry-fixture','owner',True,now)
+    assert run['status']=='armed' and len(x.data['runs'])==1 and not c
+
+
+@pytest.mark.asyncio
+async def test_activation_api_is_admin_only_and_cannot_accept_forged_proof(host,monkeypatch):
+    from aiohttp import web
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    view=ExecutionView(hass)
+    payload={'op':'activate','bundle':b,'included':[p],'review_digest':'invented','request_id':'fixture-api','confirmed':True}
+    with pytest.raises(web.HTTPForbidden):
+        await view.post(Request(json.dumps(payload).encode(),admin=False))
+    result=decoded(await view.post(Request(json.dumps(payload).encode())))
+    assert result['error']=='execute_stale' and not c and not x.data['runs']
+
+
+@pytest.mark.asyncio
+async def test_exact_preview_survives_drift_and_runs_next_transition(host,monkeypatch):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    r=await x.activate(b,[p],ready['review_digest'],'sequential-fixture','owner',True,now)
+    assert r['events']==ready['events'] and r['execution_policy']=='scheduled_transitions'
+    assert load_store(x.path)['runs'][r['id']]['events']==ready['events']
+    first,second=r['events'][:2]
+    hass.states.async_set(e.entity_id,first['action']['state'])
+    await x.tick(instant(first['utc']))
+    opposite='off' if first['action']['state']=='on' else 'on'
+    hass.states.async_set(e.entity_id,opposite)
+    await x.tick(instant(first['utc'])+timedelta(seconds=5))
+    current=x.data['runs'][r['id']]
+    assert not current['blocked'] and p in current['deviations'] and not c
+    # The next event still dispatches, even after a manual/other-controller deviation.
+    hass.states.async_set(e.entity_id,'on' if second['action']['state']=='off' else 'off')
+    await x.tick(instant(second['utc']))
+    await x.tick(instant(second['utc'])+timedelta(seconds=1))
+    assert len(c)==1 and x.data['runs'][r['id']]['ledger'][second['id']]['status']=='confirmed'
+    assert not x.data['runs'][r['id']]['blocked']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('relevant',[False,True])
+async def test_new_run_ownership_change_is_target_specific(host,monkeypatch,relevant):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    r=await x.activate(b,[p],ready['review_digest'],'scope-fixture','owner',True,now)
+    raw={'actions':[{'action':'light.turn_on','target':{'entity_id':e.entity_id if relevant else 'light.other_fixture'}}]}
+    hass.states.async_set('light.other_fixture','off')
+    hass.states.async_set('automation.fixture','on')
+    hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
+    first=r['events'][0];hass.states.async_set(e.entity_id,'off' if first['action']['state']=='on' else 'on')
+    await x.tick(instant(first['utc']))
+    assert bool(x.data['runs'][r['id']]['blocked']) is relevant
+    assert len(c)==(0 if relevant else 1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind',['unrelated','relevant','cycle','missing','template'])
+async def test_bounded_script_scope(host,monkeypatch,kind):
+    hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
+    hass.states.async_set('light.other_fixture','off')
+    raw={'actions':[{'action':'script.fixture'}]}
+    sequence=[{'action':'light.turn_on','target':{'entity_id':e.entity_id if kind=='relevant' else 'light.other_fixture'}}]
+    if kind=='cycle':sequence=[{'action':'script.fixture'}]
+    if kind=='template':sequence=[{'action':'light.turn_on','target':{'entity_id':'{{ target }}'}}]
+    hass.data['script']=SimpleNamespace(get_entity=lambda sid:None if kind=='missing' else SimpleNamespace(raw_config={'sequence':sequence}))
+    hass.states.async_set('automation.fixture','on')
+    hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
+    recorded_tests(hass,report,p,now)
+    ready=await x.readiness(b,now)
+    reasons=ready['loads'][0]['reasons']
+    assert bool(reasons)==(kind!='unrelated')
+    assert bool(ready['events'])==(kind=='unrelated')
+    assert not c

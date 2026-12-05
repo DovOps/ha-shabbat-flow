@@ -15,7 +15,7 @@ import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
 import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
 const householdMode=new URLSearchParams(location.search).get('household')==='1';
-let observationPrint=null,flexInventory=null,operationalStatus=null;
+let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,flowStep='plan';
 let bundle,initial,catalogs,result=null,revision=0,lastMessage=null,activeDay=null,pendingCopy=null,calendarData=null;
 const draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
 const $=id=>document.getElementById(id);
@@ -24,7 +24,7 @@ const t=key=>translate(catalogs,lang(),key);
 function node(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;}
 function message(key,error=false){lastMessage={key,error};$('status').textContent=t(key);$('status').className=error?'error':'';}
 function error(error){const key='error_'+error.message;message(Object.hasOwn(catalogs[lang()],key)?key:'error_internal',true);}
-function changed(){pendingCopy=null;revision++;result=null;$('export').disabled=true;$('export-pdf').disabled=true;$('print-report').replaceChildren();$('timeline').replaceChildren();message('period_dirty');workflow();}
+function changed(){executionUI?.invalidate();pendingCopy=null;revision++;result=null;$('export').disabled=true;$('export-pdf').disabled=true;$('print-report').replaceChildren();$('timeline').replaceChildren();message('period_dirty');workflow();}
 function button(key,fn){const n=node('button',t(key));n.type='button';n.addEventListener('click',fn);return n;}
 function field(key,value,fn,options,sourceRole){
   const label=node('label',undefined,'field');label.append(node('span',t(key)));
@@ -93,6 +93,22 @@ function dayLabel(segment,index){
   catch{return `${t('period_day')} ${index+1}`;}
 }
 function openAdvanced(){const details=$('advanced-setup');details.open=true;details.scrollIntoView({block:'start',behavior:'smooth'});details.querySelector('summary').focus();}
+const flowWords={en:{plan:'1 · Plan',preview:'2 · Preview',armed:'3 · Armed status',tests:'Devices & tests',observe:'Observe only',help:'Plan → Preview → Arm',note:'Preview shows exactly what can run. Arm this schedule is the only confirmation.',edit:'Edit your draft',preview_title:'What will run',status_title:'Saved control status',draft:'DRAFT — not armed',review:'PREVIEW — not armed'},he:{plan:'1 · תוכנית',preview:'2 · תצוגה',armed:'3 · מצב דריכה',tests:'מכשירים ובדיקות',observe:'מעקב בלבד',help:'תוכנית ← תצוגה ← דריכה',note:'התצוגה מראה בדיוק מה כשיר להפעלה. דריכת תוכנית זו היא האישור היחיד.',edit:'עריכת הטיוטה',preview_title:'מה יופעל',status_title:'מצב השליטה השמור',draft:'טיוטה — לא דרוכה',review:'תצוגה — לא דרוכה'}};
+function setFlow(step,focus=false){
+ if(!householdMode)return;if(flowStep!==step){$('status').textContent='';lastMessage=null;}flowStep=step;document.body.dataset.householdFlow=step;const w=flowWords[lang()];
+ const nav=$('flow-nav');nav.hidden=false;nav.replaceChildren();
+ for(const key of ['plan','preview','armed','tests','observe']){const b=node('button',w[key]);b.type='button';b.setAttribute('aria-current',key===step?'step':'false');
+  b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;}}else setFlow(key,true);};nav.append(b);}
+ $('period-form').hidden=step!=='plan';$('plan-command-drawer').hidden=step!=='plan';$('plan-operational-status').hidden=step!=='plan';
+ $('schedule-preview').hidden=true;$('execution-panel').hidden=!['preview','armed'].includes(step);$('rehearsal-panel').hidden=step!=='tests';$('observe-panel').hidden=step!=='observe';
+ $('workflow-title').textContent=w.help;$('workflow-help').textContent=w.note;$('workflow-note').textContent=executionWords[lang()].frozen_notice;$('workflow-state').textContent='';
+ document.querySelector('.planner-intro p').textContent=w.note;
+ const badge=document.querySelector('.planner-intro .badge');badge.textContent=step==='preview'?w.review:step==='plan'?w.draft:w[keyForBadge(step)]??w.status_title;
+ $('planner-title').textContent=step==='plan'?w.edit:step==='preview'?w.preview_title:step==='armed'?w.status_title:w[step];
+ if(focus){const target=$(['preview','armed'].includes(step)?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
+}
+function keyForBadge(step){return step==='armed'?'status_title':step;}
+function setupControl(){executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}
 function workflow(){
  const actionWords=planStatusWords[lang()];$('command-drawer-title').textContent=actionWords.actions;$('command-drawer-state').textContent=actionWords[result?.complete?'ready':'draft'];$('run-menu').textContent=actionWords.run_menu;operationalStatus?.render();
  $('native-print').textContent=pdfWords[lang()].print;$('native-print').disabled=!result?.complete;
@@ -101,6 +117,7 @@ function workflow(){
  $('rehearsal-jump').hidden=!householdMode;$('rehearsal-jump').textContent=rehearsalWords[lang()].title;
  $('execution-jump').hidden=!householdMode;$('execution-jump').textContent=actionWords.review_arm;
  $('workflow-state').textContent=actionWords.draft_help;$('observe-jump').textContent='◉ '+words.observe;$('observe-jump').hidden=!householdMode;
+ if(householdMode)setFlow(flowStep);
  for(const [id,icon]of [['preview','▤'],['save','✓'],['export-pdf','▧'],['export','⇩']]){const b=$(id);b.textContent=icon+' '+t(b.dataset.i18n);}
 }
 function render(){
@@ -285,23 +302,23 @@ async function validate(candidate){
   const response=await fetch('/api/v2/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(candidate)});
   const value=await response.json();if(!response.ok)throw new Error(value.error);if(householdMode){try{const r=await fetch('/api/v2/observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'forecast',bundle:candidate})});const extra=await r.json();if(r.ok)value.unmanaged=extra;else value.unmanaged={error:extra.error};}catch{value.unmanaged={error:'network'};}}return value;
 }
-async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle));if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);}catch(e){if(token===revision)error(e);}}
+async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle));if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);if(householdMode&&next.complete){setFlow('preview',true);try{await executionUI.showPreview();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;$('status').className='error';}}}catch(e){if(token===revision)error(e);}}
 async function boot(){
   try{
     await loadIcons();
     const responses=await Promise.all([fetch('/api/v2/example'),fetch('/api/v2/i18n'),fetch('/api/v2/calendar')]);
     if(responses.some(r=>!r.ok))throw new Error('load_failed');
     [bundle,catalogs,calendarData]=await Promise.all(responses.map(r=>r.json()));if(householdMode)bundle=parsePeriodDraft(new URLSearchParams(location.search).get('saved')==='1'?localStorage.getItem(draftKey):sessionStorage.getItem('shabbat-flow-household-workspace'));initial=structuredClone(bundle);
-    $('language').addEventListener('change',()=>{bundle.plan.language=$('language').value;revision++;render();if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupExecution({root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});});
-    $('preview').addEventListener('click',async()=>{await preview();if(result){$('schedule-preview').focus({preventScroll:true});$('schedule-preview').scrollIntoView({block:'start',behavior:'smooth'});}});
+    $('language').addEventListener('change',()=>{bundle.plan.language=$('language').value;revision++;render();if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});if(householdMode)setFlow('plan');});
+    $('preview').addEventListener('click',async()=>{await preview();if(result&&!householdMode){$('schedule-preview').focus({preventScroll:true});$('schedule-preview').scrollIntoView({block:'start',behavior:'smooth'});}});
     window.addEventListener('beforeprint',printReport);
     window.addEventListener('afterprint',()=>{observationPrint=null;});
     $('export-pdf').addEventListener('click',()=>{if(!result?.complete)return;if(householdMode)savedPdf({kind:'preview',bundle:structuredClone(bundle)},lang());else{observationPrint=null;printReport();window.print();}});
     $('save').addEventListener('click',async()=>{const token=revision;try{const candidate=structuredClone(bundle);await validate(candidate);if(token!==revision)return;localStorage.setItem(draftKey,JSON.stringify(candidate));message('saved');}catch(e){if(token===revision)error(e);}});
     $('load').addEventListener('click',async()=>{const token=revision;try{const candidate=parsePeriodDraft(localStorage.getItem(draftKey));await validate(candidate);if(token!==revision)return;bundle=candidate;changed();render();message('loaded');}catch(e){if(token===revision)error(e);}});
-    $('rehearsal-jump').onclick=()=>{$('rehearsal-panel').scrollIntoView({block:'start',behavior:'smooth'});$('rehearsal-panel').querySelector('button')?.focus();};
-    $('execution-jump').onclick=()=>{$('execution-panel').scrollIntoView({block:'start',behavior:'smooth'});$('execution-panel').querySelector('button')?.focus();};
-    $('observe-jump').onclick=()=>{const target=$('observe-panel');target.scrollIntoView({block:'start',behavior:'smooth'});target.querySelector('button')?.focus();};
+    $('rehearsal-jump').onclick=()=>{setFlow('tests');$('rehearsal-panel').scrollIntoView({block:'start',behavior:'smooth'});$('rehearsal-panel').querySelector('button')?.focus();};
+    $('execution-jump').onclick=()=>{setFlow('armed');executionUI?.showStatus().catch(error);$('execution-panel').scrollIntoView({block:'start',behavior:'smooth'});$('execution-panel').querySelector('button')?.focus();};
+    $('observe-jump').onclick=()=>{setFlow('observe');const target=$('observe-panel');target.scrollIntoView({block:'start',behavior:'smooth'});target.querySelector('button')?.focus();};
     $('delete').addEventListener('click',()=>{revision++;try{localStorage.removeItem(draftKey);message('deleted');}catch(e){error(e);}});
     $('reset').addEventListener('click',()=>{const language=lang();bundle=structuredClone(initial);bundle.plan.language=language;changed();render();message('reset_done');});
     $('export').addEventListener('click',()=>{if(!result?.complete)return;const blob=new Blob([JSON.stringify({...bundle,preview:result},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=node('a');link.href=url;link.download='shabbat-flow-period-preview.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
@@ -313,7 +330,8 @@ async function boot(){
     if(householdMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang});
     window.addEventListener('pagehide',()=>operationalStatus?.dispose(),{once:true});
     render();
-    if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupExecution({root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
+    if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
+    if(householdMode)setFlow('plan');
   }catch(e){$('status').textContent='Unable to load preview. / לא ניתן לטעון תצוגה מקדימה.';}
 }
 boot();

@@ -4,7 +4,7 @@
 - [x] Stage 1: read-only status overview and compact next-action summaries.
 - [x] Stage 1: tests, EN/HE mobile review and documentation checkpoint.
 - [x] Stage 2: preview-first device selection and grouped automation questions.
-- [ ] Stage 2: rehearsal evidence reuse and validity checks.
+- [x] Stage 2: confirmed binary-lighting On/Off rehearsal evidence reuse and validity checks. HVAC/fan qualification remains pending.
 - [ ] Stage 2: target-aware scheduled conflict review and readiness checklist.
 - [ ] Stage 2: frozen plan view and authoritative draft difference indicator.
 - [ ] Stage 3: qualified scheduled HVAC and fan policies.
@@ -13,3 +13,17 @@
 - [ ] Owner-supervised weekday timed pilot; no automatic household activation.
 - [x] Stage 1 separately authorized deployment; scheduled observation preserved.
 - [ ] Separately coordinate deployment of later stages.
+
+- [x] Clear arming: one explicit confirmation, server-owned readiness, selected/excluded summary and prominent armed state.
+- [x] Verify evidence invalidation, admin access, no-actuation review, activation retry and partial failure on both supported HA versions.
+- [x] Deploy clear arming with authorization; verify version and controls without household activation.
+- [ ] Owner acceptance of live readiness and a separately authorized timed pilot.
+
+## Sequential release
+- [x] Primary Plan → executable Preview → Arm flow, EN/HE, one confirmation.
+- [x] Exact chronological actions, explicit exclusions and reused evidence before Arm.
+- [x] Frozen event viewer, persisted armed state, next action, blocks/deviations and disarm.
+- [x] New-run scheduled-transition policy; retain legacy recovery behavior.
+- [x] Bounded literal script resolution and per-target ownership fingerprints.
+- [x] Full regression matrix, browser verification and package checks.
+- [ ] Authorized GitHub checkpoint and deployment; verify without household activation.

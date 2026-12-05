@@ -46,7 +46,7 @@ Use the green **Open planner with my rooms** button at the top or bottom of hous
 Selecting rooms in use, naps or meals at home sets the simple day-level **Someone home** choice automatically. Custom partial-day availability is preserved for review. Removing a selection does not automatically mark everyone away.
 
 ## Optional lighting control pilot
-After preview, open **Schedule and observe**. Review the exact dates and device subset, record weekday On/Off verification, approve, then schedule explicitly. Only reviewed lighting controls can run; HVAC, fans and appliances remain excluded. Existing automation conflicts block control. Devices already in the required state receive no command. Save and Preview do not activate anything. Nobody home automatically makes meals Away; all-away plans cannot arm. Check the execution status and linked report afterwards. This is a limited pilot requiring device qualification, not full-house live validation.
+In 0.23.0, use **Plan → Preview → Arm**. Preview lists the exact eligible actions in time order and separates excluded devices with their reasons. Click **Arm this schedule** once; no second confirmation or weekly test questionnaire. Matching confirmed lighting On/Off tests from the last 90 days are reused. Check **ARMED**, the next action and **View armed schedule**. Editing a draft does not change the armed schedule. Between events the system monitors deviations; it does not repeatedly override other controllers. **Disarm** cancels future actions and leaves current device states unchanged. HVAC, fans and appliances remain excluded from scheduled control, even after a successful supervised rehearsal. Unresolved ownership and missing tests remain visible exclusions.
 
 ## Test the actual plan on a weekday
 

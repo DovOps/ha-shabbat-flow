@@ -20,3 +20,22 @@ Package checksum and all 77 installed files verified. Four Shabbat Flow storage 
 AW-FR-011 regression coverage verifies that only eligible devices with scheduled events are bulk-selected, idle devices are shown separately, and questions appear once per source with fields for selected devices. The fictional approval request retains its exact device IDs, verification notes, source/device answers, and exclusion acknowledgment. Approval and arming remain separate.
 
 Verified 94 core tests and 73 web tests. Repository hygiene, generated HA asset consistency and whitespace checks passed. A Chromium fixture at 360 CSS pixels verified keyboard selection and opening an automation disclosure in English and Hebrew RTL. Live Home Assistant and the HA compatibility matrix were outside this frontend checkpoint. Backend conflict analysis, reusable qualification evidence, and deployment remain pending.
+
+## 0.22.5 clear arming — local verification
+
+AW-FR-012–014 / AW-NFR-005: authenticated readiness reuses completed, context-confirmed binary-lighting On and Off tests within 90 days for the identical mapping/provider. It excludes missing/expired/future/uncertain/interrupted/settings-changing evidence and unresolved ownership. Approval and arming remain separate guarded backend operations composed by one explicit UI confirmation. Stable request identity prevents duplicate runs after response loss; approval-only partial failures remain visibly not armed. Selection changes reset confirmation. Persisted ARMED status includes counts, next action and disarm; the plan overview refreshes after activation.
+
+94 core and 73 frontend tests passed. 190 HA tests passed on each of 2026.8.2 and 2026.11.2 (five dependency deprecation warnings each). Fictional browser fixture verified English selection/confirmation/armed status and Hebrew RTL layout; keyboard Space activates the confirmation checkbox. Production styling/mobile acceptance is pending. No actual devices or production storage were used for these tests.
+
+Target-aware resolution of arbitrary templates/scripts remains pending: unresolved source reach excludes devices conservatively rather than accepting speculative prose. Existing manual approval API remains for compatibility. HVAC/fan scheduled qualification remains pending. This checkpoint is packaged locally, not deployed or armed.
+
+
+0.22.5 deployment verified after explicit owner authorization: archive checksum and all 77 installed files matched; four saved-data files were unchanged during installation and backed up on-host. One HA restart loaded the versioned 0.22.5 panel and the new Review what will run control. No control run was scheduled, no draft saved or modified, and no device command or arming action was issued. Full live readiness/activation acceptance remains pending; fictional activation tests do not constitute a household pilot.
+
+## 0.23.0 sequential activation — local verification
+
+AW-FR-015–018 / AW-NFR-006: the main Preview button enters server-owned executable readiness directly. Only eligible events appear in the chronological timeline; exclusions remain explicit. Arm is the sole confirmation; no checkbox, test prose or second review step. Browser walkthrough verified Plan → Preview → Armed, keyboard Enter activation with fictional devices, frozen event viewing and disarm, plus Hebrew RTL at 360 CSS pixels with no horizontal overflow. An outdated preview-ready status on stage changes was identified and cleared.
+
+94 core tests, 73 frontend tests and 198 HA tests on each of 2026.8.2 and 2026.11.2 passed (five pre-existing dependency warnings each). New HA tests cover exact displayed/frozen event equality, between-event drift followed by a scheduled command, unrelated versus relevant ownership changes, recursive literal scripts, missing scripts, dynamic targets and cycles. Existing tests cover legacy recovery, restart/missed grace, unavailable state, evidence invalidation, storage failure and idempotent/partial activation. New run policy and target fingerprints are sealed; legacy runs retain their existing semantics. Script traversal is bounded by depth and a node budget.
+
+No live timed pilot or household activation occurred. Scheduled HVAC/fans, general templates, full draft-versus-frozen differences and periodic correction remain deferred. Deployment evidence follows separately.

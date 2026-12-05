@@ -150,3 +150,25 @@ input[type=time]{font:inherit;width:100%;min-height:44px;padding:10px;border:1px
 details.command-bar{display:block}details.command-bar>summary{cursor:pointer;min-height:44px;display:list-item;padding:.35rem .5rem;box-sizing:border-box;font-weight:700}#command-drawer-state{font-size:.85rem;font-weight:400;margin:0;margin-inline-start:.8rem}#plan-commands{margin:.35rem 0 0;align-items:flex-start}#plan-commands>.command-menu{align-self:stretch}.operational-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:.8rem}.operational-cards p{overflow-wrap:anywhere}.operational-cards a{display:inline-block;margin-inline-end:.8rem;min-height:36px}#rehearsal-panel,#execution-panel{scroll-margin-top:90px}
 @media(max-width:600px){#plan-command-drawer{padding:.25rem}#plan-command-drawer>summary{line-height:1.2}#command-drawer-state{display:block;margin-inline-start:0}#plan-command-drawer[open] #plan-commands{max-height:45vh;overflow:auto}#plan-commands>button{flex:1 1 auto}#plan-commands>.command-menu{flex:1 1 45%}.command-menu summary{min-height:44px;box-sizing:border-box}#plan-operational-status{padding:.8rem}}
 @media print{#plan-operational-status{display:none!important}}
+
+/* Sequential household activation. Hidden panels never compete with the current step. */
+[hidden]{display:none!important}
+.flow-nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.flow-nav button{min-height:44px;border-radius:999px}
+.flow-nav button[aria-current="step"]{background:#173f36;color:#fff;border-color:#173f36}
+.flow-nav button:nth-child(n+4){font-size:.88rem}
+.executable-timeline{list-style:none;padding:0;margin:1.3rem 0}
+.executable-timeline li{display:grid;grid-template-columns:minmax(150px,1fr) 2fr auto;gap:1rem;align-items:center;padding:1rem .5rem;border-bottom:1px solid #dce4e1}
+.executable-timeline strong{padding:.3rem .7rem;border-radius:99px;background:#eaf3ee;color:#174c33}
+.executable-timeline .action-off{background:#edf0f3;color:#344454}
+.excluded-card{border-inline-start:4px solid #b78528;background:#faf6eb;padding:.8rem 1rem;margin:1rem 0}
+.armed-card{border:2px solid #27835b;background:#f1faf5}
+.armed-card h2{color:#14633f}
+.next-action{font-weight:700;font-size:1.1rem}
+.flow-actions{display:flex;justify-content:space-between;gap:1rem;padding:1rem 0}
+.flow-actions button{min-height:48px}
+.policy-note{padding:1rem;background:#f1f4f7;border-radius:8px}
+@media(max-width:600px){.executable-timeline li{grid-template-columns:1fr auto}.executable-timeline time{grid-column:1/-1}.flow-nav{gap:.35rem}.flow-nav button{padding:.5rem .7rem}}
+@media print{.flow-nav,.flow-actions{display:none!important}}
+
+body[data-household-flow]:not([data-household-flow="plan"]) #plan-operational-status{display:none!important}

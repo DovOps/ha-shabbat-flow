@@ -318,6 +318,9 @@ class ExecutionView(BaseView):
                 if p['id'] not in ex.data['runs']:raise ValueError('execute_missing')
                 return self.response(ex.public(ex.data['runs'][p['id']]))
             if op=='review' and set(p)=={'op','bundle'}:return self.response(await ex.review(p['bundle']))
+            if op=='readiness' and set(p)=={'op','bundle'}:return self.response(await ex.readiness(p['bundle']))
+            if op=='activate' and set(p)=={'op','bundle','included','review_digest','request_id','confirmed'}:
+                return self.response(await ex.activate(p['bundle'],p['included'],p['review_digest'],p['request_id'],getattr(request['hass_user'],'id',None),p['confirmed']))
             if op=='approve' and set(p)=={'op','bundle','included','review_digest','qualifications','attestations','recovery','request_id','acknowledge_exclusions'}:
                 return self.response(await ex.approve(p['bundle'],p['included'],p['review_digest'],p['qualifications'],p['attestations'],p['recovery'],p['request_id'],getattr(request['hass_user'],'id',None),acknowledge_exclusions=p['acknowledge_exclusions']))
             if op=='arm' and set(p)=={'op','id','revision','approval_digest'} and isinstance(p['id'],str) and type(p['revision']) is int:

@@ -128,3 +128,12 @@ Stage 1 deployed as 0.22.3 after owner authorization: 77 installed files verifie
 ## Feature 022 — preview-first scheduled review
 
 AW-FR-011 groups the lighting pilot review around devices with preview events. Eligible devices support bulk selection, devices without events appear in a collapsed list, and automation questions are grouped by source. The current approval payload and server validation still require answers for each selected device. Target-aware conflict review and rehearsal evidence reuse are pending. This change is tested locally and awaits deployment.
+
+## 0.22.5 — clear arming (local)
+AW-FR-012–014 / AW-NFR-005 implemented: selected/excluded summary, matching confirmed On/Off test reuse, one explicit activation confirmation and prominent persisted ARMED state. 94 core/73 web tests and 190 HA tests per supported version pass. Unresolved automation reach remains an exclusion; scheduled HVAC/fans and general target-aware script/template analysis remain pending. Not deployed; no household plan activated.
+
+
+0.22.5 deployment verified after explicit owner authorization: archive checksum and all 77 installed files matched; four saved-data files were unchanged during installation and backed up on-host. One HA restart loaded the versioned 0.22.5 panel and the new Review what will run control. No control run was scheduled, no draft saved or modified, and no device command or arming action was issued. Full live readiness/activation acceptance remains pending; fictional activation tests do not constitute a household pilot.
+
+## Sequential activation 0.23.0
+AW-FR-015–018 / AW-NFR-006 implement Plan → executable Preview → Arm with one confirmation, persisted frozen-event viewing, reused lighting test evidence, scheduled-transition drift monitoring and bounded target-aware script analysis. Scheduled HVAC/fans, arbitrary dynamic targets, periodic corrections, full draft difference comparison and live timed pilot remain pending. Local regression and deployment evidence are recorded in feature 022 verification; deployment does not arm control.

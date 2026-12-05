@@ -39,9 +39,12 @@ def source_scope(hass):
     for source in sources:
         if source['available'] and not source['enabled']: continue
         targets, unknown = set(), []
+        visited = 0
         raw = source['config']
         def walk(node, depth=0):
-            if depth > 20: unknown.append(True); return
+            nonlocal visited
+            visited += 1
+            if visited > 5000 or depth > 20: unknown.append(True); return
             if isinstance(node, list):
                 for item in node: walk(item, depth+1)
                 return
@@ -58,6 +61,24 @@ def source_scope(hass):
                 return
             service = node.get('action', node.get('service'))
             if service is not None:
+                # Resolve literal scripts recursively; templates, cycles and missing configs
+                # stay unresolved. Expanded writes inherit the calling automation's scope.
+                if isinstance(service, str) and service.startswith('script.'):
+                    target, data = node.get('target', {}), node.get('data', {})
+                    if not isinstance(target, dict) or not isinstance(data, dict):
+                        unknown.append(True); return
+                    ids = [service] if service != 'script.turn_on' else target.get('entity_id', data.get('entity_id', []))
+                    ids = [ids] if isinstance(ids, str) else ids
+                    component = hass.data.get('script')
+                    if not isinstance(ids, list) or not ids:
+                        unknown.append(True); return
+                    for sid in ids:
+                        entity = component.get_entity(sid) if isinstance(sid, str) and hasattr(component, 'get_entity') else None
+                        config = getattr(entity, 'raw_config', None)
+                        if not isinstance(config, dict) or not isinstance(config.get('sequence'), list):
+                            unknown.append(True)
+                        else: walk(config['sequence'], depth+1)
+                    return
                 if not isinstance(service, str) or service not in ({'climate.'+s for s in ('set_hvac_mode','set_temperature','set_fan_mode','set_preset_mode','set_swing_mode','set_swing_horizontal_mode')}|{'fan.'+s for s in ('set_percentage','set_preset_mode','set_direction','oscillate')}|{d+'.'+s for d in ('light','switch','climate','fan','homeassistant') for s in ('turn_on','turn_off','toggle')}):
                     unknown.append(True); return
                 selection = node.get('target', {})
@@ -88,9 +109,22 @@ def source_scope(hass):
         if not raw or not source['available']: unknown.append(True)
         else: walk(raw.get('actions',raw.get('action',[])))
         result.append({'id':source['id'],'name':source['name'],'targets':sorted(targets),'unknown':bool(unknown),
-                       'unreadable':not raw or not source['available']})
+                       'unreadable':not raw or not source['available'], 'definition':digest(raw)})
     fingerprint = digest({'sources':sources,'resolved':result,'accessible':accessible})
     return {'accessible':accessible,'sources':result,'fingerprint':fingerprint}
+
+
+def target_fingerprint(scope, entity_id):
+    """Only proven relevant writers or unresolved reach can change ownership."""
+    return digest({'accessible': scope['accessible'], 'sources': [s for s in scope['sources']
+                   if s['unknown'] or s['unreadable'] or entity_id in s['targets']]})
+
+
+def sealed_fields(run):
+    keys = ('snapshot_hash','included','mapping','events','source_fingerprint','recovery','qualifications','attestations','start','end','contract')
+    if 'execution_policy' in run:
+        keys += ('execution_policy', 'target_fingerprints')
+    return {k: deepcopy(run[k]) for k in keys}
 
 
 def load_store(path):
@@ -103,10 +137,11 @@ def load_store(path):
         if r['id']!=rid or r['contract']!=CONTRACT or digest(r['bundle'])!=r['snapshot_hash'] or r['status'] not in {'approved','armed','running','completed','disarmed','blocked'}:
             raise ValueError('execute_store')
         recovery(r['recovery'])
+        if 'execution_policy' in r and (r['execution_policy'] != 'scheduled_transitions' or set(r['target_fingerprints']) != set(r['included'])): raise ValueError('execute_store')
         compiled=compile_schedule(**r['bundle'])
         expected=[e for e in compiled['events'] if e['physical_id'] in r['included'] and e['intent']!='track_only']
         if expected!=r['events'] or len(expected)>5000 or set(r['mapping'])!=set(r['included']): raise ValueError('execute_store')
-        if digest(r['sealed'])!=r['approval_digest'] or r['sealed']!={k:r[k] for k in ('snapshot_hash','included','mapping','events','source_fingerprint','recovery','qualifications','attestations','start','end','contract')}:
+        if digest(r['sealed'])!=r['approval_digest'] or r['sealed']!=sealed_fields(r):
             raise ValueError('execute_store')
         if not isinstance(r['ledger'],dict) or len(r['ledger'])>5200: raise ValueError('execute_store')
     return data
@@ -136,12 +171,12 @@ class Executor:
         self.data=data
 
     def public(self,r):
-        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events') if k in r}}
+        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations') if k in r}}
 
     def listing(self):
         runs=[]
         for r in self.data['runs'].values():
-            row={'timezone':r['bundle']['plan']['snapshot']['timezone'],**{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','blocked','recovery','observer_id') if k in r}}
+            row={'timezone':r['bundle']['plan']['snapshot']['timezone'],**{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','blocked','recovery','observer_id','execution_policy','deviations') if k in r}}
             pending=[e for e in r['events'] if e['id'] not in r['ledger'] and e['physical_id'] not in r['blocked']] if r['status'] in ('approved','armed','running') else []
             event=min(pending,key=lambda e:e['utc']) if pending else None
             row['next_event']={'utc':event['utc'],'entity_id':r['mapping'][event['physical_id']]['entity_id'],'state':event['action'].get('state',event['action'].get('mode'))} if event else None
@@ -181,7 +216,74 @@ class Executor:
         result={'snapshot_hash':digest(bundle),'source_fingerprint':scope['fingerprint'],'mapping':mapping,'loads':loads,'unknown_sources':[{'id':s['id'],'name':s['name']} for s in scope['sources'] if s['unknown'] and not s['unreadable']], 'start':start.isoformat(),'end':end.isoformat(),'deadline':(start-timedelta(minutes=5)).isoformat(),'has_home':any(a['state']=='home' for a in bundle['plan']['availability'])}
         result['review_digest']=digest(result);return result
 
-    async def approve(self,bundle,included,review_digest,qualifications,attestations,options,request_id,actor,now=None,acknowledge_exclusions=False):
+    def rehearsal_evidence(self, physical, target, now):
+        rehearsal = self.hass.data['shabbat_flow'].get('rehearsal')
+        if not rehearsal or rehearsal.error or rehearsal.closed:
+            return {}
+        evidence = {}
+        for run in rehearsal.data['runs'].values():
+            if run.get('status') != 'completed' or run.get('mapping', {}).get(physical) != target:
+                continue
+            contract = run.get('contracts', {}).get(physical, {})
+            if contract.get('domain') not in ('light', 'switch') or contract.get('settings'):
+                continue
+            if physical in run.get('blocked', {}):
+                continue
+            for attempt in run.get('ledger', {}).values():
+                if attempt.get('physical_id') != physical or attempt.get('status') != 'confirmed':
+                    continue
+                wanted = attempt.get('wanted')
+                at = attempt.get('confirmed_at')
+                if wanted not in ('on', 'off') or not at or not attempt.get('context_id'):
+                    continue
+                if not 0 <= (now - instant(at)).total_seconds() <= 90 * 86400:
+                    continue
+                if wanted not in evidence or at > evidence[wanted]['at']:
+                    evidence[wanted] = {'run_id': run['id'], 'at': at}
+        return evidence
+
+    async def readiness(self, bundle, now=None):
+        now = now or now_utc()
+        report = await self.review(bundle, now)
+        report['approval_review_digest'] = report.pop('review_digest')
+        for load in report['loads']:
+            proof = self.rehearsal_evidence(load['physical_id'], report['mapping'].get(load['physical_id']), now)
+            load['test_evidence'] = proof
+            if set(proof) != {'on', 'off'}:
+                load['reasons'].append('execute_test_missing')
+            if report['unknown_sources']:
+                load['reasons'].append('execute_unresolved')
+        eligible = {load['physical_id'] for load in report['loads'] if not load['reasons']}
+        compiled = compile_schedule(**bundle)
+        report['events'] = [e for e in compiled['events'] if e['physical_id'] in eligible and e['intent'] != 'track_only']
+        report['execution_policy'] = 'scheduled_transitions'
+        report['review_digest'] = digest(report)
+        return report
+
+    async def activate(self, bundle, included, review_digest, request_id, actor, confirmed, now=None):
+        now = now or now_utc()
+        if confirmed is not True:
+            raise ValueError('execute_exclusions')
+        if not isinstance(included, list) or not included or any(not isinstance(i, str) for i in included) or len(set(included)) != len(included):
+            raise ValueError('execute_invalid')
+        # Retry the same frozen request after response loss, never create another run.
+        for old in self.data['runs'].values():
+            if old['request_id'] == request_id:
+                if old.get('activation_review') != review_digest or old['snapshot_hash'] != digest(bundle) or old['included'] != sorted(included):
+                    raise ValueError('execute_stale')
+                if old['status'] in ACTIVE:
+                    return self.public(old)
+        report = await self.readiness(bundle, now)
+        if report['review_digest'] != review_digest:
+            raise ValueError('execute_stale')
+        by_id = {load['physical_id']: load for load in report['loads']}
+        if any(i not in by_id or by_id[i]['reasons'] for i in included):
+            raise ValueError('execute_blocked')
+        qualifications = {i: 'Confirmed rehearsal evidence: ' + json.dumps(by_id[i]['test_evidence'], sort_keys=True) for i in included}
+        run = await self.approve(bundle, included, report['approval_review_digest'], qualifications, {}, DEFAULT_RECOVERY, request_id, actor, now, True, activation_review=review_digest)
+        return await self.arm(run['id'], run['revision'], run['approval_digest'], now)
+
+    async def approve(self,bundle,included,review_digest,qualifications,attestations,options,request_id,actor,now=None,acknowledge_exclusions=False,activation_review=None):
         now=now or now_utc();options=recovery(options)
         if acknowledge_exclusions is not True:raise ValueError('execute_exclusions')
         if not isinstance(request_id,str) or not 8<=len(request_id)<=100 or not isinstance(included,list) or not 0<len(included)<=100 or len(set(included))!=len(included):raise ValueError('execute_invalid')
@@ -207,7 +309,13 @@ class Executor:
             if len(data['runs'])>=20:raise ValueError('execute_limit')
             rid=uuid4().hex
             r={'id':rid,'contract':CONTRACT,'status':'approved','revision':1,'request_id':request_id,'identity':identity,'actor':actor,'bundle':deepcopy(bundle),'snapshot_hash':digest(bundle),'included':sorted(included),'excluded':sorted(set(by_id)-set(included)),'mapping':{i:report['mapping'][i] for i in included},'events':events,'source_fingerprint':report['source_fingerprint'],'recovery':options,'qualifications':deepcopy(qualifications),'attestations':deepcopy(attestations),'start':report['start'],'end':report['end'],'ledger':{},'blocked':{},'changed':{},'observer_id':None,'created_at':now.isoformat(),'last_tick':now.isoformat()}
-            r['sealed']={k:deepcopy(r[k]) for k in ('snapshot_hash','included','mapping','events','source_fingerprint','recovery','qualifications','attestations','start','end','contract')};r['approval_digest']=digest(r['sealed']);data['runs'][rid]=r
+            if activation_review is not None:
+                r['activation_review']=activation_review
+                r['execution_policy']='scheduled_transitions'
+                scope=source_scope(self.hass)
+                r['target_fingerprints']={i:target_fingerprint(scope,r['mapping'][i]['entity_id']) for i in included}
+                r['deviations']={}
+            r['sealed']=sealed_fields(r);r['approval_digest']=digest(r['sealed']);data['runs'][rid]=r
             await self.commit(data);return self.public(r)
 
     async def arm(self,rid,revision,approval_digest,now=None):
@@ -220,7 +328,7 @@ class Executor:
             if r['status']!='approved' or r['revision']!=revision or r['approval_digest']!=approval_digest:raise ValueError('execute_stale')
             report=await self.review(r['bundle'],now)
             if now>=instant(report['deadline']):raise ValueError('execute_deadline')
-            if report['source_fingerprint']!=r['source_fingerprint'] or any(l['reasons'] for l in report['loads'] if l['physical_id'] in r['included']) or any(report['mapping'].get(i)!=r['mapping'][i] for i in r['included']):raise ValueError('execute_stale')
+            if any(self.source_changed(r,i) for i in r['included']) or any(l['reasons'] for l in report['loads'] if l['physical_id'] in r['included']) or any(report['mapping'].get(i)!=r['mapping'][i] for i in r['included']):raise ValueError('execute_stale')
             for old in self.data['runs'].values():
                 if old['status'] in ACTIVE and instant(old['start'])<instant(r['end']) and instant(old['end'])>instant(r['start']) and set(old['included'])&set(r['included']):raise ValueError('execute_overlap')
             rehearsal=self.hass.data['shabbat_flow'].get('rehearsal')
@@ -257,6 +365,12 @@ class Executor:
         approved=any(room.get('enabled') and room.get('setup',{}).get('status','ready')=='ready' and any(entry and entry.id in room['roles'][role] for role in ('main_lights','night_lights')) for room in rooms)
         return bool(approved and entry and entry.id==target['registry_id'] and entry.platform==target['platform'] and entry.disabled_by is None and all(target.get(k)==v for k,v in self.target_identity(target).items()))
 
+    def source_changed(self, r, physical, scope=None):
+        scope = scope or source_scope(self.hass)
+        if r.get('execution_policy') == 'scheduled_transitions':
+            return target_fingerprint(scope, r['mapping'][physical]['entity_id']) != r['target_fingerprints'][physical]
+        return scope['fingerprint'] != r['source_fingerprint']
+
     def dispatch_guard(self,r,physical):return None
 
     def service_command(self,r,physical,wanted):
@@ -275,7 +389,7 @@ class Executor:
                 r['blocked'][physical]='execute_mapping';await self.commit(data);return
             if not correction and (now-instant(event['utc'])).total_seconds()>120:
                 r['blocked'][physical]='execute_missed';await self.commit(data);return
-            if source_scope(self.hass)['fingerprint']!=r['source_fingerprint']:
+            if self.source_changed(r,physical):
                 r['blocked'][physical]='execute_source_changed';await self.commit(data);return
             guard=self.dispatch_guard(r,physical)
             if guard:r['blocked'][physical]=guard;await self.commit(data);return
@@ -292,7 +406,7 @@ class Executor:
             if (max(now,now_utc())-instant(event['utc'])).total_seconds()>120 and not correction:
                 data=deepcopy(self.data);data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]='execute_missed';await self.commit(data);return
             guard=self.dispatch_guard(r,physical)
-            if guard or not self.valid_target(r,physical) or source_scope(self.hass)['fingerprint']!=r['source_fingerprint']:
+            if guard or not self.valid_target(r,physical) or self.source_changed(r,physical):
                 data=deepcopy(self.data);data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]=guard or 'execute_source_changed';await self.commit(data);return
             latest=reading(self.hass,r['mapping'][physical])
             if latest['state']!=state['state']:
@@ -331,8 +445,8 @@ class Executor:
                 if now<instant(r['last_tick']):continue
                 if rid in self.resumed and now<self.boot+timedelta(minutes=r['recovery']['boot_delay_minutes']):continue
                 r['status']='running'
-                if source_scope(self.hass)['fingerprint']!=r['source_fingerprint']:
-                    r['blocked'].update({p:'execute_source_changed' for p in r['included']})
+                scope=source_scope(self.hass)
+                r['blocked'].update({p:'execute_source_changed' for p in r['included'] if self.source_changed(r,p,scope)})
                 for physical in r['included']:
                     if physical in r['blocked']:continue
                     if not self.valid_target(r,physical):r['blocked'][physical]='execute_mapping';continue
@@ -359,6 +473,13 @@ class Executor:
                         else:pending.append((rid,physical,event,key,now,False))
                         continue
                     if previous['status'] not in TERMINAL or now>end:continue
+                    if r.get('execution_policy') == 'scheduled_transitions':
+                        if observed['state']==wanted:
+                            r['deviations'].pop(physical,None)
+                        elif physical not in r['deviations'] or r['deviations'][physical]['observed'] != observed['state']:
+                            r['deviations'][physical]={'at':now.isoformat(),'wanted':wanted,'observed':observed['state']}
+                        # Monitoring between events never cancels the next scheduled transition.
+                        continue
                     if observed['state']=='unknown':r['blocked'][physical]='execute_unavailable';continue
                     if observed['state']==wanted:continue
                     state=self.hass.states.get(r['mapping'][physical]['entity_id'])

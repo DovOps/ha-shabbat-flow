@@ -92,3 +92,5 @@ Owner requested supervised HVAC/fan tests preserving current settings. Reuses in
 
 ## Feature 021 — adoption guide
 Uses bundled static HTML/CSS/JavaScript and localized JSON; the existing Docusaurus build generates public guide pages from the same content. No new dependencies, external help host, execution scope or tracking.
+
+0.23.0 bounded script ownership inspection reuses HA's internal script EntityComponent raw_config (the same guarded read source exposed by its admin script/config websocket), verified locally against both supported HA versions. No new package or service call; missing or changed access remains unresolved.

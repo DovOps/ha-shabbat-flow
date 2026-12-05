@@ -69,7 +69,7 @@
         "title": "6. Approve a limited rollout when ready",
         "body": [
           "Choose a small, tested lighting subset for the initial scheduled pilot. Review the exact final plan, existing automation conflicts, required start states and exclusions. Preset the rest of the house as appropriate; observation can continue without controlling those devices.",
-          "Use the separate Schedule and observe lighting-pilot flow, approve the exact eligible devices and explicitly schedule. Confirm the app shows the intended run and time. Previewing, saving, observing and rehearsing never perform this step for you.",
+          "Use Plan → Preview → Arm. Preview shows every executable action and explains exclusions. Arm this schedule is the single confirmation; matching confirmed On/Off tests are reused. Confirm ARMED and the next action. View armed schedule opens the frozen events. Disarm cancels future actions without changing current states. Between events, deviations are monitored without repeated correction.",
           "Do not include HVAC/fans in scheduled rollout merely because rehearsal passed: their scheduled execution remains unqualified. If a necessary test fails, ownership is unresolved or the plan changes without rechecking, keep that load out of the pilot. Do not turn the first observance into the first hardware test."
         ],
         "gate": "You have deliberately approved only supported, tested devices and have a practical plan for everything outside that scope."
@@ -156,7 +156,7 @@
         "title": "6. אישור הפעלה מצומצמת כשמוכנים",
         "body": [
           "בחרו קבוצת תאורה קטנה שנבדקה לניסוי המתוזמן הראשון. סקרו את התוכנית הסופית המדויקת, התנגשויות עם אוטומציות קיימות, מצבים התחלתיים וחריגים. הכינו מראש את יתר הבית לפי הצורך; תצפית יכולה להמשיך ללא שליטה במכשירים אלה.",
-          "השתמשו בתהליך הנפרד לתזמון ותצפית בניסוי התאורה, אשרו מכשירים מתאימים במדויק ותזמנו במפורש. ודאו שהאפליקציה מציגה את ההרצה והזמן הרצויים. תצוגה מקדימה, שמירה, תצפית וחזרה אינן מבצעות שלב זה עבורכם.",
+          "השתמשו בתוכנית ← תצוגה ← דריכה. התצוגה מראה כל פעולה לביצוע ומסבירה החרגות. דריכת תוכנית זו היא האישור היחיד; בדיקות הפעלה וכיבוי מאומתות ותואמות משמשות שוב. ודאו שמופיע דרוך והפעולה הבאה. הצגת התוכנית הדרוכה פותחת את הפעולות השמורות. ביטול דריכה מבטל פעולות עתידיות ללא שינוי במצב הנוכחי. בין פעולות מתבצע מעקב ללא תיקון חוזר.",
           "אל תכללו מיזוג או מאווררים בהפעלה מתוזמנת רק מפני שהחזרה הצליחה: הביצוע המתוזמן שלהם עדיין אינו מאושר. אם בדיקה הכרחית נכשלת, אחריות השליטה לא הוסדרה או התוכנית השתנתה בלי בדיקה חוזרת, השאירו את ההתקן מחוץ לניסוי. הבדיקה הפיזית הראשונה לא צריכה להיות בשבת או בחג."
         ],
         "gate": "אישרתם במכוון רק מכשירים נתמכים שנבדקו, ויש תוכנית מעשית לכל מה שמחוץ להיקף זה."
