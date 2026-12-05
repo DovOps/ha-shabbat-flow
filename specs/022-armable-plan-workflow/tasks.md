@@ -30,4 +30,4 @@
 
 ## Visual preview correction
 - [x] Restore graphical planning preview before arming and collapse diagnostics.
-- [ ] Regression checks, EN/HE browser verification and authorized deployment.
+- [x] Regression checks, EN/HE browser verification and authorized deployment; live graphical preview verified.

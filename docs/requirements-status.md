@@ -145,3 +145,5 @@ Documentation audit repair: WEB-NFR-007 is implemented and locally verified with
 Documentation audit repair is published: zero known vulnerabilities, successful GitHub application and Pages checks, and live EN/HE 0.23.0 guides verified. This resolves the earlier public-site publication blocker. Household eligibility and live timed acceptance remain separate pending work.
 
 Visual preview correction 0.23.1 (AW-FR-019): restore the original graphical planning view before the arming section, including when readiness has no eligible actions. Separate planned timings from executable scope and collapse diagnostics. Backend ownership/evidence requirements remain unchanged.
+
+0.23.1 is deployed with the original graphical preview restored and diagnostics collapsed. Live read-only verification and GitHub application/website checks passed. Household eligibility and live timed acceptance remain pending; no schedule was armed.
