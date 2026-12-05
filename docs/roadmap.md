@@ -174,3 +174,5 @@ Visual preview correction 0.23.1 (AW-FR-019): restore the original graphical pla
 
 ## Command sequence 0.24.0
 AW-FR-020–022 / AW-NFR-008 supersede mandatory ownership and rehearsal eligibility for new activations. Conflicts and test records are informational; preview binds the exact supported commands. Native climate power freezes the displayed last active mode, native fan power is supported, and individual missed/unavailable/unconfirmed events do not cancel later events. Legacy policies remain sealed and compatible. Local verification and deployment evidence are tracked in feature 022; no household activation is authorized. Temperature-setting profiles, periodic correction, full draft comparison and a live timed acceptance trial remain separate work.
+
+0.24.0 is deployed and read-only live-validated. GitHub passed 94 core/74 web and 214 HA tests per supported version, plus bilingual site publication. Installed files match the release, saved stores were preserved and no household control was armed. Known missing climate modes remain device-specific exclusions; real timed hardware acceptance is pending.

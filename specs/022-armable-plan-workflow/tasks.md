@@ -36,4 +36,4 @@
 - [x] Implement command-sequence review, informational conflicts/evidence and preserved legacy policy.
 - [x] Add last-active-mode climate power and mapped fan power contracts.
 - [x] Verify failure continuation, immutable event equality and both HA versions.
-- [ ] Update localized UI/docs, build, sign off, push and deploy without arming.
+- [x] Update localized UI/docs, build, sign off, push and deploy without arming.

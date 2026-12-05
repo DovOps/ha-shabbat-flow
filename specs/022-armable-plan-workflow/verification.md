@@ -58,3 +58,11 @@ Regression checks: 94 core tests and 74 frontend tests pass, including a stage-c
 Owner authorized implementation, publication and deployment, explicitly without arming. New regressions cover optional proof/conflicts, exact event identity, current/history/captured climate modes, unsupported/missing mode, frozen-mode dispatch, mode-change stale preview, per-event failure continuation, mapping protection, native fan power and recorder lifetime/most-recent selection. Legacy approval tests remain. No real device calls are part of verification.
 
 Local results: 94 core and 74 web tests pass. Both supported HA versions pass the 213-test compatibility suite (including legacy execution/rehearsal), plus the added temperature-profile exclusion regression; all 16 new device tests pass on each version. English preview and Hebrew RTL at 390px show exact commands, remembered A/C mode and collapsed informational diagnostics; no page overflow. The browser fixture has no household connection. Production deployment remains pending; no claim of real hardware execution acceptance.
+
+
+### 0.24.0 publication and deployment
+Signed implementation commit `24dfbe8` is on main. GitHub checks passed: 94 core tests, 74 web tests and 214 HA tests on each supported version. Website audit/build/Pages deployment passed for both locales; live EN/HE start pages show the new command-sequence instructions.
+
+Installed archive SHA-256 `740e352f3107c6e10e2200d6fb6d62d33da47477d68bca816c22223b9ef774bb`: all 78 files matched; four saved-data files remained byte-identical during installation; prior component and stores backed up on-host. One restart loaded the versioned 0.24.0 panel. A separate read-only saved-plan preview lists runnable commands, including climate modes from current state and retained history, with informational checks collapsed. Unknown last mode remains a device-specific technical exclusion. Past-date arming remains disabled. No control was armed, no real device test or automation edit was performed, and original draft tabs were untouched. Real timed hardware acceptance remains unperformed.
+
+Public capability/home-page copy also updated in both languages to remove obsolete lighting-only restrictions; this is documentation-only and does not alter the installed archive.

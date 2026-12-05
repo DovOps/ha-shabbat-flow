@@ -7,3 +7,5 @@ Mapped native A/C power uses the displayed current or most recent retained activ
 Validation: 94 core and 74 web tests; full 213-test suite on both supported HA versions plus the added temperature-profile exclusion regression. All 16 new scheduled-device tests pass on each version. EN/HE browser preview, Hebrew RTL at 390px, collapsed informational details and mode labels verified with fictional fixtures. Both website locales build; 226 pages and 12,230 relative links/assets pass checks. Repository hygiene and archive consistency pass.
 
 Deployment evidence is recorded in feature 022 verification. No household arming or device tests are authorized by this release task.
+
+Deployment complete: 78 archive files verified, four stores unchanged during installation, on-host backup and restart. Live 0.24.0 preview verified without activation; current/history climate modes and informational diagnostics displayed. GitHub full matrix passes (214 HA tests per version). Both languages published. See feature 022 verification for archive checksum and boundaries.
