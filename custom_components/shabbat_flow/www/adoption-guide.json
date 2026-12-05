@@ -8,7 +8,7 @@
     "home": "House setup",
     "study": "Climate Study",
     "settings": "Settings",
-    "scope": "Current scope: preview and observation do not control devices. Supervised rehearsal can test qualified lights, HVAC power and room fans. Scheduled execution is a separately approved lighting-only pilot. HVAC, fans and appliances are not yet qualified for scheduled control.",
+    "scope": "Preview and observation are read-only. Scheduled control supports mapped lights, switches, fan power and A/C power. A/C On uses its displayed last known active mode; no temperature or fan-setting commands are sent. Conflicts and rehearsal records are informational. Other appliances and temperature-setting profiles remain unsupported.",
     "gate": "Before moving on",
     "sections": [
       {
@@ -17,7 +17,7 @@
         "body": [
           "In House setup, verify areas, main/background lights, HVAC and fans. Use labels to narrow device lists, then review the actual selections. Link shared bathrooms explicitly; they are separate areas in rehearsal.",
           "Start with one familiar room. Configure separate lighting and HVAC timings, bedroom wake-up and nap windows, and fan activity windows. Assigning a fan alone does not schedule it. Leave unsupported appliances outside the control pilot.",
-          "In Settings, check Jewish Calendar and the mapped active-observance signal. Review local timezone, candle lighting and the full continuous observance period. Existing automation conflicts must be resolved through an explicit ownership decision; the guide never disables them."
+          "In Settings, check Jewish Calendar and the mapped active-observance signal. Review local timezone, candle lighting and the full continuous observance period. Other automations remain active and may change devices between scheduled actions; conflicts are informational."
         ],
         "gate": "You recognize every selected load, the relevant calendar anchors and who already controls it."
       },
@@ -68,11 +68,11 @@
         "id": "rollout",
         "title": "6. Approve a limited rollout when ready",
         "body": [
-          "Choose a small, tested lighting subset for the initial scheduled pilot. Review the exact final plan, existing automation conflicts, required start states and exclusions. Preset the rest of the house as appropriate; observation can continue without controlling those devices.",
-          "Use Plan → Preview → Arm. Preview shows every executable action and explains exclusions. Arm this schedule is the single confirmation; matching confirmed On/Off tests are reused. Confirm ARMED and the next action. View armed schedule opens the frozen events. Disarm cancels future actions without changing current states. Between events, deviations are monitored without repeated correction.",
-          "Do not include HVAC/fans in scheduled rollout merely because rehearsal passed: their scheduled execution remains unqualified. If a necessary test fails, ownership is unresolved or the plan changes without rechecking, keep that load out of the pilot. Do not turn the first observance into the first hardware test."
+          "Use Plan → Preview → Arm. Review the graphical schedule and the exact executable actions. Arm is the single confirmation. Conflicts and missing test records do not block it. Testing remains optional.",
+          "A/C On uses the displayed current or last recorded active mode, with a captured setting as fallback. If no supported mode is known, only that A/C is excluded. Off sends an explicit Off command. No temperature or fan-setting commands are sent.",
+          "Confirm ARMED and the next action. View armed schedule opens the frozen events. Disarm cancels future actions without changing current states. Other automations remain active; differences between events are monitored without repeated correction. Failed or missed events are logged; later events remain scheduled."
         ],
-        "gate": "You have deliberately approved only supported, tested devices and have a practical plan for everything outside that scope."
+        "gate": "The displayed supported sequence is armed, with dates and next action confirmed."
       },
       {
         "id": "review",
@@ -95,7 +95,7 @@
     "home": "הגדרת הבית",
     "study": "מחקר אקלים",
     "settings": "הגדרות",
-    "scope": "היקף נוכחי: תצוגה מקדימה ותצפית אינן שולטות במכשירים. חזרה בפיקוח מאפשרת לבדוק תאורה מתאימה, הפעלה וכיבוי של מיזוג ומאווררי חדר. ביצוע מתוזמן הוא ניסוי תאורה בלבד, באישור נפרד. מיזוג, מאווררים ומכשירי חשמל עדיין אינם מאושרים לשליטה מתוזמנת.",
+    "scope": "תצוגה מקדימה ותצפית הן לקריאה בלבד. שליטה מתוזמנת תומכת בתאורה, מתגים, מאווררים ומיזוג משויכים. הפעלת מזגן משתמשת במצב הפעיל האחרון המוצג; אין פקודות טמפרטורה או הגדרות מאוורר. התנגשויות ורשומות חזרה הן מידע בלבד. מכשירים אחרים ופרופילי טמפרטורה אינם נתמכים.",
     "gate": "לפני שממשיכים",
     "sections": [
       {
@@ -104,7 +104,7 @@
         "body": [
           "בהגדרת הבית בדקו אזורים, תאורה ראשית ורקע, מיזוג ומאווררים. תוויות מצמצמות את הרשימות; בדקו את הבחירות בפועל. קשרו חדרי רחצה משותפים במפורש; בחזרה הם אזורים נפרדים.",
           "התחילו בחדר מוכר אחד. הגדירו זמני תאורה ומיזוג נפרדים, זמני יקיצה ומנוחה וחלונות פעילות למאוורר. שיוך מאוורר לבדו אינו מתזמן אותו. השאירו מכשירים שאינם נתמכים מחוץ לניסוי השליטה.",
-          "בהגדרות בדקו את Jewish Calendar ואת אות איסור המלאכה שנבחר. בדקו אזור זמן, הדלקת נרות וכל תקופת החג הרצופה. התנגשויות עם אוטומציות קיימות דורשות החלטה מפורשת על אחריות השליטה; המדריך אינו מבטל אותן."
+          "בהגדרות בדקו את Jewish Calendar ואת אות איסור המלאכה שנבחר. בדקו אזור זמן, הדלקת נרות וכל תקופת החג הרצופה. אוטומציות אחרות נשארות פעילות ועשויות לשנות מכשירים בין פעולות מתוזמנות; התנגשויות הן מידע בלבד."
         ],
         "gate": "אתם מזהים כל התקן שנבחר, את זמני העוגן ומי כבר שולט בו."
       },
@@ -155,11 +155,11 @@
         "id": "rollout",
         "title": "6. אישור הפעלה מצומצמת כשמוכנים",
         "body": [
-          "בחרו קבוצת תאורה קטנה שנבדקה לניסוי המתוזמן הראשון. סקרו את התוכנית הסופית המדויקת, התנגשויות עם אוטומציות קיימות, מצבים התחלתיים וחריגים. הכינו מראש את יתר הבית לפי הצורך; תצפית יכולה להמשיך ללא שליטה במכשירים אלה.",
-          "השתמשו בתוכנית ← תצוגה ← דריכה. התצוגה מראה כל פעולה לביצוע ומסבירה החרגות. דריכת תוכנית זו היא האישור היחיד; בדיקות הפעלה וכיבוי מאומתות ותואמות משמשות שוב. ודאו שמופיע דרוך והפעולה הבאה. הצגת התוכנית הדרוכה פותחת את הפעולות השמורות. ביטול דריכה מבטל פעולות עתידיות ללא שינוי במצב הנוכחי. בין פעולות מתבצע מעקב ללא תיקון חוזר.",
-          "אל תכללו מיזוג או מאווררים בהפעלה מתוזמנת רק מפני שהחזרה הצליחה: הביצוע המתוזמן שלהם עדיין אינו מאושר. אם בדיקה הכרחית נכשלת, אחריות השליטה לא הוסדרה או התוכנית השתנתה בלי בדיקה חוזרת, השאירו את ההתקן מחוץ לניסוי. הבדיקה הפיזית הראשונה לא צריכה להיות בשבת או בחג."
+          "עברו מתוכנית לתצוגה מקדימה ולדריכה. בדקו את הגרפיקה ואת הפעולות המדויקות לביצוע. הדריכה היא האישור היחיד. התנגשויות ובדיקות חסרות אינן חוסמות אותה. בדיקה נשארת לבחירה.",
+          "הפעלת מזגן משתמשת במצב הנוכחי או הפעיל האחרון בהיסטוריה, עם הגדרה שנשמרה כגיבוי. אם אין מצב נתמך ידוע, רק המזגן הזה מוחרג. כיבוי שולח פקודת כיבוי מפורשת. אין פקודות טמפרטורה או הגדרות מאוורר.",
+          "ודאו שמוצג דרוך ושהפעולה הבאה נכונה. הצגת התוכנית הדרוכה פותחת את האירועים השמורים. ביטול דריכה מבטל פעולות עתידיות ללא שינוי המצב הנוכחי. אוטומציות אחרות נשארות פעילות; הבדלים בין אירועים מנוטרים ללא תיקון חוזר. כישלון או החמצה נרשמים, והאירועים הבאים נשארים מתוזמנים."
         ],
-        "gate": "אישרתם במכוון רק מכשירים נתמכים שנבדקו, ויש תוכנית מעשית לכל מה שמחוץ להיקף זה."
+        "gate": "הרצף הנתמך המוצג דרוך, והתאריכים והפעולה הבאה אומתו."
       },
       {
         "id": "review",

@@ -7,7 +7,7 @@ Multilingual by design, with **English and Hebrew supported by default**, includ
 
 [מדריך התחלה בעברית](README.he.md) · [Checkpoint review](docs/checkpoint-001.md) · [Verification evidence](specs/001-preview-planner/verification.md)
 
-**Current package: Shabbat Flow 0.20.0 — planning, observation and an explicitly armed lighting pilot.** Review a complete plan, qualify individual lighting controls, approve a subset and separately schedule it. Saving and previewing never control devices. Matching states are left unchanged. HVAC, fans and appliance execution remain unqualified and excluded. [Installation and limitations](docs/installation.md).
+**Current package: Shabbat Flow 0.24.0 — preview, then arm the supported On/Off sequence with one confirmation.** Conflicts and test history are informational. Mapped lights/switches, fan power and A/C power are supported; A/C On uses the last known active mode displayed before arming. No temperature/fan-setting commands are sent. Preview and deployment never arm devices. [Current workflow](website/content/en/start.md) · [Installation and limitations](docs/installation.md).
 
 ## Try the preview
 

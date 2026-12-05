@@ -721,10 +721,13 @@ test('executable preview arms its exact displayed events with one click and no c
  });
  const report={
   has_home:true,start:event.utc,end:event.utc,deadline:event.utc,review_digest:'reviewed',
-  loads:[load('selected',event),load('deselected',event),load('blocked',event,['execute_writer']),load('unused',null)],
+  loads:[load('selected',event),load('deselected',event),load('blocked',event,['execute_unsupported']),load('unused',null)],
   events:[{...event,physical_id:'selected'},{...event,physical_id:'deselected'}],
   unknown_sources:[{id:'automation.unresolved',name:'Unresolved fixture'}]
  };
+ report.loads[0].information=['execute_writer','execute_test_missing'];
+ report.loads[1].contract={domain:'climate',mode:'heat',mode_source:'history'};
+ report.events[1].action={state:'on'};
  const request=async(_,options)=>{
   const body=options&&JSON.parse(options.body);
   if(body)calls.push(body);
@@ -737,7 +740,10 @@ test('executable preview arms its exact displayed events with one click and no c
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
  assert.ok(!all(root).some(node=>node.tag==='textarea'||node.tag==='input'));
- assert.ok(all(root).some(node=>node.textContent?.includes('Existing automation')||node.textContent?.includes('existing automation')));
+ assert.ok(all(root).some(node=>node.textContent?.includes(executionWords.en.execute_writer)));
+ assert.ok(all(root).some(node=>node.textContent?.includes(executionWords.en.execute_test_missing)));
+ assert.ok(all(root).some(node=>node.textContent?.includes('A/C On mode: Heating')));
+ assert.ok(!all(root).find(node=>node.tag==='details'&&node.children.some(c=>c.textContent===executionWords.en.information)).open);
  const timeline=all(root).find(node=>node.tag==='ol');
  assert.equal(timeline.children.length,2);
  const exclusions=all(root).find(node=>node.className==='excluded-card');

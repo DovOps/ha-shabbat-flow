@@ -34,6 +34,8 @@ Object.assign(executionWords.he,{
  arm_meaning:'דריכת תוכנית זו מאשרת שליטה אוטומטית בדיוק בפעולות שלמעלה. מכשירים מוחרגים לא יישלטו. לא נדרש אישור נוסף.',
  disarmed_notice:'לא דרוך — הפעולות העתידיות בוטלו. מצב המכשירים לא משתנה.',
 });
+Object.assign(executionWords.en,{"intro": "Preview the scheduled On/Off actions, then arm once. Automation conflicts and test history are information, not prerequisites.", "execute_unsupported": "This target or action is not supported for scheduled power control.", "execute_no_events": "No supported On/Off actions are scheduled.", "execute_handoff": "This entry delegates to an external automation; it is not a direct scheduled command.", "execute_writer": "Another automation may change this device. Scheduled commands will still run.", "execute_source": "Some automation definitions cannot be read. Scheduled commands will still run.", "execute_unresolved": "Some automation targets cannot be determined. This does not block the schedule.", "execute_test_missing": "No matching confirmed On/Off test record. Testing is optional and does not block arming.", "execute_mode_unknown": "No supported last active A/C mode is known. This A/C needs a mode before its On actions can run.", "information": "Device checks — informational", "mode_notice": "A/C On mode", "current": "currently active", "history": "last active in recorded history", "captured": "previously captured setting", "auto": "Auto", "heat_cool": "Heat / cool", "dry": "Dry", "fan_only": "Fan only", "failed": "Not confirmed — later actions remain scheduled", "missed": "Missed — later actions remain scheduled", "unavailable": "Unavailable at this action — later actions remain scheduled", "confirm_schedule": "I confirm the exact scheduled commands shown for these dates.", "none_ready": "No supported actions are scheduled. Device details explain why."});
+Object.assign(executionWords.he,{"intro": "הציגו את פעולות ההפעלה והכיבוי ואז דרכו פעם אחת. התנגשויות אוטומציה והיסטוריית בדיקות הן מידע בלבד, לא תנאי להפעלה.", "execute_unsupported": "היעד או הפעולה אינם נתמכים לשליטת הפעלה וכיבוי מתוזמנת.", "execute_no_events": "אין פעולות הפעלה וכיבוי נתמכות בתוכנית.", "execute_handoff": "רשומה זו מעבירה שליטה לאוטומציה חיצונית; היא אינה פקודה מתוזמנת ישירה.", "execute_writer": "אוטומציה אחרת עשויה לשנות מכשיר זה. הפקודות המתוזמנות עדיין יבוצעו.", "execute_source": "לא ניתן לקרוא חלק מהגדרות האוטומציות. הפקודות המתוזמנות עדיין יבוצעו.", "execute_unresolved": "לא ניתן לקבוע חלק מיעדי האוטומציות. הדבר אינו חוסם את התוכנית.", "execute_test_missing": "אין רשומת בדיקה מאומתת ותואמת להפעלה וכיבוי. הבדיקה לבחירה ואינה חוסמת דריכה.", "execute_mode_unknown": "לא ידוע מצב פעולה אחרון שנתמך במזגן. נדרש מצב עבור פעולות ההפעלה של מזגן זה.", "information": "בדיקות מכשירים — למידע בלבד", "mode_notice": "מצב המזגן בהפעלה", "current": "פעיל כעת", "history": "מצב פעיל אחרון בהיסטוריה", "captured": "הגדרה שנשמרה בעבר", "auto": "אוטומטי", "heat_cool": "חימום / קירור", "dry": "ייבוש", "fan_only": "אוורור בלבד", "failed": "לא אומת — הפעולות הבאות נשארות מתוזמנות", "missed": "הוחמץ — הפעולות הבאות נשארות מתוזמנות", "unavailable": "לא זמין בזמן הפעולה — הפעולות הבאות נשארות מתוזמנות", "confirm_schedule": "אני מאשר את הפקודות המתוזמנות המדויקות המוצגות לתאריכים אלה.", "none_ready": "אין פעולות נתמכות בתוכנית. ההסברים זמינים בפרטי המכשירים."});
 const element=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const saveJSON=(data)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=element('a');a.href=u;a.download='shabbat-flow-execution.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 export function renderExecutionEvidence(data,lang='en'){
@@ -50,10 +52,11 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
  const api=async body=>{const response=await request('/api/v2/execution',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);const v=await response.json();if(!response.ok||v.error)throw Error(v.error??'execute_invalid');return v;};
  const date=(s,zone=getBundle().plan.snapshot.timezone)=>new Intl.DateTimeFormat(lang(),{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(s));
  const button=(key,fn)=>{const b=element('button',t(key));b.type='button';b.onclick=async()=>{b.disabled=true;status.textContent=t('pending');try{await fn();status.className='';}catch(e){status.textContent=t(e.message);status.className='error';}finally{b.disabled=false;}};return b;};
- const timeline=(events,mapping,zone)=>{
+ const timeline=(events,mapping,zone,contracts={})=>{
   const list=element('ol',undefined,'executable-timeline');
   for(const e of events){const row=element('li'),action=element('strong',t(e.action.state),e.action.state==='on'?'action-on':'action-off');
-   row.append(element('time',date(e.utc,zone)),element('span',mapping[e.physical_id]?.name?.[lang()]??mapping[e.physical_id]?.entity_id??e.physical_id),action);list.append(row);}
+   row.append(element('time',date(e.utc,zone)),element('span',mapping[e.physical_id]?.name?.[lang()]??mapping[e.physical_id]?.entity_id??e.physical_id),action);
+   const device=contracts[e.physical_id]??mapping[e.physical_id]?.contract;if(e.action.state==='on'&&device?.domain==='climate')row.append(element('span',`${t('mode_notice')}: ${t(device.mode)} (${t(device.mode_source)})`));list.append(row);}
   return list;
  };
  const refresh=async()=>{
@@ -66,7 +69,7 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
    if(r.next_event)card.append(element('p',`${t('next_action')}: ${date(r.next_event.utc,r.timezone)} · ${r.next_event.entity_id} · ${t(r.next_event.state)}`,'next-action'));
    for(const [id,reason]of Object.entries(r.blocked??{}))card.append(element('p',`${r.mapping[id]?.entity_id??id}: ${t(reason)}`,'error'));
    for(const id of Object.keys(r.deviations??{}))card.append(element('p',`${r.mapping[id]?.entity_id??id}: ${t('drift_notice')}`,'hint'));
-   const frozen=element('div');card.append(button('view_frozen',async()=>{const value=await api({op:'export',id:r.id});frozen.replaceChildren(timeline(value.events,value.mapping,value.timezone));status.textContent=t('frozen_notice');}),frozen);
+   const frozen=element('div');card.append(button('view_frozen',async()=>{const value=await api({op:'export',id:r.id});frozen.replaceChildren(timeline(value.events,value.mapping,value.timezone,value.contracts));status.textContent=t('frozen_notice');}),frozen);
    if(['approved','armed','running','blocked'].includes(r.status))card.append(button('disarm',async()=>{await api({op:'disarm',id:r.id,revision:r.revision});await refresh();onChange();status.textContent=t('disarmed_notice');}));
    if(r.observer_id){const a=element('a',t('report'));a.href='./observation.html?run='+r.observer_id;card.append(a);}
    card.append(button('export',async()=>saveJSON(await api({op:'export',id:r.id}))));runs.append(card);
@@ -87,19 +90,22 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
   reviewBox.append(element('h3',`${t('ready_actions')}: ${included.length} · ${report.events.length} ${t('scheduled_actions')}`));
   const readyEvents=element('details');readyEvents.open=true;readyEvents.append(element('summary',t('ready_actions')),timeline(report.events,names,bundle.plan.snapshot.timezone));
   if(report.events.length)reviewBox.append(readyEvents);
-  const proofs=element('details');proofs.append(element('summary',t('test_reused')));
-  for(const load of report.loads.filter(l=>included.includes(l.physical_id)))for(const [action,proof]of Object.entries(load.test_evidence??{}))proofs.append(element('p',`${load.name[lang()]??load.entity_id} · ${t(action)} · ${date(proof.at)}`));
+  const proofs=element('details');proofs.append(element('summary',t('information')));
+  for(const load of report.loads.filter(l=>included.includes(l.physical_id))){
+   for(const info of load.information??[])proofs.append(element('p',`${load.name[lang()]??load.entity_id} · ${t(info)}`));
+   for(const [action,proof]of Object.entries(load.test_evidence??{}))proofs.append(element('p',`${load.name[lang()]??load.entity_id} · ${t('test_reused')} · ${t(action)} · ${date(proof.at)}`));
+  }
   if(included.length)reviewBox.append(proofs);
   const exclusions=element('details',undefined,'excluded-card');exclusions.append(element('summary',`${t('excluded')} (${report.loads.length-included.length})`));
   for(const load of report.loads.filter(l=>!included.includes(l.physical_id))){
    exclusions.append(element('p',`${load.name[lang()]??load.entity_id??load.physical_id}: ${(load.reasons.length?load.reasons:['execute_no_events']).map(t).join(' ')}`));
    if(load.writers.length)exclusions.append(element('p',load.writers.join(', '),'hint'));
   }
-  reviewBox.append(exclusions,element('p',t('transition_policy'),'policy-note'));
+  if(report.loads.length>included.length)reviewBox.append(exclusions);reviewBox.append(element('p',t('transition_policy'),'policy-note'));
   if(!included.length)reviewBox.append(element('p',t('none_ready'),'error'));
   if(!report.has_home)reviewBox.append(element('p',t('execute_away'),'error'));
   if(new Date(report.deadline)<=new Date())reviewBox.append(element('p',t('execute_deadline'),'error'));
-  if(report.unknown_sources?.length){const detail=element('details');detail.append(element('summary',`${t('automation_questions')} (${report.unknown_sources.length})`));for(const source of report.unknown_sources)detail.append(element('p',source.name));reviewBox.append(detail);}
+  if(report.unknown_sources?.length){const detail=element('details');detail.append(element('summary',`${t('automation_questions')} (${report.unknown_sources.length})`));detail.append(element('p',t('execute_unresolved')));for(const source of report.unknown_sources)detail.append(element('p',source.name));reviewBox.append(detail);}
   const arm=element('button',t('arm'),'primary');arm.type='button';arm.disabled=!canArm;
   arm.onclick=async()=>{
    if(busy||arm.disabled)return;

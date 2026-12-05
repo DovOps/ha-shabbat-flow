@@ -231,7 +231,7 @@ def recorded_tests(hass, report, physical, now):
 @pytest.mark.asyncio
 async def test_readiness_reuses_both_tests_and_one_confirmation_arms(host, monkeypatch):
     hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
-    assert 'execute_test_missing' in (await x.readiness(b,now))['loads'][0]['reasons']
+    assert 'execute_test_missing' in (await x.readiness(b,now))['loads'][0]['information']
     recorded_tests(hass,report,p,now)
     ready=await x.readiness(b,now)
     assert not ready['loads'][0]['reasons']
@@ -250,7 +250,7 @@ async def test_readiness_reuses_both_tests_and_one_confirmation_arms(host, monke
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('change',['missing_off','uncertain','already_correct','interrupted','expired','future','mapping','settings','store','writer','unknown'])
-async def test_readiness_excludes_unproven_or_conflicted_devices(host,monkeypatch,change):
+async def test_readiness_informs_about_unproven_or_conflicted_devices(host,monkeypatch,change):
     hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
     run=recorded_tests(hass,report,p,now)
     ready=await x.readiness(b,now)
@@ -267,12 +267,12 @@ async def test_readiness_excludes_unproven_or_conflicted_devices(host,monkeypatc
         hass.states.async_set('automation.fixture','on')
         hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
     changed=await x.readiness(b,now)
-    assert changed['loads'][0]['reasons']
-    with pytest.raises(ValueError,match='execute_stale'):
-        await x.activate(b,[p],ready['review_digest'],'changed-fixture','owner',True,now)
-    with pytest.raises(ValueError,match='execute_blocked'):
-        await x.activate(b,[p],changed['review_digest'],'blocked-fixture','owner',True,now)
-    assert not c and not x.data['runs']
+    assert not changed['loads'][0]['reasons']
+    assert changed['loads'][0]['information']
+    assert ready['review_digest']==changed['review_digest']
+    armed=await x.activate(b,[p],ready['review_digest'],'information-fixture','owner',True,now)
+    assert armed['status']=='armed' and not c
+
 
 
 @pytest.mark.asyncio
@@ -311,7 +311,7 @@ async def test_exact_preview_survives_drift_and_runs_next_transition(host,monkey
     recorded_tests(hass,report,p,now)
     ready=await x.readiness(b,now)
     r=await x.activate(b,[p],ready['review_digest'],'sequential-fixture','owner',True,now)
-    assert r['events']==ready['events'] and r['execution_policy']=='scheduled_transitions'
+    assert r['events']==ready['events'] and r['execution_policy']=='command_sequence'
     assert load_store(x.path)['runs'][r['id']]['events']==ready['events']
     first,second=r['events'][:2]
     hass.states.async_set(e.entity_id,first['action']['state'])
@@ -331,7 +331,7 @@ async def test_exact_preview_survives_drift_and_runs_next_transition(host,monkey
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('relevant',[False,True])
-async def test_new_run_ownership_change_is_target_specific(host,monkeypatch,relevant):
+async def test_new_run_external_automation_does_not_cancel_commands(host,monkeypatch,relevant):
     hass,x,b,p,e,c,now,report=await prepared(host,monkeypatch)
     recorded_tests(hass,report,p,now)
     ready=await x.readiness(b,now)
@@ -342,8 +342,8 @@ async def test_new_run_ownership_change_is_target_specific(host,monkeypatch,rele
     hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
     first=r['events'][0];hass.states.async_set(e.entity_id,'off' if first['action']['state']=='on' else 'on')
     await x.tick(instant(first['utc']))
-    assert bool(x.data['runs'][r['id']]['blocked']) is relevant
-    assert len(c)==(0 if relevant else 1)
+    assert not x.data['runs'][r['id']]['blocked']
+    assert len(c)==1
 
 
 @pytest.mark.asyncio
@@ -360,7 +360,7 @@ async def test_bounded_script_scope(host,monkeypatch,kind):
     hass.data['automation']=SimpleNamespace(get_entity=lambda eid:SimpleNamespace(raw_config=raw))
     recorded_tests(hass,report,p,now)
     ready=await x.readiness(b,now)
-    reasons=ready['loads'][0]['reasons']
-    assert bool(reasons)==(kind!='unrelated')
-    assert bool(ready['events'])==(kind=='unrelated')
+    assert not ready['loads'][0]['reasons']
+    assert bool(set(ready['loads'][0]['information']) & {'execute_writer','execute_unresolved'})==(kind!='unrelated')
+    assert ready['events']
     assert not c

@@ -97,3 +97,7 @@ Uses bundled static HTML/CSS/JavaScript and localized JSON; the existing Docusau
 
 ## Approved documentation audit repair
 Owner explicitly requested repairing the documentation audit and completing publication. Website-only overrides: cross-spawn 7.1.1 (stays on major 7), terser 5.51.4, websocket-driver 0.8.3. npm registry metadata and the maintainer changelog confirm patched releases: https://github.com/faye/websocket-driver-node/blob/main/CHANGELOG.md . The WebSocket update disables obsolete draft protocols by default; current browser RFC-6455 transport is verified separately. Docusaurus 3.10.2 and React 18.3.1 remain pinned. No HA runtime dependency or audit exemption is introduced.
+
+
+## 0.24.0 scheduled power sequence
+Owner explicitly requested informational conflicts/evidence and last-used-mode A/C power. No new dependency: use existing HA climate.set_hvac_mode, fan.turn_on/turn_off and recorder APIs. The read-only recorder query uses installed HA States/StatesMeta and session_scope on the recorder executor, bounded to 90 days and the current registry entity lifetime. SQLAlchemy is already supplied by HA; no new install, direct database path or copied third-party code. Verify the exact supported HA 2026.8.2/2026.11.2 schema and service behavior with fictional database rows and service spies.

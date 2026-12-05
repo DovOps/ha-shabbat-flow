@@ -170,3 +170,7 @@ Documentation audit repair is published: zero known vulnerabilities, successful 
 Visual preview correction 0.23.1 (AW-FR-019): restore the original graphical planning view before the arming section, including when readiness has no eligible actions. Separate planned timings from executable scope and collapse diagnostics. Backend ownership/evidence requirements remain unchanged.
 
 0.23.1 is deployed with the original graphical preview restored and diagnostics collapsed. Live read-only verification and GitHub application/website checks passed. Household eligibility and live timed acceptance remain pending; no schedule was armed.
+
+
+## Command sequence 0.24.0
+AW-FR-020–022 / AW-NFR-008 supersede mandatory ownership and rehearsal eligibility for new activations. Conflicts and test records are informational; preview binds the exact supported commands. Native climate power freezes the displayed last active mode, native fan power is supported, and individual missed/unavailable/unconfirmed events do not cancel later events. Legacy policies remain sealed and compatible. Local verification and deployment evidence are tracked in feature 022; no household activation is authorized. Temperature-setting profiles, periodic correction, full draft comparison and a live timed acceptance trial remain separate work.

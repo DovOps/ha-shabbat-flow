@@ -1,4 +1,4 @@
-"""Explicitly armed binary-lighting pilot. Preview and observation never call this adapter."""
+"""Explicitly armed power sequences, retaining legacy lighting-run policies. Preview and observation never call this adapter."""
 import asyncio
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -124,6 +124,7 @@ def sealed_fields(run):
     keys = ('snapshot_hash','included','mapping','events','source_fingerprint','recovery','qualifications','attestations','start','end','contract')
     if 'execution_policy' in run:
         keys += ('execution_policy', 'target_fingerprints')
+    if run.get('execution_policy')=='command_sequence':keys += ('contracts',)
     return {k: deepcopy(run[k]) for k in keys}
 
 
@@ -137,10 +138,19 @@ def load_store(path):
         if r['id']!=rid or r['contract']!=CONTRACT or digest(r['bundle'])!=r['snapshot_hash'] or r['status'] not in {'approved','armed','running','completed','disarmed','blocked'}:
             raise ValueError('execute_store')
         recovery(r['recovery'])
-        if 'execution_policy' in r and (r['execution_policy'] != 'scheduled_transitions' or set(r['target_fingerprints']) != set(r['included'])): raise ValueError('execute_store')
+        if 'execution_policy' in r and (r['execution_policy'] not in ('scheduled_transitions','command_sequence') or set(r['target_fingerprints']) != set(r['included'])): raise ValueError('execute_store')
         compiled=compile_schedule(**r['bundle'])
         expected=[e for e in compiled['events'] if e['physical_id'] in r['included'] and e['intent']!='track_only']
         if expected!=r['events'] or len(expected)>5000 or set(r['mapping'])!=set(r['included']): raise ValueError('execute_store')
+        if r.get('execution_policy')=='command_sequence':
+            from .rehearsal_devices import MODES
+            if set(r['contracts'])!=set(r['included']):raise ValueError('execute_store')
+            for physical,device in r['contracts'].items():
+                domain=r['mapping'][physical]['entity_id'].split('.')[0]
+                events=[e for e in expected if e['physical_id']==physical]
+                if device.get('domain')!=domain or domain not in ('light','switch','fan','climate'):raise ValueError('execute_store')
+                if any(e['action']['type']!=('hvac_power' if domain=='climate' else 'state') for e in events):raise ValueError('execute_store')
+                if domain=='climate' and any(e['action']['state']=='on' for e in events) and device.get('mode') not in MODES:raise ValueError('execute_store')
         if digest(r['sealed'])!=r['approval_digest'] or r['sealed']!=sealed_fields(r):
             raise ValueError('execute_store')
         if not isinstance(r['ledger'],dict) or len(r['ledger'])>5200: raise ValueError('execute_store')
@@ -171,7 +181,7 @@ class Executor:
         self.data=data
 
     def public(self,r):
-        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations') if k in r}}
+        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations','contracts') if k in r}}
 
     def listing(self):
         runs=[]
@@ -242,22 +252,47 @@ class Executor:
                     evidence[wanted] = {'run_id': run['id'], 'at': at}
         return evidence
 
-    async def readiness(self, bundle, now=None):
-        now = now or now_utc()
-        report = await self.review(bundle, now)
-        report['approval_review_digest'] = report.pop('review_digest')
+    async def sequence_review(self, bundle, now=None):
+        from .sequence_devices import contract
+        now=now or now_utc()
+        report=await self.review(bundle,now)
+        compiled=compile_schedule(**bundle)
+        information={'execute_writer','execute_source','execute_unavailable'}
         for load in report['loads']:
-            proof = self.rehearsal_evidence(load['physical_id'], report['mapping'].get(load['physical_id']), now)
-            load['test_evidence'] = proof
-            if set(proof) != {'on', 'off'}:
-                load['reasons'].append('execute_test_missing')
-            if report['unknown_sources']:
-                load['reasons'].append('execute_unresolved')
-        eligible = {load['physical_id'] for load in report['loads'] if not load['reasons']}
-        compiled = compile_schedule(**bundle)
-        report['events'] = [e for e in compiled['events'] if e['physical_id'] in eligible and e['intent'] != 'track_only']
-        report['execution_policy'] = 'scheduled_transitions'
-        report['review_digest'] = digest(report)
+            physical=load['physical_id'];target=report['mapping'].get(physical)
+            events=[e for e in compiled['events'] if e['physical_id']==physical]
+            load['information']=[r for r in load['reasons'] if r in information]
+            load['reasons']=[r for r in load['reasons'] if r not in information]
+            load['test_evidence']=self.rehearsal_evidence(physical,target,now)
+            if set(load['test_evidence']) != {'on','off'}:load['information'].append('execute_test_missing')
+            if report['unknown_sources']:load['information'].append('execute_unresolved')
+            aliases=[l for l in bundle['config']['loads'].values() if l['physical_id']==physical]
+            roles={l.get('display',{}).get('role') for l in aliases}
+            role=next(iter(roles)) if len(roles)==1 else None
+            domain=target['entity_id'].split('.')[0] if target else None
+            entry=er.async_get(self.hass).async_get(target['entity_id']) if target else None
+            key={'hvac':'hvac','fan':'fans'}.get(role)
+            approved=key and entry and any(room.get('enabled') and room.get('setup',{}).get('status','ready')=='ready' and entry.id in room.get('roles',{}).get(key,[]) for room in self.hass.data['shabbat_flow']['household']['rooms'].values())
+            state=self.hass.states.get(target['entity_id']) if target else None
+            native=entry and entry.platform not in ('group','template') and not (state and state.attributes.get('entity_id'))
+            supported=events and all(e['intent']!='track_only' and e['action']['type']==('hvac_power' if role=='hvac' else 'state') for e in events)
+            if approved and native and supported and ((role=='hvac' and domain=='climate') or (role=='fan' and domain in ('fan','switch'))):
+                load['reasons']=[r for r in load['reasons'] if r not in ('execute_unsupported','execute_no_events','execute_service')]
+            if target and events and not load['reasons']:
+                device,reason=await contract(self.hass,target,events,now)
+                if reason:load['reasons'].append(reason)
+                else:load['contract']=device
+        eligible={l['physical_id'] for l in report['loads'] if not l['reasons']}
+        report['events']=[e for e in compiled['events'] if e['physical_id'] in eligible and e['intent']!='track_only']
+        report['execution_policy']='command_sequence'
+        # Informational history/automation changes cannot invalidate an unchanged command plan.
+        report['review_digest']=digest({k:report[k] for k in ('snapshot_hash','mapping','events','start','end','deadline','has_home')} | {
+            'loads':[{'physical_id':l['physical_id'],'reasons':l['reasons'],'contract':{k:v for k,v in l.get('contract',{}).items() if k!='mode_source'}} for l in report['loads']]})
+        return report
+
+    async def readiness(self, bundle, now=None):
+        report=await self.sequence_review(bundle,now)
+        report['approval_review_digest']=report['review_digest']
         return report
 
     async def activate(self, bundle, included, review_digest, request_id, actor, confirmed, now=None):
@@ -279,7 +314,7 @@ class Executor:
         by_id = {load['physical_id']: load for load in report['loads']}
         if any(i not in by_id or by_id[i]['reasons'] for i in included):
             raise ValueError('execute_blocked')
-        qualifications = {i: 'Confirmed rehearsal evidence: ' + json.dumps(by_id[i]['test_evidence'], sort_keys=True) for i in included}
+        qualifications = {i: 'Owner confirmed scheduled command sequence; test evidence is informational.' for i in included}
         run = await self.approve(bundle, included, report['approval_review_digest'], qualifications, {}, DEFAULT_RECOVERY, request_id, actor, now, True, activation_review=review_digest)
         return await self.arm(run['id'], run['revision'], run['approval_digest'], now)
 
@@ -295,13 +330,13 @@ class Executor:
                 if r['request_id']==request_id:
                     if r['identity']!=identity:raise ValueError('execute_stale')
                     return self.public(r)
-            report=await self.review(bundle,now)
+            report=await (self.sequence_review(bundle,now) if activation_review is not None else self.review(bundle,now))
             if report['review_digest']!=review_digest:raise ValueError('execute_stale')
             if not report['has_home']:raise ValueError('execute_away')
             if now>=instant(report['deadline']):raise ValueError('execute_deadline')
             by_id={l['physical_id']:l for l in report['loads']}
             if any(i not in by_id or by_id[i]['reasons'] for i in included):raise ValueError('execute_blocked')
-            required={s['id']+'|'+i for s in report['unknown_sources'] for i in included}
+            required=set() if activation_review is not None else {s['id']+'|'+i for s in report['unknown_sources'] for i in included}
             if set(attestations)!=required:raise ValueError('execute_attestation')
             compiled=compile_schedule(**bundle);events=[e for e in compiled['events'] if e['physical_id'] in included and e['intent']!='track_only']
             if any(instant(e['utc'])<instant(report['start']) for e in events):raise ValueError('execute_invalid')
@@ -311,7 +346,8 @@ class Executor:
             r={'id':rid,'contract':CONTRACT,'status':'approved','revision':1,'request_id':request_id,'identity':identity,'actor':actor,'bundle':deepcopy(bundle),'snapshot_hash':digest(bundle),'included':sorted(included),'excluded':sorted(set(by_id)-set(included)),'mapping':{i:report['mapping'][i] for i in included},'events':events,'source_fingerprint':report['source_fingerprint'],'recovery':options,'qualifications':deepcopy(qualifications),'attestations':deepcopy(attestations),'start':report['start'],'end':report['end'],'ledger':{},'blocked':{},'changed':{},'observer_id':None,'created_at':now.isoformat(),'last_tick':now.isoformat()}
             if activation_review is not None:
                 r['activation_review']=activation_review
-                r['execution_policy']='scheduled_transitions'
+                r['execution_policy']='command_sequence'
+                r['contracts']={i:deepcopy(by_id[i]['contract']) for i in included}
                 scope=source_scope(self.hass)
                 r['target_fingerprints']={i:target_fingerprint(scope,r['mapping'][i]['entity_id']) for i in included}
                 r['deviations']={}
@@ -326,9 +362,10 @@ class Executor:
             if not r:raise ValueError('execute_missing')
             if r['status'] in ACTIVE and r['approval_digest']==approval_digest and r.get('armed_revision')==revision:return self.public(r)
             if r['status']!='approved' or r['revision']!=revision or r['approval_digest']!=approval_digest:raise ValueError('execute_stale')
-            report=await self.review(r['bundle'],now)
+            report=await (self.sequence_review(r['bundle'],now) if r.get('execution_policy')=='command_sequence' else self.review(r['bundle'],now))
             if now>=instant(report['deadline']):raise ValueError('execute_deadline')
             if any(self.source_changed(r,i) for i in r['included']) or any(l['reasons'] for l in report['loads'] if l['physical_id'] in r['included']) or any(report['mapping'].get(i)!=r['mapping'][i] for i in r['included']):raise ValueError('execute_stale')
+            if r.get('execution_policy')=='command_sequence' and any({k:v for k,v in l.get('contract',{}).items() if k!='mode_source'}!={k:v for k,v in r['contracts'][l['physical_id']].items() if k!='mode_source'} for l in report['loads'] if l['physical_id'] in r['included']):raise ValueError('execute_stale')
             for old in self.data['runs'].values():
                 if old['status'] in ACTIVE and instant(old['start'])<instant(r['end']) and instant(old['end'])>instant(r['start']) and set(old['included'])&set(r['included']):raise ValueError('execute_overlap')
             rehearsal=self.hass.data['shabbat_flow'].get('rehearsal')
@@ -362,18 +399,35 @@ class Executor:
     def valid_target(self,r,physical):
         target=r['mapping'][physical];entry=er.async_get(self.hass).async_get(target['entity_id'])
         rooms=self.hass.data['shabbat_flow']['household']['rooms'].values()
-        approved=any(room.get('enabled') and room.get('setup',{}).get('status','ready')=='ready' and any(entry and entry.id in room['roles'][role] for role in ('main_lights','night_lights')) for room in rooms)
+        roles=('main_lights','night_lights','hvac','fans') if r.get('execution_policy')=='command_sequence' else ('main_lights','night_lights')
+        approved=any(room.get('enabled') and room.get('setup',{}).get('status','ready')=='ready' and any(entry and entry.id in room.get('roles',{}).get(role,[]) for role in roles) for room in rooms)
         return bool(approved and entry and entry.id==target['registry_id'] and entry.platform==target['platform'] and entry.disabled_by is None and all(target.get(k)==v for k,v in self.target_identity(target).items()))
 
     def source_changed(self, r, physical, scope=None):
+        if r.get('execution_policy')=='command_sequence':return False
         scope = scope or source_scope(self.hass)
         if r.get('execution_policy') == 'scheduled_transitions':
             return target_fingerprint(scope, r['mapping'][physical]['entity_id']) != r['target_fingerprints'][physical]
         return scope['fingerprint'] != r['source_fingerprint']
 
-    def dispatch_guard(self,r,physical):return None
+    def satisfied(self,r,physical,wanted,observed):
+        if observed['state']!=wanted:return False
+        device=r.get('contracts',{}).get(physical,{})
+        return not (r.get('execution_policy')=='command_sequence' and device.get('domain')=='climate' and wanted=='on') or observed.get('mode')==device['mode']
+
+    def dispatch_guard(self,r,physical):
+        if r.get('execution_policy')=='command_sequence':
+            domain=r['contracts'][physical]['domain'];state=self.hass.states.get(r['mapping'][physical]['entity_id'])
+            if domain=='climate':
+                mode=r['contracts'][physical].get('mode')
+                if not self.hass.services.has_service(domain,'set_hvac_mode') or state and (mode and mode not in state.attributes.get('hvac_modes',[]) or 'off' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
+            elif any(not self.hass.services.has_service(domain,s) for s in ('turn_on','turn_off')):return 'execute_service'
+        return None
 
     def service_command(self,r,physical,wanted):
+        if r.get('execution_policy')=='command_sequence':
+            from .sequence_devices import command
+            return command(r['contracts'][physical],wanted,r['mapping'][physical]['entity_id'])
         entity=r['mapping'][physical]['entity_id']
         return entity.split('.')[0],'turn_'+wanted,{'entity_id':entity}
 
@@ -388,14 +442,19 @@ class Executor:
             if not self.valid_target(r,physical):
                 r['blocked'][physical]='execute_mapping';await self.commit(data);return
             if not correction and (now-instant(event['utc'])).total_seconds()>120:
-                r['blocked'][physical]='execute_missed';await self.commit(data);return
+                if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'status':'missed','at':now.isoformat()}
+                else:r['blocked'][physical]='execute_missed'
+                await self.commit(data);return
             if self.source_changed(r,physical):
                 r['blocked'][physical]='execute_source_changed';await self.commit(data);return
             guard=self.dispatch_guard(r,physical)
             if guard:r['blocked'][physical]=guard;await self.commit(data);return
             state=reading(self.hass,r['mapping'][physical]);wanted=event['action']['state']
-            if state['state']=='unknown':r['blocked'][physical]='execute_unavailable';await self.commit(data);return
-            record={'event_id':event['id'],'physical_id':physical,'wanted':wanted,'scheduled_at':event['utc'],'at':now.isoformat(),'correction':correction,'status':'already_correct' if state['state']==wanted else 'dispatching'}
+            if state['state']=='unknown':
+                if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'status':'unavailable','at':now.isoformat()}
+                else:r['blocked'][physical]='execute_unavailable'
+                await self.commit(data);return
+            record={'event_id':event['id'],'physical_id':physical,'wanted':wanted,'scheduled_at':event['utc'],'at':now.isoformat(),'correction':correction,'status':'already_correct' if self.satisfied(r,physical,wanted,state) else 'dispatching'}
             r['ledger'][key]=record
             if correction:
                 changed=r['changed'][physical];changed['corrections']=changed.get('corrections',0)+1;changed['last_correction']=now.isoformat()
@@ -404,16 +463,19 @@ class Executor:
             await self.commit(data)  # Write-ahead: failure prevents the physical call.
             if self.closed:return
             if (max(now,now_utc())-instant(event['utc'])).total_seconds()>120 and not correction:
-                data=deepcopy(self.data);data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]='execute_missed';await self.commit(data);return
+                data=deepcopy(self.data);late=data['runs'][rid];late['ledger'][key]['status']='missed'
+                if late.get('execution_policy')!='command_sequence':late['blocked'][physical]='execute_missed'
+                await self.commit(data);return
             guard=self.dispatch_guard(r,physical)
             if guard or not self.valid_target(r,physical) or self.source_changed(r,physical):
                 data=deepcopy(self.data);data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]=guard or 'execute_source_changed';await self.commit(data);return
             latest=reading(self.hass,r['mapping'][physical])
-            if latest['state']!=state['state']:
+            if latest['state']!=state['state'] or latest.get('mode')!=state.get('mode'):
                 data=deepcopy(self.data)
-                if latest['state']==wanted:data['runs'][rid]['ledger'][key]['status']='already_correct'
+                if self.satisfied(r,physical,wanted,latest):data['runs'][rid]['ledger'][key]['status']='already_correct'
                 else:
-                    data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]='execute_unavailable'
+                    data['runs'][rid]['ledger'][key]['status']='unavailable'
+                    if r.get('execution_policy')!='command_sequence':data['runs'][rid]['blocked'][physical]='execute_unavailable'
                 await self.commit(data);return
             self.inflight.add((rid,key))
             domain,service,service_data=self.service_command(r,physical,wanted)
@@ -445,7 +507,7 @@ class Executor:
                 if now<instant(r['last_tick']):continue
                 if rid in self.resumed and now<self.boot+timedelta(minutes=r['recovery']['boot_delay_minutes']):continue
                 r['status']='running'
-                scope=source_scope(self.hass)
+                scope=source_scope(self.hass) if r.get('execution_policy')!='command_sequence' else {}
                 r['blocked'].update({p:'execute_source_changed' for p in r['included'] if self.source_changed(r,p,scope)})
                 for physical in r['included']:
                     if physical in r['blocked']:continue
@@ -458,23 +520,26 @@ class Executor:
                     # Confirm dispatch from fresh state; acknowledgment is not confirmation.
                     for attempt_key,attempt in list(r['ledger'].items()):
                         if attempt.get('physical_id')!=physical or attempt['status'] not in ('dispatching','acknowledged','uncertain') or (rid,attempt_key) in self.inflight:continue
-                        if observed['state']==attempt['wanted']:
+                        if self.satisfied(r,physical,attempt['wanted'],observed):
                             current=self.hass.states.get(r['mapping'][physical]['entity_id'])
                             attempt['status']='confirmed' if attempt['status']=='acknowledged' and current and current.context.id==attempt.get('context_id') else 'satisfied_uncertain';attempt['confirmed_at']=now.isoformat()
                             if attempt['status']=='confirmed':r['changed'][physical]={**r['changed'].get(physical,{}),'state':attempt['wanted'],'at':now.isoformat()}
                         elif (now-instant(attempt['at'])).total_seconds()>=30:
-                            attempt['status']='uncertain';r['blocked'][physical]='execute_unconfirmed'
+                            attempt['status']='failed' if r.get('execution_policy')=='command_sequence' else 'uncertain'
+                            if r.get('execution_policy')!='command_sequence':r['blocked'][physical]='execute_unconfirmed'
                     if physical in r['blocked']:continue
                     final_grace=instant(event['utc'])==end and now<=end+timedelta(seconds=120)
                     if now>end and not final_grace:continue
                     previous=r['ledger'].get(key)
                     if not previous:
-                        if (now-instant(event['utc'])).total_seconds()>120:r['blocked'][physical]='execute_missed'
+                        if (now-instant(event['utc'])).total_seconds()>120:
+                            if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':key,'physical_id':physical,'status':'missed','at':now.isoformat()}
+                            else:r['blocked'][physical]='execute_missed'
                         else:pending.append((rid,physical,event,key,now,False))
                         continue
                     if previous['status'] not in TERMINAL or now>end:continue
-                    if r.get('execution_policy') == 'scheduled_transitions':
-                        if observed['state']==wanted:
+                    if r.get('execution_policy') in ('scheduled_transitions','command_sequence'):
+                        if self.satisfied(r,physical,wanted,observed):
                             r['deviations'].pop(physical,None)
                         elif physical not in r['deviations'] or r['deviations'][physical]['observed'] != observed['state']:
                             r['deviations'][physical]={'at':now.isoformat(),'wanted':wanted,'observed':observed['state']}

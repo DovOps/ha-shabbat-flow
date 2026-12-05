@@ -1,5 +1,8 @@
 # From a prediction-only weekend to live scheduling
 
+> **Current policy (0.24.0):** the historical phased pilot below is optional adoption guidance, not the arming contract. Use [Plan → Preview → Arm](../website/content/en/start.md). Conflict review and rehearsal evidence are informational. Native A/C power uses the displayed last active mode, fans use power commands, and later events survive individual failures. Other automation is never disabled. Device tests and household activation require explicit owner action; deploying does neither.
+
+
 Status: observe mode is available in 0.12.1; device execution is not implemented. Installing it does not activate a schedule. This guide applies the roadmap's R3 execution gates and feature 004 feedback requirements without adding a dependency or authorizing device control.
 
 ## 1. Freeze the prediction before the weekend

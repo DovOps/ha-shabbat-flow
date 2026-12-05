@@ -1,6 +1,6 @@
 # Make the house part of the plan
 
-Shabbat Flow is an **independent Home Assistant custom integration** for preparing Shabbat and Yom Tov schedules, observing real household device activity, and refining future plans. The release provides planning, observation and a separately armed lighting pilot. HVAC execution remains unavailable. Official HA verification and HACS inclusion have not been established.
+Shabbat Flow is an **independent Home Assistant custom integration** for preparing Shabbat and Yom Tov schedules, observing real household device activity, and refining future plans. The release provides planning, observation and explicitly armed On/Off schedules for mapped lights, switches, fans and A/C power. Official HA verification and HACS inclusion have not been established.
 
 ## Install the preview
 
@@ -45,20 +45,24 @@ Use the green **Open planner with my rooms** button at the top or bottom of hous
 
 Selecting rooms in use, naps or meals at home sets the simple day-level **Someone home** choice automatically. Custom partial-day availability is preserved for review. Removing a selection does not automatically mark everyone away.
 
-## Optional lighting control pilot
-In 0.23.1, use **Plan → Preview → Arm**. Preview first shows the original room/time graphics and planned event list. The ready-actions section below lists exactly what arming includes; device exclusions are available in collapsed details. Planned timings alone do not mean every action is eligible. Click **Arm this schedule** once; no second confirmation or weekly test questionnaire. Matching confirmed lighting On/Off tests from the last 90 days are reused. Check **ARMED**, the next action and **View armed schedule**. Editing a draft does not change the armed schedule. Between events the system monitors deviations; it does not repeatedly override other controllers. **Disarm** cancels future actions and leaves current device states unchanged. HVAC, fans and appliances remain excluded from scheduled control, even after a successful supervised rehearsal. Unresolved ownership and missing tests remain visible exclusions.
+## Preview and arm the schedule
+In 0.24.0, use **Plan → Preview → Arm**. Preview starts with room/time graphics and lists the exact supported On/Off actions. **Arm this schedule** is the single confirmation. Automation conflicts and missing test records are informational, in collapsed details; no ownership questionnaire or mandatory rehearsal is needed. Optional tests still help check devices.
+
+A/C **On** uses the active mode shown in Preview: the current mode, or the last active mode in retained history (up to 90 days, within the current registered entity lifetime), with a matching captured setting as fallback. **Off** sends an explicit Off command. The mode is frozen with the schedule; no temperature, preset or fan-setting commands are sent. If no supported mode is known, that A/C is excluded with a specific reason. Temperature-setting profiles, external handoffs and unsupported targets remain outside the executable sequence.
+
+Check **ARMED**, the next action and **View armed schedule**. Draft edits do not change it. Other automations remain active and may change a device between events; the scheduler monitors those differences without repeated correction. A failed/unavailable/missed event is recorded and later actions remain scheduled. Identity changes and damaged storage still stop affected control. After restart, the five-minute wait and 120-second event grace remain; obsolete events are not replayed. **Disarm** cancels future actions without changing current states. Deployment never arms a plan.
 
 ## Test the actual plan on a weekday
 
 In 0.21.0, preview your saved weekend plan and choose **Rehearse this exact plan**. Select an actual scenario/time and areas. **Run this transition only** uses actions at that moment; **Set up this moment** uses the latest known planned state. Simulate first, inspect the targets and exclusions, then explicitly apply eligible lighting changes while present to supervise. Shared bathrooms need separate selection. Tests never arm the weekend schedule.
 
-Refresh results, record feedback and export the plan plus rehearsal JSON. **Review restore** offers only confirmed changes that have not been changed externally afterward. No automatic restore or restart replay. Real tests require an inactive Jewish Calendar observance signal; HVAC, fans and appliances remain simulation-only. Installation and owner hardware acceptance are separate rollout steps.
+Refresh results, record feedback and export the plan plus rehearsal JSON. **Review restore** offers only confirmed changes that have not been changed externally afterward. No automatic restore or restart replay. Real tests require an inactive Jewish Calendar observance signal; unsupported appliances remain simulation-only. Installation and owner hardware acceptance are separate rollout steps.
 
 ## HVAC/fan rehearsal and short-day naps (0.22.0)
-Immediate rehearsals include HVAC power and mapped room fans. If a unit is Off with no known mode/speed, turn it on in HA with your preferred settings and use **Capture current settings (no device changes)**. Review again before applying. No climate temperature or fan-mode commands are sent; device-side setting resets are reported as failures. Fans need explicit activity windows. Weekend scheduled control remains lighting-only.
+Immediate rehearsals include HVAC power and mapped room fans. If a unit is Off with no known mode/speed, turn it on in HA with your preferred settings and use **Capture current settings (no device changes)**. Review again before applying. No climate temperature or fan-mode commands are sent; device-side setting resets are reported as failures. Fans need explicit activity windows. Scheduled power control is now available as described above.
 
 New duration-based naps are shortened visibly at the day's end when needed. Invalid clock choices show feedback next to Add nap. Room defaults and existing naps are preserved.
 
 ## Practice before your first rollout
 
-Follow the [adoption playbook](adoption.md): map the house, preview, observe, rehearse on a weekday, restore, and approve a small tested lighting subset. It explains what each action changes and what still needs qualification. In HA, open **Guide** in the top navigation or the rehearsal help link; help opens separately so your draft remains open.
+Follow the [adoption playbook](adoption.md): map the house, preview, observe, rehearse on a weekday, restore if you test, and arm the supported schedule. Rehearsal is optional for arming. It explains what each action changes and what still needs qualification. In HA, open **Guide** in the top navigation or the rehearsal help link; help opens separately so your draft remains open.

@@ -31,3 +31,9 @@
 ## Visual preview correction
 - [x] Restore graphical planning preview before arming and collapse diagnostics.
 - [x] Regression checks, EN/HE browser verification and authorized deployment; live graphical preview verified.
+
+## Command sequence release
+- [x] Implement command-sequence review, informational conflicts/evidence and preserved legacy policy.
+- [x] Add last-active-mode climate power and mapped fan power contracts.
+- [x] Verify failure continuation, immutable event equality and both HA versions.
+- [ ] Update localized UI/docs, build, sign off, push and deploy without arming.
