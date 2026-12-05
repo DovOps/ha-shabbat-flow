@@ -164,3 +164,5 @@ AW-FR-015–018 / AW-NFR-006 implement Plan → executable Preview → Arm with 
 0.23.0 is deployed and pushed to main; application CI and read-only live UI checks passed. Live timed acceptance and device eligibility remain pending. Public documentation changes are in GitHub and build locally, but Pages publication remains blocked by the existing website dependency audit.
 
 Documentation audit repair: WEB-NFR-007 is implemented and locally verified with pinned transitive fixes, zero known audit findings, both locale builds and transport smoke verification. The existing publication audit gate remains enforced. Public deployment verification is tracked in feature 013.
+
+Documentation audit repair is published: zero known vulnerabilities, successful GitHub application and Pages checks, and live EN/HE 0.23.0 guides verified. This resolves the earlier public-site publication blocker. Household eligibility and live timed acceptance remain separate pending work.

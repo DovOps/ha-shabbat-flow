@@ -22,4 +22,4 @@
 ## Audit repair
 - [x] Trace vulnerabilities and select patched website-only transitive versions under owner authorization.
 - [x] Clean install, zero audit findings, both locale builds/link checks and development transport smoke test.
-- [ ] Signed GitHub checkpoint, successful Pages workflow and live EN/HE verification.
+- [x] Signed GitHub checkpoint, successful Pages workflow and live EN/HE verification.
