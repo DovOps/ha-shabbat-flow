@@ -143,3 +143,5 @@ AW-FR-015–018 / AW-NFR-006 implement Plan → executable Preview → Arm with 
 Documentation audit repair: WEB-NFR-007 is implemented and locally verified with pinned transitive fixes, zero known audit findings, both locale builds and transport smoke verification. The existing publication audit gate remains enforced. Public deployment verification is tracked in feature 013.
 
 Documentation audit repair is published: zero known vulnerabilities, successful GitHub application and Pages checks, and live EN/HE 0.23.0 guides verified. This resolves the earlier public-site publication blocker. Household eligibility and live timed acceptance remain separate pending work.
+
+Visual preview correction 0.23.1 (AW-FR-019): restore the original graphical planning view before the arming section, including when readiness has no eligible actions. Separate planned timings from executable scope and collapse diagnostics. Backend ownership/evidence requirements remain unchanged.

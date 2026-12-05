@@ -27,3 +27,7 @@
 - [x] Bounded literal script resolution and per-target ownership fingerprints.
 - [x] Full regression matrix, browser verification and package checks.
 - [x] Authorized GitHub checkpoint and deployment; verified without household activation. Public documentation publication remains audit-blocked.
+
+## Visual preview correction
+- [x] Restore graphical planning preview before arming and collapse diagnostics.
+- [ ] Regression checks, EN/HE browser verification and authorized deployment.

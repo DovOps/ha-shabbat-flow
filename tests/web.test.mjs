@@ -740,6 +740,8 @@ test('executable preview arms its exact displayed events with one click and no c
  assert.ok(all(root).some(node=>node.textContent?.includes('Existing automation')||node.textContent?.includes('existing automation')));
  const timeline=all(root).find(node=>node.tag==='ol');
  assert.equal(timeline.children.length,2);
+ const exclusions=all(root).find(node=>node.className==='excluded-card');
+ assert.equal(exclusions.tag,'details');assert.ok(!exclusions.open);
  assert.equal(button('arm').disabled,false);
  await button('arm').onclick();
  const activation=calls.at(-1);
@@ -797,4 +799,19 @@ test('operational overview separates observation from arming and trusts persiste
  assert.deepEqual(summary.control.active.map(r=>r.id),['approved']);assert.equal(summary.control.latest.id,'off');
  assert.deepEqual(summary.observation.active.map(r=>r.id),['observe']);assert.deepEqual(summary.climate.active.map(r=>r.id),['climate']);
  assert.equal(operationalSummary(null).control.active.length,0);
+});
+
+
+test('preview stage preserves and focuses the graphical schedule even with no ready actions',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/period.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('const flowWords='),end=source.indexOf('function setupControl()',start);
+ const nodes={};const make=()=>({hidden:false,children:[],dataset:{},setAttribute(){},replaceChildren(){this.children=[];},append(v){this.children.push(v);},querySelector(){return make();},focus(){this.focused=true;},scrollIntoView(){}});
+ const get=id=>nodes[id]??=(make());const chart={kind:'existing graphical preview'};get('schedule-preview').children=[chart];
+ const context={householdMode:true,flowStep:'plan',lastMessage:null,lang:()=> 'en',executionWords,$:get,node:make,document:{body:{dataset:{}},querySelector:make}};
+ runInNewContext(source.slice(start,end)+"\nsetFlow('preview',true);",context);
+ assert.equal(get('schedule-preview').hidden,false);assert.equal(get('schedule-preview').focused,true);
+ assert.deepEqual(get('schedule-preview').children,[chart]);assert.equal(get('period-form').hidden,true);
+ assert.equal(get('execution-panel').hidden,false);
+ runInNewContext("setFlow('armed');",context);assert.equal(get('schedule-preview').hidden,true);
 });

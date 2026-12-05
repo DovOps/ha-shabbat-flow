@@ -93,19 +93,20 @@ function dayLabel(segment,index){
   catch{return `${t('period_day')} ${index+1}`;}
 }
 function openAdvanced(){const details=$('advanced-setup');details.open=true;details.scrollIntoView({block:'start',behavior:'smooth'});details.querySelector('summary').focus();}
-const flowWords={en:{plan:'1 · Plan',preview:'2 · Preview',armed:'3 · Armed status',tests:'Devices & tests',observe:'Observe only',help:'Plan → Preview → Arm',note:'Preview shows exactly what can run. Arm this schedule is the only confirmation.',edit:'Edit your draft',preview_title:'What will run',status_title:'Saved control status',draft:'DRAFT — not armed',review:'PREVIEW — not armed'},he:{plan:'1 · תוכנית',preview:'2 · תצוגה',armed:'3 · מצב דריכה',tests:'מכשירים ובדיקות',observe:'מעקב בלבד',help:'תוכנית ← תצוגה ← דריכה',note:'התצוגה מראה בדיוק מה כשיר להפעלה. דריכת תוכנית זו היא האישור היחיד.',edit:'עריכת הטיוטה',preview_title:'מה יופעל',status_title:'מצב השליטה השמור',draft:'טיוטה — לא דרוכה',review:'תצוגה — לא דרוכה'}};
+const flowWords={en:{plan:'1 · Plan',preview:'2 · Preview',armed:'3 · Armed status',tests:'Devices & tests',observe:'Observe only',help:'Plan → Preview → Arm',note:'Review your visual schedule, then arm the ready actions below.',edit:'Edit your draft',preview_title:'Your schedule preview',status_title:'Saved control status',draft:'DRAFT — not armed',review:'PREVIEW — not armed'},he:{plan:'1 · תוכנית',preview:'2 · תצוגה',armed:'3 · מצב דריכה',tests:'מכשירים ובדיקות',observe:'מעקב בלבד',help:'תוכנית ← תצוגה ← דריכה',note:'בדקו את לוח הזמנים החזותי, ואז דרכו את הפעולות הכשירות למטה.',edit:'עריכת הטיוטה',preview_title:'תצוגת לוח הזמנים שלכם',status_title:'מצב השליטה השמור',draft:'טיוטה — לא דרוכה',review:'תצוגה — לא דרוכה'}};
 function setFlow(step,focus=false){
  if(!householdMode)return;if(flowStep!==step){$('status').textContent='';lastMessage=null;}flowStep=step;document.body.dataset.householdFlow=step;const w=flowWords[lang()];
  const nav=$('flow-nav');nav.hidden=false;nav.replaceChildren();
  for(const key of ['plan','preview','armed','tests','observe']){const b=node('button',w[key]);b.type='button';b.setAttribute('aria-current',key===step?'step':'false');
   b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;}}else setFlow(key,true);};nav.append(b);}
  $('period-form').hidden=step!=='plan';$('plan-command-drawer').hidden=step!=='plan';$('plan-operational-status').hidden=step!=='plan';
- $('schedule-preview').hidden=true;$('execution-panel').hidden=!['preview','armed'].includes(step);$('rehearsal-panel').hidden=step!=='tests';$('observe-panel').hidden=step!=='observe';
- $('workflow-title').textContent=w.help;$('workflow-help').textContent=w.note;$('workflow-note').textContent=executionWords[lang()].frozen_notice;$('workflow-state').textContent='';
+ $('schedule-preview').hidden=step!=='preview';$('execution-panel').hidden=!['preview','armed'].includes(step);$('rehearsal-panel').hidden=step!=='tests';$('observe-panel').hidden=step!=='observe';
+ $('workflow-title').textContent=w.help;$('workflow-help').textContent=w.note;$('workflow-note').textContent=step==='armed'?executionWords[lang()].frozen_notice:'';$('workflow-state').textContent='';
  document.querySelector('.planner-intro p').textContent=w.note;
+ $('schedule-preview').querySelector('[data-i18n=period_limits]').textContent=executionWords[lang()].planned_notice;
  const badge=document.querySelector('.planner-intro .badge');badge.textContent=step==='preview'?w.review:step==='plan'?w.draft:w[keyForBadge(step)]??w.status_title;
  $('planner-title').textContent=step==='plan'?w.edit:step==='preview'?w.preview_title:step==='armed'?w.status_title:w[step];
- if(focus){const target=$(['preview','armed'].includes(step)?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
+ if(focus){const target=$(step==='preview'?'schedule-preview':step==='armed'?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
 }
 function keyForBadge(step){return step==='armed'?'status_title':step;}
 function setupControl(){executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}

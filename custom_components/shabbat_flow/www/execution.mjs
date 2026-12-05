@@ -17,6 +17,7 @@ Object.assign(executionWords.he,{
  execute_blocked:'מכשיר שנבחר מוחרג. יש לבדוק שוב.',none_ready:'אין מכשירים שנבחרו וכשירים להפעלה. בדקו את סיבות ההחרגה למטה.',not_armed:'לא דרוך — בדיקה בלבד',next_action:'הפעולה הבאה',failed_arm:'הדריכה לא הושלמה. בדקו את מצב הביצוע לפני ניסיון חוזר; אישור בלבד אינו דריכה.',
 });
 Object.assign(executionWords.en,{
+ planned_notice:'Planned timings — not an armed schedule. Only the ready actions below will be included when you arm.',ready_actions:'Ready actions to be armed',details:'Device details',
  edit_plan:'Back to plan',scheduled_actions:'scheduled actions',view_frozen:'View armed schedule',
  frozen_notice:'This is the saved schedule. Editing your draft does not change it.',
  drift_notice:'State differs from the schedule. Monitoring only; the next scheduled action remains enabled.',
@@ -25,6 +26,7 @@ Object.assign(executionWords.en,{
  disarmed_notice:'DISARMED — future actions canceled. Devices stay as they are.',
 });
 Object.assign(executionWords.he,{
+ planned_notice:'זמנים מתוכננים — זו אינה תוכנית דרוכה. רק הפעולות הכשירות למטה ייכללו בדריכה.',ready_actions:'פעולות כשירות לדריכה',details:'פרטי מכשירים',
  edit_plan:'חזרה לתוכנית',scheduled_actions:'פעולות מתוזמנות',view_frozen:'הצגת התוכנית הדרוכה',
  frozen_notice:'זו התוכנית השמורה. עריכת הטיוטה אינה משנה אותה.',
  drift_notice:'המצב שונה מהתוכנית. מעקב בלבד; הפעולה המתוזמנת הבאה נשארת פעילה.',
@@ -79,14 +81,16 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
   if(token!==generation||identity!==JSON.stringify(getBundle()))throw Error('changed');
   const requestId=crypto.randomUUID();let busy=false;
   const included=report.loads.filter(l=>l.first_event&&!l.reasons.length).map(l=>l.physical_id);
-  reviewBox.append(element('h2',t('not_armed')),element('p',`${t('start')}: ${date(report.start)} — ${t('end')}: ${date(report.end)}`),element('p',`${t('deadline')}: ${date(report.deadline)}`));
+  reviewBox.append(element('h2',t('ready_actions')),element('p',`${t('start')}: ${date(report.start)} — ${t('end')}: ${date(report.end)}`),element('p',`${t('deadline')}: ${date(report.deadline)}`));
   const canArm=included.length&&report.has_home&&new Date(report.deadline)>new Date();
   const names=Object.fromEntries(report.loads.map(l=>[l.physical_id,l]));
-  reviewBox.append(element('h3',`${t('will_run')}: ${included.length} · ${report.events.length} ${t('scheduled_actions')}`),timeline(report.events,names,bundle.plan.snapshot.timezone));
+  reviewBox.append(element('h3',`${t('ready_actions')}: ${included.length} · ${report.events.length} ${t('scheduled_actions')}`));
+  const readyEvents=element('details');readyEvents.open=true;readyEvents.append(element('summary',t('ready_actions')),timeline(report.events,names,bundle.plan.snapshot.timezone));
+  if(report.events.length)reviewBox.append(readyEvents);
   const proofs=element('details');proofs.append(element('summary',t('test_reused')));
   for(const load of report.loads.filter(l=>included.includes(l.physical_id)))for(const [action,proof]of Object.entries(load.test_evidence??{}))proofs.append(element('p',`${load.name[lang()]??load.entity_id} · ${t(action)} · ${date(proof.at)}`));
-  reviewBox.append(proofs);
-  const exclusions=element('section',undefined,'excluded-card');exclusions.append(element('h3',`${t('excluded')} (${report.loads.length-included.length})`));
+  if(included.length)reviewBox.append(proofs);
+  const exclusions=element('details',undefined,'excluded-card');exclusions.append(element('summary',`${t('excluded')} (${report.loads.length-included.length})`));
   for(const load of report.loads.filter(l=>!included.includes(l.physical_id))){
    exclusions.append(element('p',`${load.name[lang()]??load.entity_id??load.physical_id}: ${(load.reasons.length?load.reasons:['execute_no_events']).map(t).join(' ')}`));
    if(load.writers.length)exclusions.append(element('p',load.writers.join(', '),'hint'));
