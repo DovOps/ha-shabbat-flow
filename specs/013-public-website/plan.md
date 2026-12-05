@@ -8,3 +8,5 @@ Refresh the gallery with EN/HE pairs from a loopback fictional fixture server, o
 0.16.2: Capture production Settings in both locales with the loopback fictional provider, add provenance and gallery entries, and clarify current observe versus future control status in the hero.
 
 Gallery follow-up 0.16.4: add an opt-in fictional activity/status fixture mode; capture the production home page and focused room-readiness strip in both locales. Add paired gallery cards with version/provenance, build both locales, review resulting gallery and publish through the existing main-branch Pages workflow. No HA package/deployment change.
+
+Audit repair: owner explicitly authorized completing dependency remediation and public publication. Pin cross-spawn 7.1.1, terser 5.51.4 and websocket-driver 0.8.3 as website-only overrides. Keep Docusaurus/React pins and the audit gate. Refresh lockfile, perform npm ci/audit, verify EN/HE builds and links, smoke-test the development WebSocket path, then sign off, push and verify the deployed site.

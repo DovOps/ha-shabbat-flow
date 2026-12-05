@@ -18,3 +18,8 @@
 - [x] Add optional fictional concurrent-run and room-readiness examples to the loopback capture fixture.
 - [x] Capture/review production-renderer EN/HE home overview and Rooms at a glance; add localized gallery cards and provenance.
 - [x] Verify both locale builds and local asset links; publish through main-branch Pages workflow.
+
+## Audit repair
+- [x] Trace vulnerabilities and select patched website-only transitive versions under owner authorization.
+- [x] Clean install, zero audit findings, both locale builds/link checks and development transport smoke test.
+- [ ] Signed GitHub checkpoint, successful Pages workflow and live EN/HE verification.

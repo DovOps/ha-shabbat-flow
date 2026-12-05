@@ -38,3 +38,7 @@ A6 A new contributor can find AGENTS.md and copy a starter prompt without search
 
 - WEB-FR-013: Extend the brochure gallery with English/Hebrew production-renderer captures of the home overview, including concurrent scheduled plan observation and active climate study, and Rooms at a glance with Ready, Draft and Needs attention examples. Explain browser-local drafts versus persisted observations and clickable room review. Label statuses/dates as fictional; never publish live household captures.
 - WEB-NFR-005: Keep new screenshots paired by locale, inspect legibility and RTL, provide descriptive captions/alt text and capture provenance/version. Use a read-only loopback fixture and no production data, study creation or device control.
+
+## Dependency audit maintenance
+- WEB-NFR-007: Keep the existing high-severity npm audit publication gate. Resolve audited transitive vulnerabilities through pinned compatible versions and a reproducible lockfile; never suppress advisories or skip audit to publish. Verify a clean install, both locale builds, generated links and the dev-server WebSocket path after an overridden WebSocket transport upgrade.
+A8 The approved audit repair reports zero known npm vulnerabilities and publishes both locales through the existing Pages workflow.

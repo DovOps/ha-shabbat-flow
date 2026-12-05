@@ -94,3 +94,6 @@ Owner requested supervised HVAC/fan tests preserving current settings. Reuses in
 Uses bundled static HTML/CSS/JavaScript and localized JSON; the existing Docusaurus build generates public guide pages from the same content. No new dependencies, external help host, execution scope or tracking.
 
 0.23.0 bounded script ownership inspection reuses HA's internal script EntityComponent raw_config (the same guarded read source exposed by its admin script/config websocket), verified locally against both supported HA versions. No new package or service call; missing or changed access remains unresolved.
+
+## Approved documentation audit repair
+Owner explicitly requested repairing the documentation audit and completing publication. Website-only overrides: cross-spawn 7.1.1 (stays on major 7), terser 5.51.4, websocket-driver 0.8.3. npm registry metadata and the maintainer changelog confirm patched releases: https://github.com/faye/websocket-driver-node/blob/main/CHANGELOG.md . The WebSocket update disables obsolete draft protocols by default; current browser RFC-6455 transport is verified separately. Docusaurus 3.10.2 and React 18.3.1 remain pinned. No HA runtime dependency or audit exemption is introduced.
