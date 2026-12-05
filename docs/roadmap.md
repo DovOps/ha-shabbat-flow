@@ -160,3 +160,5 @@ AW-FR-011 groups the lighting pilot review around devices with preview events. E
 
 ## Sequential activation 0.23.0
 AW-FR-015–018 / AW-NFR-006 implement Plan → executable Preview → Arm with one confirmation, persisted frozen-event viewing, reused lighting test evidence, scheduled-transition drift monitoring and bounded target-aware script analysis. Scheduled HVAC/fans, arbitrary dynamic targets, periodic corrections, full draft difference comparison and live timed pilot remain pending. Local regression and deployment evidence are recorded in feature 022 verification; deployment does not arm control.
+
+0.23.0 is deployed and pushed to main; application CI and read-only live UI checks passed. Live timed acceptance and device eligibility remain pending. Public documentation changes are in GitHub and build locally, but Pages publication remains blocked by the existing website dependency audit.

@@ -26,4 +26,4 @@
 - [x] New-run scheduled-transition policy; retain legacy recovery behavior.
 - [x] Bounded literal script resolution and per-target ownership fingerprints.
 - [x] Full regression matrix, browser verification and package checks.
-- [ ] Authorized GitHub checkpoint and deployment; verify without household activation.
+- [x] Authorized GitHub checkpoint and deployment; verified without household activation. Public documentation publication remains audit-blocked.
