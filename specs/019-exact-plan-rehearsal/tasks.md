@@ -23,7 +23,7 @@
 - [x] Verify navigation, stale responses, existing activation flow and EN/HE browser layout.
 - [x] Commit/push and provide a local screenshot.
 - [x] Owner lifted the hold and authorized deployment/restart.
-- [ ] Deploy 0.26.1 with backup and read-only validation; preserve saved drafts and rehearsal history.
+- [x] Deploy 0.26.1 with backup and read-only validation; preserve saved drafts and rehearsal history.
 
 - [x] Reproduce already-Off/no-baseline review failure with fictional climate and fan fixtures.
 - [x] Guard null baseline timestamps and make simulation feedback visible.

@@ -199,3 +199,5 @@ RH-FR-013–016 / RH-NFR-006: an optional Preview entry beside Arm, automatic cu
 
 ### Release 0.26.1 authorized
 The owner lifted the hold and authorized installation/restart of the optional pre-arm rehearsal flow and already-Off review fix. Local tests: 97 core, 79 web, 238 HA per supported version. Production installation/read-only validation pending. Existing draft and rehearsal history must be preserved; no activation or device call accompanies deployment.
+
+0.26.1 is deployed and read-only live-validated. All 82 files match the release; saved-data stores and rehearsal history were preserved. The original night-review failure is resolved in both test modes without a workaround. The optional rehearsal shortcut loads scenarios from Preview and returns to refreshed Preview. GitHub checks and bilingual site publication passed. No schedule was armed or hardware test applied by deployment.

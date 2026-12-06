@@ -23,3 +23,9 @@ Night-review regression: fictional already-Off climate and fan tests both failed
 
 ## Release 0.26.1
 Owner lifted the deployment hold after completing the active rehearsals. Read-only preflight confirms no applying rehearsal or armed execution. Release packaging, installation and post-restart verification pending; no automatic hardware test is authorized.
+
+
+### Installed and read-only validated
+Release commit `efaed38` is on main with successful GitHub application checks and bilingual Pages publication. Archive SHA-256: `8eb726a56f2edb0f5aba6fe33afe22c17c3852e3ee824a12f8d2f45f6f2dc75a`. All 82 installed files match. The prior component and four saved-data stores were backed up on-host; the stores remained byte-identical across installation. Restart was explicitly authorized.
+
+The live panel loads 0.26.1. A separate tab opens the existing saved draft, displays the optional card directly above Arm, and loads scenarios through the shortcut without any test application. The previously rejected night-review requests now succeed in both transition and whole-moment modes under the original preserve-settings policy, including the already-Off native climate contract with no captured baseline. Household settings and rehearsal history are unchanged by verification; no schedule is armed. Original draft/test tabs were not reloaded or edited, and no device commands, rehearsal Apply or automatic restore were issued.
