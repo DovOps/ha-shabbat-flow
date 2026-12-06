@@ -1,6 +1,6 @@
 # Verification status — 0.25.0
 
-Implemented and locally verified; production deployment and live read-only verification pending this checkpoint. No household activation or hardware pilot was performed.
+Implemented, locally and CI verified, deployed and read-only live-validated. No household activation or hardware pilot was performed.
 
 ## Automated evidence
 - Core: 94 tests passed; web: 75 tests passed; repository hygiene and generated-asset consistency passed.
@@ -17,3 +17,10 @@ Fictional local fixture: configure temperature mode, edit thresholds, convert un
 Real device acceptance remains pending owner testing. Entity last-reported freshness is not an independent sensor timestamp. The controller keeps the latest 200 decisions per unit and a durable dispatch-intent count. Manual power/mode changes pause the current window, including its ending Off; disarming itself never changes hardware. Existing drafts/frozen runs are unchanged; updated household configuration applies to new planner snapshots.
 
 The setup limit hint and installation guide now match the validated 40-area limit in both locales. Static assets use HA no-cache registration; the final archive includes this copy correction.
+
+## Publication and deployment
+Signed implementation `682ac76` and guidance correction `eab3fdd` are pushed to main. GitHub application checks passed on both supported HA versions. The bilingual website audit/build/Pages publication passed; the local site check covered 234 pages and 12,886 project-relative links/assets, with zero audit vulnerabilities.
+
+Final archive SHA-256: `094375e528e2c41437fe1e6f30115ad146a05eb31f83f0fdf6af7f990f94e0ea`. All 81 installed files match. Prior component and stores were backed up on-host, and all four saved-data files were byte-identical across each installation. One HA restart loaded version 0.25.0; the subsequent text-only correction changed only the no-cache localized setup catalog, without a second restart.
+
+The separately authorized household zone configuration was saved after an independent private backup. It preserves registry bindings and existing A/C policies, assigns lighting independently and links demand to one physical A/C. Household data is not committed. New-workspace preview and executable event objects match exactly. A separate read-only conditional bundle returned a supported temperature contract without changing saved settings. Live UI verified the shared-zone summary, temperature-mode choice and editable defaults; temporary unsaved inspection was discarded. The original draft tabs remain unchanged. Execution listing is empty; no Arm, supervised test, device command or existing-automation modification was performed.

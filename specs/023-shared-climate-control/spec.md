@@ -1,6 +1,6 @@
 # Shared climate zones and temperature-dependent operation
 
-Status: implementation and deployment authorized by owner; implemented and locally verified, never arm or actuate during deployment. Cool fallback for unknown modes is delivered separately in 0.24.1. No household entity identifiers belong in this specification.
+Status: 0.25.0 implemented, tested, published, deployed and read-only live-validated. No household run was armed or hardware actuated during this work. Cool fallback for unknown modes is delivered separately in 0.24.1. No household entity identifiers belong in this specification.
 
 ## User model
 A physical climate zone may cover several separately planned lighting areas. Each zone has one physical A/C, one temperature source and one control policy. Lighting areas retain independent switches and timings. Do not duplicate the A/C or model a nonexistent thermostat in a linked area.
