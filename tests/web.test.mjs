@@ -885,10 +885,10 @@ test('weekly controls retain other edits and updated thresholds across fields an
 test('rehearsal entry loads once, retains scope, clears changed drafts and rejects late catalogs',async()=>{
  const {runInNewContext}=await import('node:vm');
  const source=fs.readFileSync(new URL('../src/shabbat_flow/web/rehearsal.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
- class Element{constructor(tag){this.tag=tag;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){} }
+ class Element{constructor(tag){this.tag=tag;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}focus(){this.focused=true;}scrollIntoView(){this.scrolled=true;} }
  const root=new Element('section'),calls=[],pending=[];let b={revision:1},returns=0;
  const catalog={timezone:'UTC',moments:[{at:'2027-01-08T16:00:00Z',kinds:['candles']}],areas:{room_a:{en:'Room A',he:'חדר א'}}};
- const request=async(_,options)=>{const body=options&&JSON.parse(options.body);if(!body)return {ok:true,json:async()=>({runs:[]})};calls.push(body);return new Promise(resolve=>pending.push(()=>resolve({ok:true,json:async()=>catalog})));};
+ const request=async(_,options)=>{const body=options&&JSON.parse(options.body);if(!body)return {ok:true,json:async()=>({runs:[]})};calls.push(body);if(body.op==='review')return {ok:false,json:async()=>({error:'rehearsal_invalid'})};return new Promise(resolve=>pending.push(()=>resolve({ok:true,json:async()=>catalog})));};
  const context={root,document:{createElement:tag=>new Element(tag)},request,structuredClone,executionWords,getBundle:()=>structuredClone(b),onPreview:()=>returns++};
  runInNewContext(source+"\nvar ui=setupRehearsal({root,getBundle,isReady:()=>true,lang:()=> 'en',onPreview});",context);
  const all=n=>[n,...n.children.flatMap(all)];
@@ -902,4 +902,8 @@ test('rehearsal entry loads once, retains scope, clears changed drafts and rejec
  assert.ok(!all(root).find(n=>n.tag==='input'&&n.value==='room_a').checked);
  await context.ui.open();assert.equal(calls.length,3);assert.deepEqual(b,{revision:3});
  assert.ok(calls.every(c=>c.op==='catalog'));
+ const simulate=all(root).find(n=>n.tag==='button'&&n.textContent==='Simulate / review changes');await simulate.onclick();
+ const error=all(root).find(n=>n.className==='error');assert.match(error.textContent,/No devices changed/);assert.ok(error.focused&&error.scrolled);
+ assert.equal(calls.at(-1).op,'review');assert.ok(!calls.some(c=>c.op==='apply'||c.op==='activate'));
+
 });

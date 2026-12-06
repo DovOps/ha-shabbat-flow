@@ -44,7 +44,7 @@ def eligible(hass,target,baseline,now,wanted,policy="preserve"):
         if not any(type(before['settings'].get(k)) in (int,float) for k in ('temperature','target_temp_low','target_temp_high')):return None,'rehearsal_settings_unknown'
         mode=active['state'] if active else None
         if wanted=='on' and (mode not in MODES or mode not in modes):return None,'rehearsal_capture_on'
-        return {'domain':domain,'mode':mode,'settings':before['settings'],'baseline_at':baseline['at'] if active is baseline else None},None
+        return {'domain':domain,'mode':mode,'settings':before['settings'],'baseline_at':baseline['at'] if active is not None and active is baseline else None},None
     if domain=='fan':
         features=state.attributes.get('supported_features',0)
         if any(not hass.services.has_service('fan',s) for s in ('turn_on','turn_off')) or not features & FanEntityFeature.TURN_ON or not features & FanEntityFeature.TURN_OFF:return None,'execute_service'
@@ -53,7 +53,7 @@ def eligible(hass,target,baseline,now,wanted,policy="preserve"):
         if wanted=='on' and features & FanEntityFeature.SET_SPEED and not (type(settings.get('percentage')) in (int,float) and 0<settings['percentage']<=100):return None,'rehearsal_settings_unknown'
         preset=settings.get('preset_mode')
         if wanted=='on' and preset and (not features & FanEntityFeature.PRESET_MODE or preset not in state.attributes.get('preset_modes',[])):return None,'rehearsal_settings_unknown'
-        return {'domain':domain,'settings':settings,'speed':bool(features & FanEntityFeature.SET_SPEED),'preset':bool(features & FanEntityFeature.PRESET_MODE),'baseline_at':baseline['at'] if active is baseline else None},None
+        return {'domain':domain,'settings':settings,'speed':bool(features & FanEntityFeature.SET_SPEED),'preset':bool(features & FanEntityFeature.PRESET_MODE),'baseline_at':baseline['at'] if active is not None and active is baseline else None},None
     return {'domain':domain,'settings':{}},None
 
 

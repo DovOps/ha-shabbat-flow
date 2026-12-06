@@ -158,3 +158,21 @@ async def test_remembered_requires_native_power_capability_and_policy_changes_in
     payload['selection']['settings_policy']='guess'
     with pytest.raises(ValueError,match='rehearsal_invalid'):await reviewed(s,payload)
     assert not c
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('domain',['climate','fan'])
+async def test_already_off_without_baseline_can_review_night_setup(host,monkeypatch,domain):
+    from custom_components.shabbat_flow.engine.schedule import compile_schedule
+    from custom_components.shabbat_flow.ownership import instant
+    hass,x,b,p,e,c,now,s,payload,attrs=await climate_fixture(host,monkeypatch,domain)
+    hass.states.async_set(e.entity_id,'off',attrs)
+    assert p not in s.data.get('baselines',{})
+    off=next(event for event in compile_schedule(**b)['events'] if event['physical_id']==p and event['action']['state']=='off')
+    payload={**payload,'selection':{**payload['selection'],'at':instant(off['utc']).isoformat(),'mode':'moment'}}
+    report,payload=await reviewed(s,payload)
+    row=next(row for row in report['rows'] if row['physical_id']==p)
+    assert not row['reasons'] and row['contract']['baseline_at'] is None
+    assert not c
+    run=await s.apply(payload,'owner');await finish(s)
+    assert next(iter(s.export(run['id'])['ledger'].values()))['status']=='already_correct'
+    assert not c and not x.data['runs']
