@@ -1,3 +1,4 @@
+import {thermalSummary,thermalAction} from './climate-ui.mjs';
 import {setupPlanStatus,planStatusWords,commandBarOpen} from './plan-status.mjs';
 import {setupRehearsal,rehearsalWords} from './rehearsal.mjs?v=supervised-rehearsal-1';
 import {setupExecution,executionWords} from './execution.mjs';
@@ -290,7 +291,8 @@ function renderTimeline(){
     const description=node('div',load?.label[lang()]??event.physical_id);description.prepend(itemIcon(event.physical_id,load?.kind?.startsWith('hvac')?'mdi:thermostat':'mdi:lightbulb-outline'));
     const reasons=node('small');for(const reason of event.reasons)reasons.append(node('bdi',`${reason.kind==='nap'?t('naps_title')+' · ':reason.kind==='overnight_hvac'?t('wake_heading')+' · ':''}${dayLabel(bundle.plan.snapshot.segments.find(v=>v.id===reason.segment),0)} · ${(bundle.config.groups[reason.group]?.label[lang()]??bundle.config.rooms[load?.display?.room]?.[lang()]??reason.kind)} `));description.append(reasons);
     const action=event.action,badge=actionBadge(event);let value=t(badge.key);
-    if(badge.preserve)description.append(node('small',t('power_only_preview')));
+    if(load?.thermal){value=thermalAction(action.state,lang());description.append(node('small',thermalSummary(load.thermal,lang())));}
+    else if(badge.preserve)description.append(node('small',t('power_only_preview')));
     if(action.temperature!==undefined)value+=` · ${action.temperature}°${action.unit} · ${catalogs[lang()]['fan_'+action.fan_mode]??action.fan_mode}`;
     if(event.intent==='track_only')description.append(node('small',t('track_only')));
     row.append(time,description,node('bdi',value,badge.className));root.append(row);

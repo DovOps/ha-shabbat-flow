@@ -110,6 +110,10 @@ def expected(events, physical, at):
     return found
 
 
+def conditional(run, physical):
+    return any(l.get('thermal') and l['physical_id']==physical for l in run['bundle']['config']['loads'].values())
+
+
 def classify(action, observed):
     if action is None: return 'unplanned'
     if observed.get('state') not in ('on','off'): return 'unknown'
@@ -141,7 +145,7 @@ def accumulate(run, left, right, gap):
         previous = run['last_states'].get(physical, {'state':'unknown'})
         stats = run['summary'][physical]
         for a, b in zip(cuts,cuts[1:]):
-            action = expected(run['preview']['events'],physical,a)
+            action = None if conditional(run,physical) else expected(run['preview']['events'],physical,a)
             category = 'unknown' if gap else classify(action,previous)
             stats[category+'_seconds'] += (b-a).total_seconds()
             if run['mapping'][physical]['entity_id'].startswith('climate.'):
@@ -280,7 +284,8 @@ class Observer:
                     at = instant(event['utc'])
                     if at > right or event['id'] in run['event_checks']: continue
                     observed = states.get(event['physical_id'], {'state':'unknown'})
-                    if event['intent'] == 'track_only': outcome = 'track_only'
+                    if conditional(run,event['physical_id']): outcome = 'conditional'
+                    elif event['intent'] == 'track_only': outcome = 'track_only'
                     elif gap and at < now: outcome = 'missed_observation'
                     elif expected(run['preview']['events'],event['physical_id'],right) != event['action']: outcome = 'superseded_before_sample'
                     else: outcome = classify(event['action'],observed)
@@ -294,7 +299,7 @@ class Observer:
                 if cfg['enabled'] and now>=due:
                     current=forecast_ha(self.hass,run['bundle']['plan']['snapshot'])
                     run['source_changed'] = current['fingerprints'] != run['overlay']['fingerprints']
-                    check={'at':now.isoformat(),'report_only':True,'states':{p:classify(expected(run['preview']['events'],p,right),v) for p,v in states.items()}}
+                    check={'at':now.isoformat(),'report_only':True,'states':{p:classify(None if conditional(run,p) else expected(run['preview']['events'],p,right),v) for p,v in states.items()}}
                     if len(run['checks'])<1200: run['checks'].append(check)
                     run['last_check']=now.isoformat()
                 resumed_done.add(rid)
@@ -369,6 +374,7 @@ class Observer:
         executor=self.hass.data.get('shabbat_flow',{}).get('executor')
         execution=executor.for_observation(rid) if executor else None
         sent=sum(a.get('status') not in ('already_correct','superseded','not_dispatched') and 'context_id' in a for a in execution['ledger'].values()) if execution else 0
+        if execution: sent+=sum(t.get('dispatch_count',0) for t in execution.get('thermal',{}).values())
         return {'execution':execution,'schema_version':1,'collection_error':self.error,'sample_seconds':60,'mode':'control_and_observe' if execution else 'observe','device_commands_sent':None if execution else 0,'dispatch_attempts':sent,
                 'limitations':['sampled_not_exact_history','no_occupancy_inference','preserve_settings_baseline_may_be_unknown','unmanaged_forecast_not_guaranteed','thermal_reports_not_verified_room_temperatures','weather_report_not_local_outdoor_sensor','state_update_time_not_measurement_time','no_automatic_thermostat_calibration'],
                 'performance':performance(run),'review':review_state(run),'run':run}

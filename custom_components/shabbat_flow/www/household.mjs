@@ -1,3 +1,4 @@
+import {thermalDefaults,thermalSummary,climateWords,convertThresholdUnit} from './climate-ui.mjs';
 import {executionWords} from './execution.mjs';
 import {activitySummary} from './activity-model.mjs';
 import {offsetControl} from './time-input.mjs';
@@ -9,13 +10,13 @@ let activityData=null,activityError=false,activityLoading=false;
 let plannerAttempted=false,plannerFailure=null,plannerAnchor='plan-top';
 let postShutoff=false,saveError=null,staleSettings=false;
 let catalogs,data,draft,calendar,dirty=false,language='en',saving=false,offline=false,needsReview=false,opening=false;
-const $=id=>document.getElementById(id),t=k=>catalogs[language][k]??k;
+const $=id=>document.getElementById(id),t=k=>catalogs[language][k]??climateWords[language][k]??k;
 const defaults=()=>({enabled:false,setup:{status:'draft',service:false,home:false,bathroom_timing:{}},purposes:[],roles:{main_lights:[],night_lights:[],hvac:[],fans:[]},shared_areas:[],hvac:{mode:'none',temperature:null,fan_mode:null,lead_minutes:60}});
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function status(key){const problem=!['dirty','saved','inventory_reviewed'].includes(key);$('status').className=problem?'room-feedback blocked':'';$('status').textContent=(problem?'⚠ ':'')+t(key);}
 function changed(){dirty=true;saveError=null;status('dirty');updateRoomFeedback();}
 async function api(path,body){const r=await request('/api/v2/'+path,body===undefined?{}:{method:'POST',body:JSON.stringify(body)});const v=await r.json();if(!r.ok)throw new Error(v.error??'error');return v;}
-function fail(e){saveError=catalogs[language][e.message]?e.message:'error';status(saveError);updateRoomFeedback();}
+function fail(e){saveError=(catalogs[language][e.message]||climateWords[language][e.message])?e.message:'error';status(saveError);updateRoomFeedback();}
 function checkbox(text,value,onChange,id){const label=el('label',undefined,'toggle'),input=el('input');input.type='checkbox';input.checked=value;if(id)input.id=id;input.onchange=()=>{onChange(input.checked);changed();};label.append(el('span',text),input);return label;}
 let restOpen=false;let helpId=0;const presetNotes={};
 function select(text,value,options,onChange){
@@ -38,8 +39,8 @@ const setup=r=>r.setup??={status:r.enabled?'ready':'draft',service:!r.purposes.l
 const selectedRooms=()=>Object.keys(draft).filter(a=>draft[a].enabled);
 function button(key,action,primary=false){const b=el('button',t(key),primary?'primary':'');b.type='button';b.disabled=saving;b.onclick=action;return b;}
 function go(next,id=null){if(saving)return;stage=next;activeRoom=id;showAll=false;allRoom=false;allBathrooms=false;hvacOpen=false;renderRooms();const heading=$('wizard-heading');heading?.focus();heading?.scrollIntoView({block:'start'});}
-function roomName(id){return data.inventory.areas.find(a=>a.id===id)?.name??id;}
-function markDraft(id){setup(draft[id]).status='draft';for(const [other,r] of Object.entries(draft))if(r.shared_areas.includes(id)&&r.enabled)setup(r).status='draft';}
+function roomName(id){return draft[id]?.planning_name??data.inventory.areas.find(a=>a.id===id)?.name??id;}
+function markDraft(id){setup(draft[id]).status='draft';for(const [other,r] of Object.entries(draft))if((r.shared_areas.includes(id)||r.climate_source===id)&&r.enabled)setup(r).status='draft';}
 function mutate(id,fn){fn();markDraft(id);changed();}
 async function finishRoom(skip=false){
  if(saving)return;
@@ -142,10 +143,20 @@ function drawRole(host,aid,role){
 }
 function drawHvac(card,aid){
  const room=draft[aid],h=room.hvac,entities=room.roles.hvac.map(id=>data.inventory.entities.find(e=>e.id===id)).filter(Boolean);
- const section=el('details');section.id='wizard-hvac';section.open=hvacOpen||h.mode!=='none';section.append(el('summary',t('hvac')),el('p',t('hvac_help'),'hint'));drawRole(section,aid,'hvac');
+ const section=el('details');section.id='wizard-hvac';section.open=hvacOpen||h.mode!=='none';section.append(el('summary',t('hvac')),el('p',t('hvac_help'),'hint'));
+ if(!room.roles.hvac.length)section.append(select(t('climate_source'),room.climate_source??'', [['',t('climate_own')],...Object.entries(draft).filter(([id,r])=>id!==aid&&r.enabled&&!r.climate_source&&r.roles.hvac.length).map(([id])=>[id,roomName(id)])],v=>{mutate(aid,()=>{if(v){room.climate_source=v;h.mode='preserve';}else{delete room.climate_source;h.mode='none';}});renderRooms();}));
+ if(room.climate_source){section.append(el('p',roomName(room.climate_source)+' · '+t('climate_linked')),select(t('climate_participation'),h.mode==='none'?'none':'preserve',[['none',t('none')],['preserve',t('climate_linked')]],v=>{mutate(aid,()=>h.mode=v);renderRooms();}));card.append(section);return;}
+ drawRole(section,aid,'hvac');
  const common=key=>entities.length?entities[0].capabilities[key].filter(v=>entities.every(e=>e.capabilities[key].includes(v))):[];
- const intent=['none','preserve'].includes(h.mode)?h.mode:'profile';
- section.append(select(t('hvac_intent'),intent,['none','preserve','profile'].map(v=>[v,t(v)]),v=>{mutate(aid,()=>h.mode=v);renderRooms();}));
+ const intent=['none','preserve','temperature'].includes(h.mode)?h.mode:'profile';
+ section.append(select(t('hvac_intent'),intent,['none','preserve','temperature',...(intent==='profile'?['profile']:[])].map(v=>[v,t(v==='temperature'?'thermal_intent':v)]),v=>{mutate(aid,()=>{h.mode=v;if(v==='temperature')h.thermal??=thermalDefaults();});renderRooms();}));
+ if(intent==='temperature'){
+  const policy=h.thermal??thermalDefaults();
+  const set=(k,v)=>mutate(aid,()=>h.thermal={...(h.thermal??policy),[k]:v});
+  section.append(el('p',t('thermal_help'),'hint'),select(t('thermal_direction'),policy.direction,['cool','auto'].map(v=>[v,t('thermal_'+v)]),v=>{set('direction',v);renderRooms();}),select(t('thermal_target'),policy.target_source,['live','frozen'].map(v=>[v,t('thermal_'+v)]),v=>{set('target_source',v);renderRooms();}));
+  section.append(select(t('thermal_unit'),policy.unit,[['C','°C'],['F','°F']],v=>{mutate(aid,()=>h.thermal=convertThresholdUnit(h.thermal??policy,v));renderRooms();}));
+  for(const [key,label] of [['start_delta','thermal_start'],['stop_delta','thermal_stop'],['minimum_on','thermal_min_on'],['minimum_off','thermal_min_off']]){const field=input(t(label),policy[key],'number',v=>set(key,Number(v)));const control=field.querySelector('input');control.min=key.includes('delta')?'0':'1';control.max=key.includes('delta')?(policy.unit==='C'?'10':'18'):'60';control.step=key.includes('delta')?'0.1':'1';section.append(field);}
+ }
  if(intent==='preserve'){
   section.append(el('p',t('preserve_help'),'hint'));
   for(const e of entities)section.append(el('small',`${e.name}: ${t(e.power_support?.turn_on&&e.power_support?.turn_off?'native_power_advertised':'native_power_unknown')}`,'hint'));
@@ -213,20 +224,23 @@ function renderRooms(){
  const focused=document.activeElement?.id;phaseOpen=$('phase-controls')?.open??phaseOpen;labelsOpen=$('label-setup')?.open??labelsOpen;hvacOpen=$('wizard-hvac')?.open??hvacOpen;
  restOpen=$('rest-controls')?.open??restOpen;const root=$('rooms');root.replaceChildren();$('weekly-planning').hidden=stage!=='summary';
  const known=new Set(data.inventory.areas.map(a=>a.id));
- const areas=[...data.inventory.areas,...Object.keys(draft).filter(id=>!known.has(id)).map(id=>({id,name:id}))];
+ const areas=[...data.inventory.areas,...Object.keys(draft).filter(id=>!known.has(id)).map(id=>({id,name:draft[id]?.planning_name??id}))];
  for(const [id,r] of Object.entries(draft))setup(r);
  if(stage==='room'&&!draft[activeRoom]?.enabled){stage='select';activeRoom=null;}
  const title=el('h2',t(stage==='select'?'select_rooms':stage==='summary'?'review_setup':'configure_room'));title.id='wizard-heading';title.tabIndex=-1;root.append(title);
  const error=el('p',saveError?'⚠ '+t(saveError):undefined,'room-feedback blocked');error.hidden=!saveError;error.id='wizard-error';error.tabIndex=-1;error.setAttribute('role','alert');root.append(error);drawLabels(root);root.append(checkbox(t('post_shutoff'),postShutoff,v=>postShutoff=v),el('p',t('post_shutoff_help'),'hint'));
  if(stage==='select'){
   root.append(el('p',t('selection_help')));
+  let areaName='';root.append(input(t('planning_area_name'),'','text',v=>areaName=v),button('planning_area_add',()=>{if(!areaName.trim()||areaName.trim().length>100)return;const id='planning_'+crypto.randomUUID().replaceAll('-','');draft[id]={...defaults(),enabled:true,planning_name:areaName.trim()};changed();go('room',id);}));
+  root.append(el('p',t('planning_area_help'),'hint'));
   const areaChoice=select(t('area_filter'),areaFilter,['all','bedroom','common_area'].map(k=>[k,t('area_filter_'+k)]),v=>{areaFilter=v;renderRooms();});areaChoice.querySelector('select').onchange=e=>{areaFilter=e.target.value;renderRooms();};root.append(areaChoice);const grid=el('div',undefined,'room-selection');
   for(const area of filteredAreas(areas,draft,labelFilters,areaFilter)){const r=draft[area.id]??=defaults();const label=`${area.name} · ${data.inventory.floors.find(f=>f.id===area.floor_id)?.name??t('no_floor')}`;const choice=checkbox(label,r.enabled,v=>{mutate(area.id,()=>{r.enabled=v;const kinds=suggestedAreaTypes(area,labelFilters);if(v&&!r.setup?.area_type&&!r.purposes.length&&!Object.values(r.roles).some(ids=>ids.length)&&kinds.length===1)draft[area.id]=classifyRoom(r,kinds[0]);});renderRooms();},'area-'+area.id);choice.querySelector('span').prepend(haIcon(area.icon));grid.append(choice);}
   root.append(grid,button('start_setup',async()=>{if(!selectedRooms().length)return wizardError('select_one');if(await save()){const ids=selectedRooms();go('room',ids.find(id=>setup(draft[id]).status!=='ready')??ids[0]);}},true),button('review_setup',()=>go('summary')));
  }else if(stage==='room'){
   const aid=activeRoom,r=draft[aid],s=setup(r),ids=selectedRooms(),card=el('section',undefined,'card');
+  if(r.planning_name)card.append(input(t('planning_area_name'),r.planning_name,'text',v=>mutate(aid,()=>r.planning_name=v)));
   card.append(el('p',`${t('room_progress')} ${ids.indexOf(aid)+1} / ${ids.length}`,'hint'),el('h3',roomName(aid)),feedbackBox(aid));
-  if(!known.has(aid))card.append(el('p',t('missing_area'),'error'));
+  if(!known.has(aid)&&!r.planning_name)card.append(el('p',t('missing_area'),'error'));
   card.querySelector('h3')?.prepend(haIcon(areas.find(a=>a.id===aid)?.icon));
   card.append(el('p',t('purpose_help')));
   const types=suggestedAreaTypes(areas.find(a=>a.id===aid)??{},labelFilters);
@@ -271,9 +285,11 @@ function renderRooms(){
   for(const id of ids){const r=draft[id],s=setup(r),card=el('section',undefined,'card');card.append(el('h3',roomName(id)),feedbackBox(id),el('p',[...r.purposes.map(t),t('area_type_'+areaType(r))].join(' · ')));
    card.querySelector('h3').prepend(haIcon(data.inventory.areas.find(a=>a.id===id)?.icon));
    for(const role of ['main_lights','night_lights','fans','hvac'])if(r.roles[role]?.length){const row=el('p',t(role)+': ');for(const rid of r.roles[role]){const e=data.inventory.entities.find(e=>e.id===rid);const name=el('span',e?.name??rid);name.prepend(haIcon(e?.icon,role==='hvac'?'mdi:thermostat':role==='fans'?'mdi:fan':'mdi:lightbulb-outline'));row.append(name,document.createTextNode(' '));}card.append(row);}
-   card.append(el('p',`${t('hvac')}: ${t(r.hvac.mode)}${r.hvac.mode==='none'?'':r.hvac.mode==='preserve'?` · ${r.hvac.lead_minutes} ${t('minutes_early')}`:` · ${r.hvac.temperature} · ${r.hvac.fan_mode} · ${r.hvac.lead_minutes} ${t('minutes_early')}`}`));
+   card.append(el('p',`${t('hvac')}: ${t(r.hvac.mode==='temperature'?'thermal_intent':r.hvac.mode)}${r.hvac.mode==='none'?'':['preserve','temperature'].includes(r.hvac.mode)?` · ${r.hvac.lead_minutes} ${t('minutes_early')}`:` · ${r.hvac.temperature} · ${r.hvac.fan_mode} · ${r.hvac.lead_minutes} ${t('minutes_early')}`}`));
    const phase=phases(r);if(phase.constant_main)card.append(el('p',t('phase_constant_main')));for(const k of ['evening','daytime'])if(mealHvac(r,k))card.append(el('p',t('phase_'+k+'_hvac')));if(phase.night_release==='existing')card.append(el('p',t('phase_external_help'),'hint'));card.append(el('p',`${t('phase_title')}: ${t('phase_night_'+phase.night)}${phase.morning?' · '+t('phase_morning'):''}${phase.evening_meal?' · '+t('phase_evening_meal'):''}${phase.daytime_meal?' · '+t('phase_daytime_meal'):''}`));
    {const p=s.lighting;card.append(el('p',`${t(isBathroom(r)?'bathroom_lighting':'area_lighting')}: ${t('bathroom_'+(p?.mode??'always'))}${p?.night_enabled?' · '+t('bathroom_night_enabled'):''}`));}
+   if(r.climate_source)card.append(el('p',roomName(r.climate_source)+' · '+t('climate_linked')));
+   if(r.hvac.mode==='temperature')card.append(el('p',thermalSummary(r.hvac.thermal??thermalDefaults(),language)));
    if(r.hvac.mode==='preserve')card.append(el('p',t('preserve_help'),'hint'));
    for(const a of r.shared_areas)card.append(el('p',`${roomName(a)} · ${t(s.bathroom_timing[a]??'use_window')}`));if(s.home)card.append(el('p',t('when_home')));
    card.append(button('edit_room',()=>go('room',id)));root.append(card);
@@ -344,7 +360,7 @@ async function save(){if(document.querySelector('#rooms input:invalid')){documen
  const controls=[...document.querySelectorAll('#rooms input,#rooms select,#rooms button,#language,#refresh,#discard')];
  const disabled=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);
  try{data=await api('household',{revision:data.settings.revision,inventory_revision:data.inventory.revision,rooms:payload,label_filters:structuredClone(labelFilters),post_shutoff:postShutoff});draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;dirty=false;needsReview=false;staleSettings=false;saveError=null;status('saved');plannerFailure=null;updateRoomFeedback();updatePlannerFeedback();return true;}
- catch(e){fail(e);wizardError(catalogs[language][e.message]?e.message:'error');return false;}
+ catch(e){fail(e);wizardError((catalogs[language][e.message]||climateWords[language][e.message])?e.message:'error');return false;}
  finally{saving=false;$('save').disabled=false;controls.forEach((c,i)=>c.disabled=disabled[i]);}
 }
 function planProblems(){
@@ -409,7 +425,7 @@ async function openPlan(event){
   const bundle=await api('household_plan',{revision:data.settings.revision,inventory_revision:data.inventory.revision,snapshot});bundle.plan.language=language;
   try{sessionStorage.setItem('shabbat-flow-household-workspace',JSON.stringify(bundle));}catch{throw new Error('workspace_storage_failed');}
   location.href='./period.html?household=1';
- }catch(e){planFeedback([catalogs[language][e.message]?e.message:'error']);}
+ }catch(e){planFeedback([(catalogs[language][e.message]||climateWords[language][e.message])?e.message:'error']);}
  finally{opening=false;plannerButtons(false);updatePlannerFeedback(!!plannerFailure);}
 }
 async function boot(){try{

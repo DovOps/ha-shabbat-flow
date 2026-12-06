@@ -8,6 +8,7 @@ import re
 
 from .compiler import PlanError, identifier, keys, labels, parse_instant, references, require
 from .planning import bounded_list, choice, validate_calendar, validate_room_uses
+from .climate_policy import validate_thermal
 
 MAX_EXPANDED = 10000
 
@@ -87,7 +88,10 @@ def validate_configuration(config):
         labels(label)
     physical = {}
     for load in config['loads'].values():
-        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()))
+        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()))
+        if 'thermal' in load:
+            require(load['kind'] == 'hvac_power', 'climate_policy_invalid')
+            validate_thermal(load['thermal'])
         if 'display' in load:
             display = load['display']
             keys(display, {'room', 'area_type', 'role'})
@@ -114,6 +118,7 @@ def validate_configuration(config):
                 identifier(mode)
             require(len(caps['fan_modes']) == len(set(caps['fan_modes'])))
         identity = {key: load[key] for key in ('owner', 'kind', 'capabilities')}
+        identity['thermal'] = load.get('thermal')
         prior = physical.setdefault(load['physical_id'], identity)
         require(prior == identity, 'invalid_mapping')
     for group in config['groups'].values():
@@ -149,6 +154,8 @@ def validate_configuration(config):
                 validate_time(rule['end'])
                 require(rule['release'] is not None)
             for target in rule['targets']:
+                if config['loads'][target].get('thermal'):
+                    require(rule['end'] is not None and rule['action']=={'type':'hvac_power','state':'on'} and rule.get('release')=={'type':'hvac_power','state':'off'}, 'climate_policy_invalid')
                 validate_action(rule['action'], config['loads'][target])
                 if rule['release'] is not None:
                     validate_action(rule['release'], config['loads'][target])
@@ -442,12 +449,13 @@ def compile_schedule(config, plan):
         return entry
 
     for physical, items in sorted(demands.items()):
+        thermal = any(l.get('thermal') and l['physical_id']==physical for l in config['loads'].values())
         last = None
         times = sorted({v[k] for v in items for k in ('start', 'end') if v[k] is not None})
         for when in times:
             active = [v for v in items if v['end'] is not None and v['start'] <= when < v['end']]
             points = [v for v in items if v['end'] is None and v['start'] == when]
-            ending = [v for v in items if v['end'] == when and (when != calendar['end'] or config.get('post_shutoff', True))]
+            ending = [v for v in items if v['end'] == when and (when != calendar['end'] or config.get('post_shutoff', True) or thermal)]
             wanted = [(v['action'], v['reason']) for v in active + points]
             if not wanted:
                 wanted = [(v['release'], v['reason']) for v in ending]

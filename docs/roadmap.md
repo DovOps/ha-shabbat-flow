@@ -183,3 +183,7 @@ AW-FR-023/024 and AW-NFR-009: default unknown native A/C modes to supported Cool
 
 
 0.24.1 is deployed and read-only live-validated. GitHub checks and bilingual Pages publication passed. Installed files match the release and saved stores were preserved. A future plan's executable events match its full compiled preview exactly, including supported Cool fallbacks; unscheduled devices remain unchanged. No household run is armed. Shared climate zones and temperature-dependent control remain proposed in feature 023.
+
+
+## 0.25.0 temperature windows and shared climate zones
+Feature 023 adds configurable cooling/automatic-direction hysteresis, live/frozen thermostat targets, durable guarded decisions and conditional preview. Direct climate-source links merge demand across independent lighting areas; optional planning-only areas leave HA registries untouched. Existing drafts and legacy runs retain their behavior. Implemented and locally verified: 94 core, 75 web and 235 integration tests per supported HA version. Bilingual conditional previews and shared-zone setup pass browser checks; deployment and live read-only verification pending. No household activation authorized.

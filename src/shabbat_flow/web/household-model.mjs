@@ -31,14 +31,16 @@ export function roomProblems(r,rooms){
   if(phase.morning&&phase.morning_end!==null&&phase.morning_end<=phase.morning_start)errors.push('phase_morning_bounds');
   if(phase.night==='after_use'&&!r.purposes.includes('recreation')&&!phase.evening_meal)errors.push('phase_needs_recreation');
   if((phase.night!=='none'||phase.morning)&&s.lighting?.night_enabled)errors.push('phase_bathroom_conflict');
-  if(!r.roles.main_lights.length&&!r.roles.night_lights.length&&!(r.roles.hvac.length&&r.hvac.mode!=='none')&&!(r.roles.fans??[]).length&&!r.shared_areas.length)errors.push('needs_roles');
-  if(r.hvac.mode!=='none'&&!r.roles.hvac.length)errors.push('needs_hvac_device');
+  if(!r.roles.main_lights.length&&!r.roles.night_lights.length&&!((r.roles.hvac.length||r.climate_source)&&r.hvac.mode!=='none')&&!(r.roles.fans??[]).length&&!r.shared_areas.length)errors.push('needs_roles');
+  if(r.hvac.mode!=='none'&&!r.roles.hvac.length&&!r.climate_source)errors.push('needs_hvac_device');
   if(r.hvac.mode!=='none'&&!r.purposes.length&&!mealHvac(r,'evening')&&!mealHvac(r,'daytime'))errors.push('needs_hvac_use');
   if(s.lighting?.night_enabled&&(!r.roles.main_lights.length||!r.roles.night_lights.length))errors.push('bathroom_night_needs_lights');
   if(r.hvac.mode==='profile')errors.push('hvac_profile_required');
   if(!r.purposes.length&&!s.service)errors.push('needs_purpose');
   if(isBathroom(r)&&!r.roles.main_lights.length&&!r.roles.night_lights.length)errors.push('needs_roles');
   if(r.shared_areas.some(a=>!draft[a]?.enabled||draft[a].setup?.status!=='ready'))errors.push('missing_shared');
+ if(r.climate_source&&(!rooms[r.climate_source]?.enabled||rooms[r.climate_source]?.climate_source||!rooms[r.climate_source]?.roles.hvac.length||r.roles.hvac.length))errors.push('climate_zone_invalid');
+ if(r.hvac.mode==='temperature'&&r.hvac.thermal){const p=r.hvac.thermal;if(!(p.start_delta>p.stop_delta&&p.stop_delta>=0)||['minimum_on','minimum_off'].some(k=>!Number.isInteger(p[k])||p[k]<1||p[k]>60))errors.push('climate_policy_invalid');}
  return [...new Set(errors)];
 }
 

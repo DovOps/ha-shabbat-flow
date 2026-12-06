@@ -1,6 +1,6 @@
 # Tasks
 - [x] Record proposed three-policy model and shared-zone boundaries.
-- [ ] Settle outstanding controller semantics.
-- [ ] Implement configuration/UI, merged demand windows and persisted controller.
-- [ ] Verify both locales and HA compatibility matrices.
+- [x] Settle outstanding controller semantics using documented defaults.
+- [x] Implement configuration/UI, merged demand windows and persisted controller.
+- [x] Verify both locales and HA compatibility matrices.
 - [ ] Separately publish/deploy and validate read-only; never arm automatically.

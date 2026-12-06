@@ -62,7 +62,7 @@
     "offset": "Choose UTC offset for repeated clock time",
     "invalid_time": "Date/time is invalid or ambiguous. Choose its offset.",
     "open_plan": "Open planner with my rooms",
-    "snapshot_help": "A new planner copies a dated snapshot. Existing drafts never change silently when HA inventory changes. No plan can execute devices in this release. Household settings stay in your HA installation.",
+    "snapshot_help": "New planners copy your setup and dated calendar. Existing drafts stay unchanged. Preview first; only explicitly arming a schedule enables control.",
     "demo": "Open fictional demo instead",
     "needs_save": "Save your reviewed setup first.",
     "limits": "Up to 20 included areas and 100 mapped loads. Assign each entity once; share it through area dependencies.",
@@ -105,7 +105,7 @@
     "service_area": "Shared / service area (such as a bathroom)",
     "profile_details": "How the timing defaults work",
     "assigned_to": "Already assigned to",
-    "hvac_help": "Select the HVAC units, then choose power-only scheduling, a specific profile, or no HVAC schedule. HVAC starts independently before room use; preparation never starts before the planning period.",
+    "hvac_help": "Select the A/C, then choose scheduled power, temperature-triggered windows, or leave unchanged. A shared climate source can serve this area while its lighting stays separate.",
     "copy_current": "Use current HVAC settings",
     "current_unusable": "Select available HVAC devices with matching supported heating/cooling, target temperature and fan settings. Otherwise choose a compatible subset or adjust a profile.",
     "when_home": "Needed whenever anyone is home",
@@ -194,7 +194,7 @@
     "phase_evening_meal": "Use main lighting for dinner at home",
     "phase_daytime_meal": "Use main lighting for lunch / afternoon hosting at home",
     "post_shutoff": "Switch scheduled devices off at the end of Shabbat / Yom Tov",
-    "post_shutoff_help": "Off by default: no final-boundary shutoff commands. Night, morning, meal and daylight transitions inside the period still run. Existing HA automations remain unchanged.",
+    "post_shutoff_help": "Off by default: no final-boundary shutoff commands. Night, morning, meal and daylight transitions inside the period still run. Existing HA automations remain unchanged. Temperature-controlled A/C windows always end explicitly, unless paused by a manual override.",
     "phase_empty": "A night phase ends before it starts; it was omitted. Review the room-use time and sunrise offsets.",
     "meal_rooms": "Lighting / HVAC rooms",
     "meal_rooms_none": "None configured — select meal rooms in house setup",
@@ -329,7 +329,10 @@
     "planner_blocked": "Cannot open planner — fix the following problems",
     "planner_repair": "A mapped device is missing, disabled or unavailable. Check its integration in HA. If necessary, repair or re-interview it there, then Refresh inventory here. If you intentionally replaced it, review the affected room and save its new mapping. Nothing is removed automatically.",
     "planner_review_room": "Review room",
-    "planner_check_calendar": "Review calendar and dates"
+    "planner_check_calendar": "Review calendar and dates",
+    "planning_area_name": "Planning area name",
+    "planning_area_add": "Add separate planning area",
+    "planning_area_help": "Split lighting plans within a large room. This creates a Shabbat Flow area only; Home Assistant device and area assignments stay unchanged. Select its switches from all areas."
   },
   "he": {
     "language": "שפה",
@@ -394,7 +397,7 @@
     "offset": "בחרו היסט UTC לשעה כפולה",
     "invalid_time": "התאריך או השעה אינם תקינים או דו־משמעיים. בחרו היסט.",
     "open_plan": "פתיחת המתכנן עם החדרים שלי",
-    "snapshot_help": "המתכנן החדש מקבל תמונת מצב מתוארכת. טיוטות קיימות אינן משתנות אוטומטית עם רשימת HA. גרסה זו אינה מפעילה מכשירים. הגדרות הבית נשמרות בהתקנת HA שלכם.",
+    "snapshot_help": "תוכניות חדשות מעתיקות את ההגדרות והלוח המתוארך. טיוטות קיימות אינן משתנות. הציגו תצוגה מקדימה; רק דריכה מפורשת מאפשרת שליטה.",
     "demo": "פתיחת דוגמה בדיונית",
     "needs_save": "שמרו תחילה את ההגדרות שנבדקו.",
     "limits": "עד 20 אזורים ו־100 ישויות ממופות. שייכו כל ישות פעם אחת ושתפו באמצעות תלות בין אזורים.",
@@ -437,7 +440,7 @@
     "service_area": "אזור משותף / שירות (למשל חדר רחצה)",
     "profile_details": "איך פועלות ברירות המחדל לזמנים",
     "assigned_to": "כבר משויך אל",
-    "hvac_help": "בחרו יחידות מיזוג ואז תזמון הפעלה וכיבוי בלבד, פרופיל מוגדר או ללא תזמון. המיזוג מתחיל בנפרד לפני השימוש בחדר, אך לא לפני תחילת תקופת ההכנה.",
+    "hvac_help": "בחרו מזגן ואז הפעלה מתוזמנת, חלונות לפי טמפרטורה או ללא שינוי. מקור מיזוג משותף יכול לשרת את האזור בעוד התאורה נשארת נפרדת.",
     "copy_current": "שימוש בהגדרות המיזוג הנוכחיות",
     "current_unusable": "בחרו מכשירי מיזוג זמינים עם הגדרות חימום/קירור, טמפרטורה ומאוורר תואמות ונתמכות. אחרת בחרו קבוצה תואמת או הגדירו פרופיל.",
     "when_home": "נדרש בכל זמן שמישהו בבית",
@@ -526,7 +529,7 @@
     "phase_evening_meal": "תאורה ראשית עבור ארוחת ערב בבית",
     "phase_daytime_meal": "תאורה ראשית עבור ארוחת צהריים / אירוח אחר הצהריים בבית",
     "post_shutoff": "כיבוי התקנים מתוזמנים בסיום שבת / יום טוב",
-    "post_shutoff_help": "כבוי כברירת מחדל: לא נשלחות פקודות כיבוי בגבול הסופי. מעברי לילה, בוקר, ארוחות ואור יום בתוך התקופה נשארים בתוכנית. אוטומציות HA קיימות אינן משתנות.",
+    "post_shutoff_help": "כבוי כברירת מחדל: לא נשלחות פקודות כיבוי בגבול הסופי. מעברי לילה, בוקר, ארוחות ואור יום בתוך התקופה נשארים בתוכנית. אוטומציות HA קיימות אינן משתנות. חלונות מיזוג בבקרת טמפרטורה תמיד מסתיימים במפורש, אלא אם הושהו בעקבות שינוי ידני.",
     "phase_empty": "שלב לילה מסתיים לפני תחילתו ולכן הושמט. בדקו את זמן השימוש בחדר ואת ההיסטים מהזריחה.",
     "meal_rooms": "חדרי תאורה / מיזוג",
     "meal_rooms_none": "לא הוגדרו — בחרו חדרי ארוחות בהגדרות הבית",
@@ -661,6 +664,9 @@
     "planner_blocked": "לא ניתן לפתוח את המתכנן — יש לתקן את הבעיות הבאות",
     "planner_repair": "מכשיר ממופה חסר, מושבת או אינו זמין. בדקו את השילוב שלו ב־HA. במידת הצורך תקנו או בצעו ראיון מחדש שם, ואז רעננו כאן את רשימת ההתקנים. אם החלפתם אותו במכוון, בדקו את החדר ושמרו את המיפוי החדש. דבר אינו מוסר אוטומטית.",
     "planner_review_room": "בדיקת חדר",
-    "planner_check_calendar": "בדיקת לוח השנה והתאריכים"
+    "planner_check_calendar": "בדיקת לוח השנה והתאריכים",
+    "planning_area_name": "שם אזור התכנון",
+    "planning_area_add": "הוספת אזור תכנון נפרד",
+    "planning_area_help": "הפרדת תוכניות תאורה בתוך חדר גדול. האזור נוצר רק בשבת פלואו; שיוכי המכשירים והאזורים בהום אסיסטנט נשארים ללא שינוי. בחרו מתגים מכל האזורים."
   }
 }

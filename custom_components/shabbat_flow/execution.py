@@ -151,6 +151,12 @@ def load_store(path):
                 if device.get('domain')!=domain or domain not in ('light','switch','fan','climate'):raise ValueError('execute_store')
                 if any(e['action']['type']!=('hvac_power' if domain=='climate' else 'state') for e in events):raise ValueError('execute_store')
                 if domain=='climate' and any(e['action']['state']=='on' for e in events) and device.get('mode') not in MODES:raise ValueError('execute_store')
+                policies=[l.get('thermal') for l in r['bundle']['config']['loads'].values() if l['physical_id']==physical]
+                if device.get('thermal') != policies[0] or any(p != policies[0] for p in policies):raise ValueError('execute_store')
+                if device.get('thermal'):
+                    from .engine.climate_policy import validate_thermal
+                    validate_thermal(device['thermal'])
+                    if device.get('temperature_unit') not in ('C','F'):raise ValueError('execute_store')
         if digest(r['sealed'])!=r['approval_digest'] or r['sealed']!=sealed_fields(r):
             raise ValueError('execute_store')
         if not isinstance(r['ledger'],dict) or len(r['ledger'])>5200: raise ValueError('execute_store')
@@ -181,7 +187,7 @@ class Executor:
         self.data=data
 
     def public(self,r):
-        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations','contracts') if k in r}}
+        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations','contracts','thermal') if k in r}}
 
     def listing(self):
         runs=[]
@@ -190,6 +196,7 @@ class Executor:
             pending=[e for e in r['events'] if e['id'] not in r['ledger'] and e['physical_id'] not in r['blocked']] if r['status'] in ('approved','armed','running') else []
             event=min(pending,key=lambda e:e['utc']) if pending else None
             row['next_event']={'utc':event['utc'],'entity_id':r['mapping'][event['physical_id']]['entity_id'],'state':event['action'].get('state',event['action'].get('mode'))} if event else None
+            if event and r.get('contracts',{}).get(event['physical_id'],{}).get('thermal'):row['next_event']['conditional']=True
             runs.append(row)
         return {'error':self.error,'runs':runs}
 
@@ -280,7 +287,11 @@ class Executor:
             if approved and native and supported and ((role=='hvac' and domain=='climate') or (role=='fan' and domain in ('fan','switch'))):
                 load['reasons']=[r for r in load['reasons'] if r not in ('execute_unsupported','execute_service') and (r!='execute_no_events' or not events)]
             if target and events and not load['reasons']:
-                device,reason=await contract(self.hass,target,events,now)
+                thermal=next((l['thermal'] for l in aliases if 'thermal' in l),None)
+                if thermal:
+                    from .temperature_control import contract as thermal_contract
+                    device,reason=thermal_contract(self.hass,target,thermal)
+                else:device,reason=await contract(self.hass,target,events,now)
                 if reason:load['reasons'].append(reason)
                 else:load['contract']=device
         eligible={l['physical_id'] for l in report['loads'] if not l['reasons']}
@@ -421,6 +432,7 @@ class Executor:
             domain=r['contracts'][physical]['domain'];state=self.hass.states.get(r['mapping'][physical]['entity_id'])
             if domain=='climate':
                 mode=r['contracts'][physical].get('mode')
+                if r['contracts'][physical].get('thermal',{}).get('direction')=='auto' and (not state or 'heat' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
                 if not self.hass.services.has_service(domain,'set_hvac_mode') or state and (mode and mode not in state.attributes.get('hvac_modes',[]) or 'off' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
             elif any(not self.hass.services.has_service(domain,s) for s in ('turn_on','turn_off')):return 'execute_service'
         return None
@@ -498,7 +510,8 @@ class Executor:
             except Exception:self.error='execute_store'
 
     async def _tick(self,now):
-        pending=[]
+        pending=[]; thermal_pending=[]
+        from . import temperature_control
         async with self.lock:
             data=deepcopy(self.data)
             for rid,r in data['runs'].items():
@@ -513,6 +526,12 @@ class Executor:
                 for physical in r['included']:
                     if physical in r['blocked']:continue
                     if not self.valid_target(r,physical):r['blocked'][physical]='execute_mapping';continue
+                    if r.get('contracts',{}).get(physical,{}).get('thermal'):
+                        guard=self.dispatch_guard(r,physical)
+                        if guard:r['blocked'][physical]=guard;continue
+                        action=temperature_control.prepare(self,r,physical,now)
+                        if action:thermal_pending.append(action)
+                        continue
                     events=[e for e in r['events'] if e['physical_id']==physical and instant(e['utc'])<=now]
                     if not events:continue
                     event=events[-1];key=event['id'];wanted=event['action']['state'];observed=reading(self.hass,r['mapping'][physical])
@@ -557,7 +576,7 @@ class Executor:
                     if (now-last).total_seconds()>=options['interval_minutes']*60:
                         pending.append((rid,physical,event,key+'-recovery-'+str(changed.get('corrections',0)+1),now,True))
                 final_pending=any(instant(e['utc'])==end and e['id'] not in r['ledger'] and e['physical_id'] not in r['blocked'] for e in r['events'])
-                unconfirmed=any(a['status'] in ('dispatching','acknowledged') for a in r['ledger'].values())
+                unconfirmed=any(a['status'] in ('dispatching','acknowledged') for a in r['ledger'].values()) or any(a[0]==rid for a in thermal_pending) or any(t.get('attempt',{}).get('status') in ('dispatching','acknowledged') for t in r.get('thermal',{}).values())
                 if now>end and not any(k[0]==rid for k in self.inflight) and not unconfirmed and (not final_pending or now>end+timedelta(seconds=120)):r['status']='completed';r['finished_at']=now.isoformat()
                 elif set(r['blocked'])==set(r['included']):r['status']='blocked'
             if data!=self.data:
@@ -569,7 +588,9 @@ class Executor:
             async with semaphore:
                 # Recheck the real deadline after queued service calls; fixtures supply a frozen clock.
                 await self.dispatch(*args)
-        await asyncio.gather(*(one(args) for args in pending))
+        async def thermal_one(args):
+            async with semaphore: await temperature_control.dispatch(self,*args)
+        await asyncio.gather(*(one(args) for args in pending),*(thermal_one(args) for args in thermal_pending))
 
     def for_observation(self,observer_id):
         return next((self.public(r) for r in self.data['runs'].values() if r['observer_id']==observer_id),None)

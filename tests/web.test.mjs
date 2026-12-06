@@ -133,7 +133,7 @@ test('household setup has complete English/Hebrew catalogs and versioned bridge 
   assert.deepEqual(Object.keys(c.en).sort(),Object.keys(c.he).sort());
   const html=fs.readFileSync(new URL('web/household.html',base),'utf8');
   const script=fs.readFileSync(new URL('web/household.mjs',base),'utf8');
-  for(const match of (html+script).matchAll(/(?:data-i18n="|t\(')([a-z_]+)(?:"|'\))/g))for(const lang of ['en','he'])assert.ok(c[lang][match[1]],match[1]);
+  for(const match of (html+script).matchAll(/(?:data-i18n="|t\(')([a-z_]+)(?:"|'\))/g))for(const lang of ['en','he'])assert.ok(c[lang][match[1]]??climateWords[lang][match[1]],match[1]);
   const panel=fs.readFileSync(new URL('ha_panel.js',base),'utf8');
   assert.ok(panel.includes("new URL('./household.html',import.meta.url)"));
   assert.ok(panel.includes('POST /api/v2/household'));
@@ -203,7 +203,7 @@ test('wizard saves freeze controls, reject duplicate submits and preserve edits 
  const source=fs.readFileSync(new URL('../src/shabbat_flow/web/household.mjs',import.meta.url),'utf8');
  const controls=[{disabled:false},{disabled:true}],button={disabled:false};let resolve;
  const context={updatePlannerFeedback:()=>{},updateRoomFeedback:()=>{},staleSettings:false,offline:false,saveError:null,postShutoff:false,labelFilters:emptyLabelFilters(),emptyLabelFilters,needsReview:false,saving:false,dirty:true,draft:{example:{enabled:true}},data:{settings:{revision:3},inventory:{revision:'a'}},structuredClone,
-  document:{querySelector:()=>null,querySelectorAll:()=>controls},$:()=>button,status:()=>{},fail:()=>{},wizardError:()=>{},catalogs:{en:{}},language:'en',api:()=>new Promise(r=>resolve=r)};
+  document:{querySelector:()=>null,querySelectorAll:()=>controls},$:()=>button,status:()=>{},fail:()=>{},wizardError:()=>{},catalogs:{en:{}},climateWords,language:'en',api:()=>new Promise(r=>resolve=r)};
  runInNewContext(source.slice(source.indexOf('async function save('),source.indexOf('function planProblems(')),context);
  const pending=context.save();assert.ok(controls.every(c=>c.disabled));assert.equal(await context.save(),false);
  resolve({settings:{revision:4,rooms:{example:{enabled:true}}},inventory:{revision:'a'}});assert.equal(await pending,true);assert.equal(context.dirty,false);assert.equal(controls[0].disabled,false);assert.equal(controls[1].disabled,true);
@@ -693,6 +693,7 @@ test('permanent fan candidates use optional entity/device labels without assigni
 
 const {normalizeAwayMeals}=await import('../src/shabbat_flow/web/period-model.mjs');
 const {executionWords}=await import('../src/shabbat_flow/web/execution.mjs');
+const {climateWords,thermalSummary,thermalAction,thermalDefaults,convertThresholdUnit}=await import('../src/shabbat_flow/web/climate-ui.mjs');
 test('away defaults meals and returning home asks fresh choices',()=>{
  const away=setDayHome(period,'day_1','away');
  assert.ok(away.plan.meals.filter(m=>m.segment==='day_1').every(m=>m.choice==='away'||m.choice==='none'));
@@ -735,7 +736,7 @@ test('executable preview arms its exact displayed events with one click and no c
  };
  const bundle={plan:{snapshot:{timezone:'UTC'}}};
  const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
-  crypto:{randomUUID:()=>'fictional-request'},bundle};
+  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,thermalSummary,thermalAction};
  runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en'});",context);
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
@@ -823,4 +824,16 @@ test('preview stage preserves and focuses the graphical schedule even with no re
  assert.deepEqual(get('schedule-preview').children,[chart]);assert.equal(get('period-form').hidden,true);
  assert.equal(get('execution-panel').hidden,false);
  runInNewContext("setFlow('armed');",context);assert.equal(get('schedule-preview').hidden,true);
+});
+
+
+test('temperature windows remain conditional and bilingual without changing lighting',async()=>{
+ const {hvacMap}=await import('../src/shabbat_flow/web/hvac-map.mjs');
+ const policy=thermalDefaults();assert.equal(convertThresholdUnit({...policy,start_delta:3,stop_delta:1},'F').start_delta,5.4);assert.equal(convertThresholdUnit({...policy,start_delta:3,stop_delta:1},'F').stop_delta,1.8);assert.deepEqual(Object.keys(climateWords.en).sort(),Object.keys(climateWords.he).sort());
+ assert.match(thermalSummary(policy,'en'),/live thermostat target/);assert.match(thermalSummary(policy,'he'),/נוכחי/);
+ assert.match(thermalAction('on'),/allowed/);assert.match(thermalAction('off'),/unless paused/);
+ const bundle={config:{loads:{unit:{kind:'hvac_power',physical_id:'unit',thermal:policy,label:{en:'Example',he:'דוגמה'}}}},plan:{snapshot:{segments:[{candle_lighting:'2027-01-08T16:00:00Z'}],end:'2027-01-08T20:00:00Z'}}};
+ const events=[{physical_id:'unit',local:'2027-01-08T17:00:00Z',action:{type:'hvac_power',state:'on'}},{physical_id:'unit',local:'2027-01-08T19:00:00Z',action:{type:'hvac_power',state:'off'}}];
+ const map=hvacMap(bundle,{complete:true,events});assert.equal(map.lanes[0].intervals[1].state,'conditional');
+ assert.equal(map.lanes[0].intervals[2].state,'off');
 });

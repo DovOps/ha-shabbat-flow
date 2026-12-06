@@ -10,6 +10,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from .engine.compiler import PlanError, require
 from .engine.schedule import validate_configuration, validate_rest_defaults
 from .engine.planning import validate_calendar
+from .engine.climate_policy import DEFAULT_THERMAL, validate_thermal
 
 ROLES = ('main_lights', 'night_lights', 'hvac', 'fans')
 DOMAINS = ('light', 'switch', 'climate', 'binary_sensor', 'sensor', 'automation', 'fan')
@@ -27,8 +28,13 @@ def strings(value):
     return [v for v in value if isinstance(v, str) and len(v) <= 100][:40] if isinstance(value, (list, tuple)) else []
 
 
+def planning_areas(rooms):
+    return [{'id':aid,'name':r['planning_name'],'floor_id':None,'icon':None,'labels':[],'planning_only':True} for aid,r in rooms.items() if isinstance(aid,str) and isinstance(r,dict) and aid.startswith('planning_') and isinstance(r.get('planning_name'),str) and r.get('planning_name')]
+
+
 def inventory(hass):
     areas = [{'id': a.id, 'name': a.name, 'floor_id': a.floor_id, 'icon': getattr(a, 'icon', None), 'labels': sorted(a.labels)} for a in ar.async_get(hass).async_list_areas()]
+    areas += planning_areas(hass.data.get('shabbat_flow',{}).get('household',{}).get('rooms',{}))
     floors = [{'id': f.floor_id, 'name': f.name} for f in fr.async_get(hass).async_list_floors()]
     device_registry = dr.async_get(hass)
     devices = {}
@@ -131,7 +137,7 @@ def binding(entity):
 
 def issues(settings, inv):
     entities = {e['id']: e for e in inv['entities']}
-    areas = {a['id'] for a in inv['areas']}
+    areas = {a['id'] for a in inv['areas']} | {a['id'] for a in planning_areas(settings['rooms'])}
     result = []
     for area_id, room in settings['rooms'].items():
         if not ready(room):
@@ -154,14 +160,18 @@ def issues(settings, inv):
 
 def validate_settings(rooms, inv):
     require(type(rooms) is dict and len(rooms) <= 200)
-    areas = {a['id'] for a in inv['areas']}
+    areas = {a['id'] for a in inv['areas']} | {a['id'] for a in planning_areas(rooms)}
     entities = {e['id']: e for e in inv['entities']}
     mapped = set()
     bindings = {}
     enabled = 0
     for aid, room in rooms.items():
         require(isinstance(aid, str) and len(aid) <= 100 and type(room) is dict)
-        require(set(room) == {'enabled', 'purposes', 'roles', 'shared_areas', 'hvac'} | ({'setup'} if 'setup' in room else set()))
+        require(set(room) == {'enabled', 'purposes', 'roles', 'shared_areas', 'hvac'} | ({'setup'} if 'setup' in room else set()) | ({'climate_source'} if 'climate_source' in room else set()) | ({'planning_name'} if 'planning_name' in room else set()))
+        if 'planning_name' in room:
+            require(aid.startswith('planning_') and isinstance(room['planning_name'],str) and 0 < len(room['planning_name'].strip()) <= 100 and not any(a['id']==aid and not a.get('planning_only') for a in inv['areas']), 'climate_zone_invalid')
+        source = room.get('climate_source')
+        require(source is None or isinstance(source, str) and source != aid and source in rooms and (not ready(room) or ready(rooms[source])) and not rooms[source].get('climate_source') and bool(rooms[source]['roles']['hvac']) and not room['roles']['hvac'], 'climate_zone_invalid')
         setup = room.get('setup')
         if setup is not None:
             require(type(setup) is dict and set(setup) == {'status', 'service', 'home', 'bathroom_timing'} | ({'lighting'} if 'lighting' in setup else set()) | ({'phases'} if 'phases' in setup else set()) | ({'area_type'} if 'area_type' in setup else set()) | ({'rest_defaults'} if 'rest_defaults' in setup else set()) | ({'daylight_suitability'} if 'daylight_suitability' in setup else set()))
@@ -195,8 +205,9 @@ def validate_settings(rooms, inv):
                 and all(isinstance(a, str) for a in room['shared_areas']))
         require(type(room['roles']) is dict and set(room['roles']) in (set(ROLES), set(ROLES) - {'fans'}))
         hvac = room['hvac']
-        require(type(hvac) is dict and set(hvac) == {'mode', 'temperature', 'fan_mode', 'lead_minutes'})
-        require(hvac['mode'] in ('none', 'preserve', 'profile', 'heat', 'cool'))
+        require(type(hvac) is dict and set(hvac) == {'mode', 'temperature', 'fan_mode', 'lead_minutes'} | ({'thermal'} if 'thermal' in hvac else set()))
+        require(hvac['mode'] in ('none', 'preserve', 'temperature', 'profile', 'heat', 'cool'))
+        if 'thermal' in hvac: validate_thermal(hvac['thermal'])
         require(hvac['temperature'] is None or finite(hvac['temperature']))
         require(hvac['fan_mode'] is None or isinstance(hvac['fan_mode'], str) and len(hvac['fan_mode']) <= 100)
         require(type(hvac['lead_minutes']) is int and 0 <= hvac['lead_minutes'] <= 180)
@@ -211,12 +222,12 @@ def validate_settings(rooms, inv):
                 require(not ((phase['night'] != 'none' or phase['morning']) and bathroom_policy(room)['night_enabled']), 'phase_bathroom_conflict')
                 require(not bathroom_policy(room)['night_enabled'] or bool(room['roles']['main_lights'] and room['roles']['night_lights']), 'bathroom_night_needs_lights')
                 require(hvac['mode'] != 'profile', 'hvac_profile_required')
-                require(hvac['mode'] == 'none' or bool(room['roles']['hvac']), 'needs_hvac_device')
+                require(hvac['mode'] == 'none' or bool(room['roles']['hvac'] or source), 'needs_hvac_device')
                 require(hvac['mode'] == 'none' or bool(room['purposes']) or meal_binding(room,'evening',True) or meal_binding(room,'daytime',True), 'needs_hvac_use')
                 require(all(a != aid and a in areas and ready(rooms.get(a, {})) for a in room['shared_areas']), 'missing_shared')
                 if setup:
                     require(bool(room['purposes']) or setup['service'], 'needs_purpose')
-                    require(bool(room['roles']['main_lights'] or room['roles']['night_lights'] or room['roles'].get('fans') or room['shared_areas']) or bool(room['roles']['hvac'] and hvac['mode'] != 'none'), 'needs_roles')
+                    require(bool(room['roles']['main_lights'] or room['roles']['night_lights'] or room['roles'].get('fans') or room['shared_areas']) or bool((room['roles']['hvac'] or source) and hvac['mode'] != 'none'), 'needs_roles')
                     require(not is_bathroom(room) or bool(room['roles']['main_lights'] or room['roles']['night_lights']), 'needs_roles')
                     require(not setup['home'] or setup['service'], 'invalid_mapping')
                     require(not is_bathroom(room) or not room['shared_areas'], 'invalid_mapping')
@@ -234,12 +245,12 @@ def validate_settings(rooms, inv):
                 # A load has one assigned room/role; shared dependencies reuse that assignment.
                 require(rid not in mapped, 'invalid_mapping'); mapped.add(rid)
                 bindings[rid] = binding(e)
-                if role == 'hvac' and hvac['mode'] not in ('none', 'preserve'):
+                if role == 'hvac' and hvac['mode'] not in ('none', 'preserve', 'temperature'):
                     c = e['capabilities']
                     require(hvac['mode'] in c['modes'] and 'off' in c['modes'] and hvac['fan_mode'] in c['fan_modes'], 'invalid_mapping')
                     require(finite(hvac['temperature']) and finite(c['min_temperature']) and finite(c['max_temperature'])
                             and c['min_temperature'] <= hvac['temperature'] <= c['max_temperature'] and c['unit'] in ('C', 'F'), 'invalid_mapping')
-    require(enabled <= 20 and len(mapped) <= 100, 'invalid_mapping')
+    require(enabled <= 40 and len(mapped) <= 100, 'invalid_mapping')
     return bindings
 
 
@@ -306,22 +317,33 @@ def workspace(settings, inv, snapshot):
     require(not issues(settings, inv), 'invalid_mapping')
     calendar = validate_calendar(snapshot)
     entities = {e['id']: e for e in inv['entities']}
-    areas = {a['id']: a for a in inv['areas']}
+    areas = {a['id']: a for a in [*inv['areas'],*planning_areas(settings['rooms'])]}
     config = {'post_shutoff': settings.get('post_shutoff', False), 'schema_version': 2, 'rooms': {}, 'loads': {}, 'groups': {}, 'profiles': {}}
     label = lambda text: {'en': text[:100], 'he': text[:100]}
     rooms = {a: r for a, r in settings['rooms'].items() if ready(r)}
 
+    def climate_owner(aid):
+        return rooms[aid].get('climate_source') or aid
+
+    def climate_settings(aid):
+        return rooms[climate_owner(aid)]['hvac']
+
     def targets(aid, role):
+        if role == 'hvac':
+            if rooms[aid]['hvac']['mode'] == 'none': return []
+            aid = climate_owner(aid)
         result = []
         for rid in rooms[aid]['roles'].get(role, []):
             e = entities[rid]
             lid = internal_id('load_', rid)
             if role == 'hvac' and rooms[aid]['hvac']['mode'] == 'none':
                 continue
-            power_only = role == 'hvac' and rooms[aid]['hvac']['mode'] == 'preserve'
+            power_only = role == 'hvac' and rooms[aid]['hvac']['mode'] in ('preserve', 'temperature')
             config['loads'][lid] = {'label': label(e['name']), 'physical_id': lid, 'owner': 'planner',
                                     'kind': 'hvac_power' if power_only else 'hvac' if role == 'hvac' else 'binary', 'capabilities': e['capabilities'] if role == 'hvac' and not power_only else {}}
             config['loads'][lid]['display'] = {'room': internal_id('room_', aid), 'area_type': rooms[aid].get('setup', {}).get('area_type', 'legacy'), 'role': 'fan' if role == 'fans' else role}
+            if role == 'hvac' and rooms[aid]['hvac']['mode'] == 'temperature':
+                config['loads'][lid]['thermal'] = deepcopy(rooms[aid]['hvac'].get('thermal', DEFAULT_THERMAL))
             result.append(lid)
         return result
 
@@ -358,8 +380,8 @@ def workspace(settings, inv, snapshot):
             elif phase['night'] not in ('home','entertaining'):
                 rule(night, start, end, on, off)
             for lid in (targets(aid, 'hvac') if purpose != 'recreation' or phase['recreation_hvac'] else []):
-                h = room['hvac']; c = config['loads'][lid]['capabilities']
-                power_only = h['mode'] == 'preserve'
+                h = climate_settings(aid); c = config['loads'][lid]['capabilities']
+                power_only = h['mode'] in ('preserve', 'temperature')
                 rule([lid], {'anchor': 'use_start', 'offset_minutes': -h['lead_minutes'], 'not_before': 'preparation_start'}, end,
                      {'type': 'hvac_power', 'state': 'on'} if power_only else
                      {'type': 'hvac', 'mode': h['mode'], 'temperature': h['temperature'], 'unit': c['unit'], 'fan_mode': h['fan_mode']},
@@ -436,7 +458,7 @@ def workspace(settings, inv, snapshot):
             ids=targets(aid,'main_lights')
             if ids: meal_rules.append({'id':'meal_lights','targets':ids,'start':{'anchor':'use_start','offset_minutes':0},'end':{'anchor':'use_end','offset_minutes':0},'action':{'type':'state','state':'on'},'release':{'type':'state','state':'off'}})
             for lid in targets(aid,'hvac'):
-                h=room['hvac'];c=config['loads'][lid]['capabilities'];power=h['mode']=='preserve'
+                h=climate_settings(aid);c=config['loads'][lid]['capabilities'];power=h['mode'] in ('preserve','temperature')
                 meal_rules.append({'id':'meal_hvac_'+str(len(meal_rules)),'targets':[lid],'start':{'anchor':'use_start','offset_minutes':-h['lead_minutes'],'not_before':'preparation_start'},'end':{'anchor':'use_end','offset_minutes':0},
                     'action':{'type':'hvac_power','state':'on'} if power else {'type':'hvac','mode':h['mode'],'temperature':h['temperature'],'unit':c['unit'],'fan_mode':h['fan_mode']},
                     'release':{'type':'hvac_power','state':'off'} if power else {'type':'hvac','mode':'off'}})

@@ -46,7 +46,7 @@ Use the green **Open planner with my rooms** button at the top or bottom of hous
 Selecting rooms in use, naps or meals at home sets the simple day-level **Someone home** choice automatically. Custom partial-day availability is preserved for review. Removing a selection does not automatically mark everyone away.
 
 ## Preview and arm the schedule
-In 0.24.1, use **Plan → Preview → Arm**. Preview starts with room/time graphics and lists the exact supported On/Off actions. **Arm this schedule** is the single confirmation. Automation conflicts and missing test records are informational, in collapsed details; no ownership questionnaire or mandatory rehearsal is needed. Optional tests still help check devices. Devices with no commands appear separately under **Not scheduled in this plan**, with guidance for adding fan windows or room/lighting use; they are not reported as unsupported simply because they have no schedule.
+In 0.25.0, use **Plan → Preview → Arm**. Preview starts with room/time graphics and lists the exact supported On/Off actions. **Arm this schedule** is the single confirmation. Automation conflicts and missing test records are informational, in collapsed details; no ownership questionnaire or mandatory rehearsal is needed. Optional tests still help check devices. Devices with no commands appear separately under **Not scheduled in this plan**, with guidance for adding fan windows or room/lighting use; they are not reported as unsupported simply because they have no schedule.
 
 A/C **On** uses the active mode shown in Preview: the current mode, or the last active mode in retained history (up to 90 days, within the current registered entity lifetime), with a matching captured setting as fallback. **Off** sends an explicit Off command. The mode is frozen with the schedule; no temperature, preset or fan-setting commands are sent. If no previous mode is known and the unit supports Cool, Preview explicitly shows a Cool default. Later observed Heat/Fan modes take precedence in a new preview; an armed schedule stays frozen. A known mode that is no longer supported is still an exclusion. Temperature-setting profiles, external handoffs and unsupported targets remain outside the executable sequence.
 
@@ -66,3 +66,12 @@ New duration-based naps are shortened visibly at the day's end when needed. Inva
 ## Practice before your first rollout
 
 Follow the [adoption playbook](adoption.md): map the house, preview, observe, rehearse on a weekday, restore if you test, and arm the supported schedule. Rehearsal is optional for arming. It explains what each action changes and what still needs qualification. In HA, open **Guide** in the top navigation or the rehearsal help link; help opens separately so your draft remains open.
+
+## Temperature-triggered A/C and shared climate zones
+In House setup, choose **Temperature-triggered** for an A/C. Cooling only is the default: start above the live thermostat target by 2°C, stop within 0.5°C, with five-minute minimum On/Off times. Thresholds, units and minimum times are configurable. Automatic heat/cool and a target frozen at arming are optional. No thermostat-target or fan-setting commands are sent.
+
+Preview shows **conditional allowed windows**, not guaranteed On timestamps. Readings are checked once per minute; unavailable or hour-old entity reports prevent starts. A managed unit stops on sensor loss after its minimum On time. A detected external power/mode change pauses that window, including its ending Off. Disarm leaves devices as they are. The execution report records temperature decisions and command outcomes.
+
+For an open-plan living/dining space, keep the physical A/C assigned once. Link the other lighting area through **Shared climate zone**; overlapping demand is merged so one room cannot end another room's A/C window. Lighting keeps each area's own assignments and times. If HA has only one area, **Add separate planning area** creates a Shabbat Flow lighting area without changing HA's area registry or existing automations. Assign its switches explicitly, and link its climate source to the original area.
+
+Changes apply to new planner snapshots. Existing drafts and armed schedules remain unchanged. Saving setup, previewing and installing this release never arms anything.

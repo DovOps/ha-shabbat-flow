@@ -7,7 +7,7 @@ Multilingual by design, with **English and Hebrew supported by default**, includ
 
 [מדריך התחלה בעברית](README.he.md) · [Checkpoint review](docs/checkpoint-001.md) · [Verification evidence](specs/001-preview-planner/verification.md)
 
-**Current package: Shabbat Flow 0.24.1 — preview, then arm the supported On/Off sequence with one confirmation.** Conflicts and test history are informational. Mapped lights/switches, fan power and A/C power are supported; A/C On uses the last known active mode displayed before arming. No temperature/fan-setting commands are sent. Preview and deployment never arm devices. [Current workflow](website/content/en/start.md) · [Installation and limitations](docs/installation.md).
+**Current package: Shabbat Flow 0.25.0 — preview, then arm the supported On/Off sequence with one confirmation.** Conflicts and test history are informational. Mapped lights/switches, fan power and A/C power are supported; A/C On uses the last known active mode displayed before arming. No temperature/fan-setting commands are sent. Preview and deployment never arm devices. [Current workflow](website/content/en/start.md) · [Installation and limitations](docs/installation.md).
 
 ## Try the preview
 
@@ -68,3 +68,5 @@ Preview 0.7.1 adds bathroom daylight/night policies, room night/morning presets,
 ## Website and documentation
 
 The brochure, EN/HE guides and generated specification reference live in `website/`. Run `npm ci`, `npm run build`, `npm run check` and `npm run serve` there to preview at `http://localhost:3000/ha-shabbat-flow/`. See [website maintenance and Pages setup](docs/website.md). Public publication is owner-enabled; the integration's current device-control and validation boundaries remain explicit.
+
+0.25.0 adds optional temperature-triggered A/C windows and shared climate zones with independent lighting. Existing drafts retain their behavior; no automatic activation.
