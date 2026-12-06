@@ -35,7 +35,7 @@ To remove, delete the ShabbatFlow integration entry under Devices & services. Th
 
 ## התקנה ושימוש בעברית
 
-זוהי תצוגה מקדימה ניסיונית למנהלי המערכת בלבד; אין הפעלת מכשירים או אוטומציות. חלצו את הקובץ לתיקיית ההגדרות של HA כך שהקובץ `manifest.json` יהיה בתוך `custom_components/shabbat_flow`. הפעילו מחדש את HA והוסיפו את **ShabbatFlow Preview** דרך הגדרות ← מכשירים ושירותים ← הוספת אינטגרציה. פתחו את הלוח ובחרו עברית.
+זהו רכיב ניסיוני למנהלי המערכת בלבד. תצוגה ומעקב אינם מפעילים מכשירים; דריכה מפורשת מאפשרת את הפקודות והכללים המוצגים. אזור מיזוג משותף אינו מאחד את זמני התאורה. חלצו את הקובץ לתיקיית ההגדרות של HA כך שהקובץ `manifest.json` יהיה בתוך `custom_components/shabbat_flow`. הפעילו מחדש את HA והוסיפו את **ShabbatFlow Preview** דרך הגדרות ← מכשירים ושירותים ← הוספת אינטגרציה. פתחו את הלוח ובחרו עברית.
 
 ברירת המחדל היא **Jewish Calendar** המובנית. באפשרויות ניתן לבחור חיישנים במפורש או להזין תאריך ושעה ידנית. בדקו את הגדרות המיקום, ישראל/חו״ל וזמני ההדלקה וההבדלה באינטגרציית המקור. זמני החיישנים הנוכחיים אינם לוח מלא לכל ימי החג: יש לבדוק את התאריכים ואת כל מקטעי התוכנית. המסך הראשי מציג אזורים ומכשירים מ־HA. בחרו מטרות שימוש, תפקידי תאורה ומיזוג וחדרי רחצה משותפים ושמרו. הדוגמה הנפרדת בדיונית. טיוטות נשמרות בדפדפן רק לפי בקשה. להסרה, מחקו את רשומת האינטגרציה, הסירו את התיקייה והפעילו מחדש את HA.
 
@@ -43,7 +43,7 @@ To remove, delete the ShabbatFlow integration entry under Devices & services. Th
 
 Inventory refreshes every 15 seconds while visible, on focus and on manual refresh. Renames resolve through stable registry IDs. New devices are candidates only. Moves, missing/disabled devices and HVAC capability changes need review; unavailable mapped loads block workspace generation. Unsaved choices survive refresh, and stale saves are rejected. Choose **Reload saved choices** to discard local edits.
 
-Include at most 20 areas and map at most 100 loads. Sleeping and recreation are independent purposes. Shared bathrooms must be included and mapped explicitly. When HVAC scheduling is enabled, mode, temperature and fan mode must match supported device capabilities; no settings are guessed. Devices without supported fan-mode metadata are not supported by this preview yet. Generated timing profiles are starting examples to review, not household recommendations.
+Include at most 40 real or planning-only areas and map at most 100 loads. Sleeping and recreation are independent purposes. Shared bathrooms must be included and mapped explicitly. Scheduled A/C power preserves temperature and fan settings, using the displayed last active mode or supported Cool fallback. Temperature-triggered mode uses the native thermostat reading/target inside conditional windows. Link lighting areas to one climate owner to share its A/C without duplicating it; lighting timings remain independent. Generated timing profiles are starting examples to review, not household recommendations.
 
 Room mappings persist in HA across restarts. Weekly workspace choices remain browser snapshots; later registry changes do not silently rewrite them. Automatic mode reads the complete next observance, including one to three consecutive days, from the Jewish Calendar daily/yearly calendars. Missing calendar entities or events block automatic creation with guidance. Manual mode is under Advanced settings and starts a single supplied segment. Workspace creation does not execute anything.
 

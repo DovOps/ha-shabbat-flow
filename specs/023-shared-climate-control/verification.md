@@ -15,3 +15,5 @@ Fictional local fixture: configure temperature mode, edit thresholds, convert un
 
 ## Limits
 Real device acceptance remains pending owner testing. Entity last-reported freshness is not an independent sensor timestamp. The controller keeps the latest 200 decisions per unit and a durable dispatch-intent count. Manual power/mode changes pause the current window, including its ending Off; disarming itself never changes hardware. Existing drafts/frozen runs are unchanged; updated household configuration applies to new planner snapshots.
+
+The setup limit hint and installation guide now match the validated 40-area limit in both locales. Static assets use HA no-cache registration; the final archive includes this copy correction.
