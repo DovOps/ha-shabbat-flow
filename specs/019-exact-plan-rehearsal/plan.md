@@ -13,3 +13,5 @@ Supervised-state-test simplification: remove rehearsal-only mandatory notes and 
 Optional pre-arm rehearsal: reuse the execution review card and rehearsal panel. Add a navigation callback, a stale-safe reusable scenario loader and an explicit return-to-preview callback. Keep dispatch/restore server contracts unchanged. Validate mocked navigation and catalog races, local EN/HE browser flow and responsive screenshots, then push a non-deploying feature branch. Production deployment remains held while the owner rehearses.
 
 Night-review defect follow-up: guard null baseline timestamps in both native power contracts, retain On/capture checks, and add already-Off/no-baseline end-to-end rehearsal regressions. Bring simulation errors/results into view. Keep the deployment hold.
+
+Release 0.26.1: hold lifted. Merge the tested changes to main, publish bilingual instructions, back up component/stores, verify the archive and preserved saved data, restart once and validate the previously failing review using read-only requests. Never arm or apply during deployment.

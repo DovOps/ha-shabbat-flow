@@ -22,8 +22,9 @@
 - [x] Implement localized entry, scenario loading and return path.
 - [x] Verify navigation, stale responses, existing activation flow and EN/HE browser layout.
 - [x] Commit/push and provide a local screenshot.
-- [ ] Deploy only after the owner lifts the hold; no restart or live draft changes now.
+- [x] Owner lifted the hold and authorized deployment/restart.
+- [ ] Deploy 0.26.1 with backup and read-only validation; preserve saved drafts and rehearsal history.
 
 - [x] Reproduce already-Off/no-baseline review failure with fictional climate and fan fixtures.
 - [x] Guard null baseline timestamps and make simulation feedback visible.
-- [x] Verify both HA versions; night-review correction ready to push without deploying.
+- [x] Verify both HA versions and push the night-review correction.

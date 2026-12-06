@@ -19,3 +19,7 @@ Deployment verified after access was restored: 71 packaged files byte-verified, 
 - Generated assets and repository hygiene pass. Production remains on the prior release; no installation, restart, live browser-draft edit, device command or arming was performed. Push is to a feature branch so the production documentation publication workflow is not triggered. The initial feature-branch GitHub compatibility checks passed; no publication/deployment workflow was triggered.
 
 Night-review regression: fictional already-Off climate and fan tests both failed before the fix because null active/baseline values were compared as the same object and then dereferenced. Both now pass; full HA suites pass 238 tests on each supported version. On/capture requirements remain unchanged, and applying the already-correct Off records a no-op with zero service calls. Web suite remains 79 passing tests and covers failed simulation focus/scroll and the no-device-change message. The core suite remains 97 passing tests. Bilingual documentation build/check covers 234 pages and 12,886 project-relative links/assets. The fix is held with the UI branch, not installed on production.
+
+
+## Release 0.26.1
+Owner lifted the deployment hold after completing the active rehearsals. Read-only preflight confirms no applying rehearsal or armed execution. Release packaging, installation and post-restart verification pending; no automatic hardware test is authorized.

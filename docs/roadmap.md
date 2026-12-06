@@ -195,3 +195,7 @@ SC-FR-009–012 / SC-NFR-003: edit mapped A/C behavior and thermal settings dire
 
 ## Optional rehearsal beside Arm — deployment held
 RH-FR-013–016 / RH-NFR-006: an optional Preview entry beside Arm, automatic current-preview scenario loading, concise room walkthrough and a return to refreshed Preview. Implemented and locally verified with 97 core and 79 web tests plus English/Hebrew browser checks. Published to a feature branch; deployment is held. RH-FR-017/018 also correct already-Off/no-baseline rehearsal review and make failed simulations visible. Full compatibility suites pass 238 tests on each supported HA version. No production deployment/restart or modification of the owner's live draft/test is authorized during this hold.
+
+
+### Release 0.26.1 authorized
+The owner lifted the hold and authorized installation/restart of the optional pre-arm rehearsal flow and already-Off review fix. Local tests: 97 core, 79 web, 238 HA per supported version. Production installation/read-only validation pending. Existing draft and rehearsal history must be preserved; no activation or device call accompanies deployment.
