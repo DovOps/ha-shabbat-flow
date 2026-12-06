@@ -9,4 +9,4 @@
 - [x] Specify weekly scope, shared-zone semantics and no-default-mutation boundary.
 - [x] Implement snapshot controls, reversible disabled candidates and conditional settings.
 - [x] Verify compiler, browser, persistence and both HA versions.
-- [ ] Publish/deploy and read-only verify without arming.
+- [x] Publish/deploy and read-only verify without arming.

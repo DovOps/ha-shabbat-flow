@@ -28,7 +28,7 @@ The separately authorized household zone configuration was saved after an indepe
 
 # Weekly overrides verification — 0.26.0
 
-Implemented and locally verified; publication and live deployment pending. No household commands or activation performed.
+Implemented, published, deployed and read-only live-validated. No household commands or activation performed.
 
 - Core: 97 tests; web: 78 tests; HA 2026.8.2 and 2026.11.2: 236 tests each. Repository hygiene and generated assets pass.
 - Tests cover reversible command suppression including activity/final Off, shared physical aliases, targeted legacy conversion, unchanged lighting, saved draft policies, current draft edits retained across field changes, unit conversion, readiness invalidation and immutable frozen runs. Dormant mapped units preserve household defaults and become schedulable through a weekly override.
@@ -36,3 +36,9 @@ Implemented and locally verified; publication and live deployment pending. No ho
 - Bilingual documentation build/check: 234 pages and 12,886 project-relative links/assets.
 
 Limits: controls apply across all days of this draft, using its existing room-use/meal/activity timing. They cannot add an unmapped unit to an old draft. Existing drafts without shared-zone metadata can only show room associations already present in that snapshot. Real hardware acceptance remains pending owner testing.
+
+
+## 0.26.0 publication and live validation
+Signed implementation `b2b3a18` is pushed to main. GitHub application checks and bilingual website publication passed; the dependency audit reports zero vulnerabilities. Archive SHA-256: `48a2db2c54786b98d3b47b8961e731fbf7c7eb1ca1c863c2e58d9675caeac5b1`. All 82 installed files match. The previous component and four saved-data files were backed up on-host; all saved-data files remained byte-identical during installation. A preliminary installer guard encountered a PDF directory before any writes; restricting saved-data enumeration to files resolved it.
+
+After restart, the live panel loads 0.26.0. Open saved plan exposes the weekly behavior controls and one shared climate-zone choice without regenerating the draft. Existing saved choices were inspected without editing or saving the user's draft. A separate read-only API copy proves explicit unchanged removes A/C events while preserving every non-climate event and changes the approval digest. Household settings remain unchanged, and the execution listing is empty. No Arm, supervised device test or device command was performed.
