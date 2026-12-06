@@ -180,3 +180,6 @@ AW-FR-020–022 / AW-NFR-008 supersede mandatory ownership and rehearsal eligibi
 
 ## 0.24.1 Cool fallback and unscheduled-device guidance
 AW-FR-023/024 and AW-NFR-009: default unknown native A/C modes to supported Cool, with observed current/history/captured mode taking precedence. Re-preview reflects later observed modes; existing armed contracts remain frozen. Separate devices without events from blocked scheduled actions, with EN/HE role-specific guidance. Implementation and verification tracked in feature 022. Temperature-dependent execution/shared climate zones are a new proposed feature, not activated by this fallback.
+
+
+0.24.1 is deployed and read-only live-validated. GitHub checks and bilingual Pages publication passed. Installed files match the release and saved stores were preserved. A future plan's executable events match its full compiled preview exactly, including supported Cool fallbacks; unscheduled devices remain unchanged. No household run is armed. Shared climate zones and temperature-dependent control remain proposed in feature 023.

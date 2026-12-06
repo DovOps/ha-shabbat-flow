@@ -41,4 +41,4 @@
 ## 0.24.1
 - [x] Add Cool fallback and verify observed-mode precedence.
 - [x] Separate unscheduled devices with actionable EN/HE guidance.
-- [ ] Test, publish and deploy without arming or live device calls.
+- [x] Test, publish and deploy without arming or live device calls.

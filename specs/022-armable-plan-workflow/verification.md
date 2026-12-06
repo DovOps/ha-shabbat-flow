@@ -70,3 +70,9 @@ Public capability/home-page copy also updated in both languages to remove obsole
 
 ## 0.24.1 Cool fallback and no-event diagnostics
 Local results: 94 core, 74 frontend and 218 HA tests on each supported version pass. Added default-Cool capability validation, later Heat/Fan current/history precedence without actuation, immutable existing-run behavior, no-event native fan classification, and distinct collapsed unscheduled/excluded UI assertions. No household control was armed or device tested. Release deployment verification follows separately.
+
+
+### 0.24.1 publication and deployment
+Signed implementation commit `fc10c94` is on main. GitHub application checks and bilingual website audit/build/Pages publication passed. Installed archive SHA-256 `5b0e68a8b0033a544a090362f6fc2ef57a1ffc4d302af024b0499222dbcba741`: all 78 files matched; all four saved-data files remained byte-identical during installation; the previous component and stores were backed up on-host. One restart loaded the versioned 0.24.1 interface.
+
+Read-only readiness for the owner's exported future draft returned exactly the same complete event objects as the graphical plan, including the three supported climate devices using default Cool. Remaining no-event devices had only the no-events reason. A separate live browser preview verified displayed Cool provenance, collapsed informational checks, neutral unscheduled guidance, and disabled arming for a past plan. Execution listing contained no runs. No device command, household test, automation change, draft save or arming action was performed; the existing draft was preserved. Real timed hardware acceptance remains unperformed. Feature 023 remains a proposed design, not deployed functionality.
