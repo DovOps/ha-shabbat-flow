@@ -37,3 +37,8 @@
 - [x] Add last-active-mode climate power and mapped fan power contracts.
 - [x] Verify failure continuation, immutable event equality and both HA versions.
 - [x] Update localized UI/docs, build, sign off, push and deploy without arming.
+
+## 0.24.1
+- [x] Add Cool fallback and verify observed-mode precedence.
+- [x] Separate unscheduled devices with actionable EN/HE guidance.
+- [ ] Test, publish and deploy without arming or live device calls.

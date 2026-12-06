@@ -1,0 +1,2 @@
+# Verification status
+Design only. Existing compiler already coalesces compatible demands on a physical load; household mapping currently assigns each entity to one room/role, so climate-zone links require an explicit extension rather than duplicate assignments. No temperature-dependent execution, zone migration, or household activation was performed for this proposal. Cool fallback tests belong to feature 022.

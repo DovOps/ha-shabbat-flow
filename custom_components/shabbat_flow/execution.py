@@ -269,15 +269,16 @@ class Executor:
             aliases=[l for l in bundle['config']['loads'].values() if l['physical_id']==physical]
             roles={l.get('display',{}).get('role') for l in aliases}
             role=next(iter(roles)) if len(roles)==1 else None
+            load['planning_hint']='schedule_fan' if role=='fan' else 'schedule_climate' if role=='hvac' else 'schedule_lighting'
             domain=target['entity_id'].split('.')[0] if target else None
             entry=er.async_get(self.hass).async_get(target['entity_id']) if target else None
             key={'hvac':'hvac','fan':'fans'}.get(role)
             approved=key and entry and any(room.get('enabled') and room.get('setup',{}).get('status','ready')=='ready' and entry.id in room.get('roles',{}).get(key,[]) for room in self.hass.data['shabbat_flow']['household']['rooms'].values())
             state=self.hass.states.get(target['entity_id']) if target else None
             native=entry and entry.platform not in ('group','template') and not (state and state.attributes.get('entity_id'))
-            supported=events and all(e['intent']!='track_only' and e['action']['type']==('hvac_power' if role=='hvac' else 'state') for e in events)
+            supported=all(e['intent']!='track_only' and e['action']['type']==('hvac_power' if role=='hvac' else 'state') for e in events)
             if approved and native and supported and ((role=='hvac' and domain=='climate') or (role=='fan' and domain in ('fan','switch'))):
-                load['reasons']=[r for r in load['reasons'] if r not in ('execute_unsupported','execute_no_events','execute_service')]
+                load['reasons']=[r for r in load['reasons'] if r not in ('execute_unsupported','execute_service') and (r!='execute_no_events' or not events)]
             if target and events and not load['reasons']:
                 device,reason=await contract(self.hass,target,events,now)
                 if reason:load['reasons'].append(reason)

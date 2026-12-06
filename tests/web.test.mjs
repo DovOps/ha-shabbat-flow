@@ -748,6 +748,9 @@ test('executable preview arms its exact displayed events with one click and no c
  assert.equal(timeline.children.length,2);
  const exclusions=all(root).find(node=>node.className==='excluded-card');
  assert.equal(exclusions.tag,'details');assert.ok(!exclusions.open);
+ assert.equal(exclusions.children[0].textContent,'Excluded devices (1)');
+ const idle=all(root).find(node=>node.className==='unscheduled-card');
+ assert.equal(idle.children[0].textContent,'Not scheduled in this plan (1)');assert.ok(!idle.open);
  assert.equal(button('arm').disabled,false);
  await button('arm').onclick();
  const activation=calls.at(-1);

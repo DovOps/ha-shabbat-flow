@@ -1,0 +1,7 @@
+# Implementation plan
+1. Confirm temperature-policy semantics and preserve current scheduling defaults.
+2. Extend saved room configuration with explicit climate-zone membership and single-owner mapping; maintain old drafts and frozen runs.
+3. Compile merged climate demand windows independently of lighting.
+4. Add a pure threshold/hysteresis state machine, then a persisted bounded native-climate executor with restart/disarm guards.
+5. Render conditional preview and decision history in EN/HE; test both HA versions with service spies.
+6. Publish and deploy without enabling thermal control or arming household devices; owner acceptance remains separate.

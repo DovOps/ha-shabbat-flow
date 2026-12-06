@@ -50,6 +50,8 @@ async def contract(hass, target, events, now):
                 from .ownership import instant
                 if 0 <= (now-instant(baseline['at'])).total_seconds() <= 90*86400:
                     mode=baseline['state'];source='captured'
+    if mode is None and any(e['action']['state']=='on' for e in events) and 'cool' in modes:
+        mode='cool';source='default_cool'
     if any(e['action']['state']=='on' for e in events) and (mode not in MODES or mode not in modes):
         return None,'execute_mode_unknown'
     return {'domain':'climate','mode':mode,'mode_source':source},None

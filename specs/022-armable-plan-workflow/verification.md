@@ -66,3 +66,7 @@ Signed implementation commit `24dfbe8` is on main. GitHub checks passed: 94 core
 Installed archive SHA-256 `740e352f3107c6e10e2200d6fb6d62d33da47477d68bca816c22223b9ef774bb`: all 78 files matched; four saved-data files remained byte-identical during installation; prior component and stores backed up on-host. One restart loaded the versioned 0.24.0 panel. A separate read-only saved-plan preview lists runnable commands, including climate modes from current state and retained history, with informational checks collapsed. Unknown last mode remains a device-specific technical exclusion. Past-date arming remains disabled. No control was armed, no real device test or automation edit was performed, and original draft tabs were untouched. Real timed hardware acceptance remains unperformed.
 
 Public capability/home-page copy also updated in both languages to remove obsolete lighting-only restrictions; this is documentation-only and does not alter the installed archive.
+
+
+## 0.24.1 Cool fallback and no-event diagnostics
+Local results: 94 core, 74 frontend and 218 HA tests on each supported version pass. Added default-Cool capability validation, later Heat/Fan current/history precedence without actuation, immutable existing-run behavior, no-event native fan classification, and distinct collapsed unscheduled/excluded UI assertions. No household control was armed or device tested. Release deployment verification follows separately.

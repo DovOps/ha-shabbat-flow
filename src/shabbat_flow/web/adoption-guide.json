@@ -69,7 +69,7 @@
         "title": "6. Approve a limited rollout when ready",
         "body": [
           "Use Plan → Preview → Arm. Review the graphical schedule and the exact executable actions. Arm is the single confirmation. Conflicts and missing test records do not block it. Testing remains optional.",
-          "A/C On uses the displayed current or last recorded active mode, with a captured setting as fallback. If no supported mode is known, only that A/C is excluded. Off sends an explicit Off command. No temperature or fan-setting commands are sent.",
+          "A/C On uses the displayed current or last recorded active mode, with a captured setting as fallback. If no prior mode is known, supported Cool is the labeled default. Later observed modes take precedence on the next preview. Off sends an explicit Off command. No temperature or fan-setting commands are sent.",
           "Confirm ARMED and the next action. View armed schedule opens the frozen events. Disarm cancels future actions without changing current states. Other automations remain active; differences between events are monitored without repeated correction. Failed or missed events are logged; later events remain scheduled."
         ],
         "gate": "The displayed supported sequence is armed, with dates and next action confirmed."
@@ -156,7 +156,7 @@
         "title": "6. אישור הפעלה מצומצמת כשמוכנים",
         "body": [
           "עברו מתוכנית לתצוגה מקדימה ולדריכה. בדקו את הגרפיקה ואת הפעולות המדויקות לביצוע. הדריכה היא האישור היחיד. התנגשויות ובדיקות חסרות אינן חוסמות אותה. בדיקה נשארת לבחירה.",
-          "הפעלת מזגן משתמשת במצב הנוכחי או הפעיל האחרון בהיסטוריה, עם הגדרה שנשמרה כגיבוי. אם אין מצב נתמך ידוע, רק המזגן הזה מוחרג. כיבוי שולח פקודת כיבוי מפורשת. אין פקודות טמפרטורה או הגדרות מאוורר.",
+          "הפעלת מזגן משתמשת במצב הנוכחי או הפעיל האחרון בהיסטוריה, עם הגדרה שנשמרה כגיבוי. אם אין מצב קודם ידוע, קירור נתמך משמש כברירת מחדל מסומנת. מצבים שיזוהו בהמשך יקבלו עדיפות בתצוגה הבאה. כיבוי שולח פקודת כיבוי מפורשת. אין פקודות טמפרטורה או הגדרות מאוורר.",
           "ודאו שמוצג דרוך ושהפעולה הבאה נכונה. הצגת התוכנית הדרוכה פותחת את האירועים השמורים. ביטול דריכה מבטל פעולות עתידיות ללא שינוי המצב הנוכחי. אוטומציות אחרות נשארות פעילות; הבדלים בין אירועים מנוטרים ללא תיקון חוזר. כישלון או החמצה נרשמים, והאירועים הבאים נשארים מתוזמנים."
         ],
         "gate": "הרצף הנתמך המוצג דרוך, והתאריכים והפעולה הבאה אומתו."

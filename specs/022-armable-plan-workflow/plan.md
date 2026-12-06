@@ -14,3 +14,5 @@ Visual correction: restore schedule-preview visibility and focus in the Preview 
 
 ## Command sequence release
 Implement a new command_sequence policy on the existing activation path; retain strict legacy review for legacy APIs and rehearsal. Derive blocking reasons from command capability/mapping, with separate informational ownership/test data. Add read-only last-active HVAC lookup and seal native contracts. Keep event IDs/actions unchanged. Verify failed-event continuation and EN/HE scope display, then deploy under explicit owner authorization without activation.
+
+0.24.1: add an explicitly labeled Cool fallback after observed/captured mode lookup; retain supported-mode checks and frozen armed contracts. Separate no-event devices from exclusions in the preview. Validate fictional service-spy regressions and both languages before publishing and deployment without activation.

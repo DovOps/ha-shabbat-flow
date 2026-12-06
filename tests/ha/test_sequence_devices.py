@@ -34,19 +34,19 @@ async def test_scheduled_native_power_without_rehearsal(host,monkeypatch,domain)
     assert len(c)==len(r['events'])
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('source',['history','captured','unknown','unsupported'])
+@pytest.mark.parametrize('source',['history','captured','default','unsupported','no_cool'])
 async def test_off_climate_uses_known_last_active_mode(host,monkeypatch,source):
     hass,x,b,p,e,c,now,s,payload,attrs=await climate_fixture(host,monkeypatch)
     if source=='captured':await s.capture(b,p)
     async def history(*args):return 'heat' if source in ('history','unsupported') else None
     monkeypatch.setattr(sequence_devices,'historical_mode',history)
-    hass.states.async_set(e.entity_id,'off',{**attrs,'hvac_modes':['off','cool'] if source=='unsupported' else attrs['hvac_modes']})
+    hass.states.async_set(e.entity_id,'off',{**attrs,'hvac_modes':['off','cool'] if source=='unsupported' else ['off','heat'] if source=='no_cool' else attrs['hvac_modes']})
     ready=await x.readiness(b,now)
-    if source in ('unknown','unsupported'):
+    if source in ('no_cool','unsupported'):
         assert ready['loads'][0]['reasons']==['execute_mode_unknown'] and not ready['events']
     else:
         assert ready['loads'][0]['contract']['mode']==('heat' if source=='history' else 'cool')
-        assert ready['loads'][0]['contract']['mode_source']==source
+        assert ready['loads'][0]['contract']['mode_source']==('default_cool' if source=='default' else source)
         await activate(x,b,p,now)
     assert not c
 
@@ -142,3 +142,34 @@ async def test_temperature_profiles_are_not_silently_converted_to_power(host,mon
                     wanted=rule[key]['state'];rule[key]={'type':'hvac','mode':'cool','temperature':23,'unit':'C','fan_mode':'auto'} if wanted=='on' else {'type':'hvac','mode':'off'}
     ready=await x.readiness(b,now)
     assert 'execute_unsupported' in ready['loads'][0]['reasons'] and not ready['events'] and not c
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('mode',['heat','fan_only'])
+async def test_new_observed_mode_replaces_cool_default_without_actuation(host,monkeypatch,mode):
+    hass,x,b,p,e,c,now,s,payload,attrs=await climate_fixture(host,monkeypatch)
+    remembered=None
+    async def history(*args):return remembered
+    monkeypatch.setattr(sequence_devices,'historical_mode',history)
+    attrs={**attrs,'hvac_modes':['off','cool','heat','fan_only']}
+    hass.states.async_set(e.entity_id,'off',attrs)
+    initial=await x.readiness(b,now)
+    assert initial['loads'][0]['contract']=={'domain':'climate','mode':'cool','mode_source':'default_cool'}
+    # Later manual use is read from state, then from history after switching Off.
+    hass.states.async_set(e.entity_id,mode,attrs)
+    current=await x.readiness(b,now)
+    assert current['loads'][0]['contract']['mode']==mode
+    remembered=mode;hass.states.async_set(e.entity_id,'off',attrs)
+    later=await x.readiness(b,now)
+    assert later['loads'][0]['contract']['mode']==mode
+    assert later['loads'][0]['contract']['mode_source']=='history'
+    assert initial['review_digest']!=later['review_digest']
+    assert not c and not x.data['runs']
+
+@pytest.mark.asyncio
+async def test_no_fan_window_is_unscheduled_not_unsupported(host,monkeypatch):
+    hass,x,b,p,e,c,now,s,payload,attrs=await climate_fixture(host,monkeypatch,'fan')
+    for group in b['config']['groups'].values():group['rules']=[r for r in group['rules'] if p not in r['targets']]
+    report=await x.readiness(b,now)
+    row=report['loads'][0]
+    assert row['first_event'] is None and row['reasons']==['execute_no_events']
+    assert row['planning_hint']=='schedule_fan' and not report['events'] and not c
