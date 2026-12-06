@@ -8,3 +8,6 @@
 Device selection follow-up: group eligible/excluded rows, add explicit scoped bulk controls, derive Apply readiness from selection/consent, retain server safeguards; test invalid and blocked selections. Deploy only when no rehearsal is actively applying.
 
 Supervised-state-test simplification: remove rehearsal-only mandatory notes and attestations, retain actual writer names as warnings, preserve source fingerprint and all non-writer guards. Resolve native device-action targets, test separation from scheduled execution, and deploy with no test actuation.
+
+
+Optional pre-arm rehearsal: reuse the execution review card and rehearsal panel. Add a navigation callback, a stale-safe reusable scenario loader and an explicit return-to-preview callback. Keep dispatch/restore server contracts unchanged. Validate mocked navigation and catalog races, local EN/HE browser flow and responsive screenshots, then push a non-deploying feature branch. Production deployment remains held while the owner rehearses.

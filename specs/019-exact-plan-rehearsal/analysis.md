@@ -1,2 +1,5 @@
 # Analysis
 A rehearsal references the real plan's immutable schedule and a selected plan instant; it must not rewrite candle lighting to today's date or arm a future run. Reuse existing binary dispatch and source/registry checks, but isolate storage, lifecycle and restoration from normal execution. Provider status gates real tests while simulation remains available. Shared-area demand remains global when projecting state, so a selected bedroom cannot turn a shared light off contrary to another selected use. Selection then filters physical targets, never recomputes a different household plan.
+
+
+The discoverability problem is placement: Preview hides the plan action menu while rehearsal is only in the top navigation. An adjacent optional card avoids a new mandatory gate. The existing Apply and restore confirmations remain distinct from opening a rehearsal. Returning must refresh readiness because a physical test can change current modes/states; it must preserve the dated draft and never imply a test arms the weekend. A feature branch avoids the main-branch documentation publication workflow during the deployment hold.

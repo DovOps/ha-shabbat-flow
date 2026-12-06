@@ -50,7 +50,9 @@ export function renderExecutionEvidence(data,lang='en'){
  for(const [id,runtime] of Object.entries(r.thermal??{})){root.append(element('h3',`${t('thermal_history')} · ${r.mapping[id]?.entity_id??id}`));for(const item of runtime.history??[])root.append(element('p',`${item.at} · ${t(item.status==='thermal_cool'?'thermal_cool_status':item.status)} · ${item.measured??''} / ${item.target??''} ${item.unit??''} ${item.mode??''}`));}
  for(const [id,reason]of Object.entries(r.blocked))root.append(element('p',`${r.mapping[id]?.entity_id??id}: ${t(reason)}`,'error'));return root;
 }
-export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onState=()=>{},onEdit=()=>{},integrated=false}){
+Object.assign(executionWords.en,{try_title:'Try it in a room first?',try_help:'Optional: walk through a scheduled moment before arming. Opening the rehearsal changes nothing; you choose the rooms and devices, review, then confirm real changes separately.',try_now:'Try this schedule now',try_optional:'Already happy with the preview? You can arm without a rehearsal.'});
+Object.assign(executionWords.he,{try_title:'רוצים לנסות בחדר קודם?',try_help:'לבחירה: בדקו רגע מתוכנן לפני הדריכה. פתיחת החזרה אינה משנה דבר; בוחרים חדרים ומכשירים, בודקים ואז מאשרים שינויים אמיתיים בנפרד.',try_now:'נסו את התוכנית עכשיו',try_optional:'התצוגה מתאימה לכם? אפשר לדרוך גם ללא חזרה.'});
+export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onState=()=>{},onEdit=()=>{},onRehearse=null,integrated=false}){
  root.hidden=false;root.replaceChildren();const t=k=>executionWords[lang()][k]??k;
  const status=element('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const runs=element('div'),reviewBox=element('div');let generation=0;
@@ -127,6 +129,11 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
    }catch(e){status.textContent=`${t('failed_arm')} ${t(e.message)}`;status.className='error';arm.disabled=false;}
    finally{busy=false;}
   };
+  if(onRehearse){
+   const invitation=element('section',undefined,'rehearsal-invitation');
+   invitation.append(element('h3',t('try_title')),element('p',t('try_help')),button('try_now',onRehearse),element('p',t('try_optional'),'hint'));
+   reviewBox.append(invitation);
+  }
   const actions=element('div',undefined,'flow-actions');actions.append(button('edit_plan',()=>onEdit()),arm);
   reviewBox.append(element('p',t('arm_meaning')),actions);status.textContent=t('not_armed');
  };

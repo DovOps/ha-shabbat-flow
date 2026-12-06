@@ -11,8 +11,10 @@ export function rehearsalSelectionState(entries,canApply,consent){
  return {count:chosen.length,reason,canApply:reason===null};
 }
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-export function setupRehearsal({root,getBundle,isReady,lang}){
- root.hidden=false;root.replaceChildren();let info=null,frozen=null,identity=null;
+Object.assign(rehearsalWords.en,{walk_title:'Try the schedule, room by room',walk_choose:'1 · Choose a moment and the rooms to visit.',walk_review:'2 · Simulate the changes, then select the devices to test.',walk_apply:'3 · Apply while present, inspect the result, then review restore if needed.',walk_boundary:'This does not arm the schedule. Existing automations stay active. Restoration is separate, never automatic. A/C power tests do not exercise temperature-triggered control.',back_preview:'Back to preview and arm',scenarios_ready:'Scenarios loaded from your preview — no devices changed.'});
+Object.assign(rehearsalWords.he,{walk_title:'נסו את התוכנית, חדר אחר חדר',walk_choose:'1 · בחרו רגע ואת החדרים שתרצו לבדוק.',walk_review:'2 · הדמו את השינויים, ואז בחרו מכשירים לבדיקה.',walk_apply:'3 · החילו בנוכחותכם, בדקו את התוצאה ואז בדקו שחזור לפי הצורך.',walk_boundary:'פעולה זו אינה דורכת את התוכנית. אוטומציות קיימות נשארות פעילות. השחזור נפרד ואינו אוטומטי. בדיקות הפעלה וכיבוי של מזגן אינן בודקות בקרה לפי טמפרטורה.',back_preview:'חזרה לתצוגה ולדריכה',scenarios_ready:'התרחישים נטענו מהתצוגה — לא שונו מכשירים.'});
+export function setupRehearsal({root,getBundle,isReady,lang,onPreview=null}){
+ root.hidden=false;root.replaceChildren();let info=null,frozen=null,identity=null,loadGeneration=0;
  const t=k=>rehearsalWords[lang()][k]??executionWords[lang()][k]??k;
  const stamp=(v,zone)=>new Intl.DateTimeFormat(lang(),{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
  const label=v=>typeof v==='object'?(v[lang()]??v.en):v;
@@ -72,13 +74,29 @@ export function setupRehearsal({root,getBundle,isReady,lang}){
   for(const m of info.moments){const option=el('option',`${stamp(m.at,info.timezone)} · ${m.kinds.map(k=>t(k==='transition'?'transition_hint':k)).join(' / ')}`);option.value=m.at;moment.append(option);}
   for(const k of ['transition','moment']){const option=el('option',t(k));option.value=k;mode.append(option);}
   for(const k of ['preserve','remembered']){const option=el('option',t('policy_'+k));option.value=k;policy.append(option);}
-  for(const [key,input]of [['scenario',moment],['mode',mode],['settings_policy',policy]]){const l=el('label',t(key));l.append(input);choices.append(l);input.onchange=()=>review.replaceChildren();}
+  for(const [key,input]of [['scenario',moment],['mode',mode],['settings_policy',policy]]){const l=el('label',t(key),'field');l.append(input);choices.append(l);input.onchange=()=>review.replaceChildren();}
   choices.append(el('p',t('remembered_help'),'hint'));
   choices.append(el('p',t('moment_help'),'hint'),el('h3',t('areas')),el('p',t('scope'),'hint'));
   const checks=[];for(const [id,name]of Object.entries(info.areas)){const c=check(label(name));c.input.onchange=()=>{if(c.input.checked)selected.add(id);else selected.delete(id);review.replaceChildren();};checks.push(c.input);c.input.value=id;choices.append(c.box);}
   choices.append(button('all',()=>{for(const c of checks){c.checked=true;selected.add(c.value);}review.replaceChildren();}),button('clear',()=>{for(const c of checks)c.checked=false;selected.clear();review.replaceChildren();}),button('simulate',async()=>{same();const report=await api({op:'review',bundle:frozen,selection:{at:moment.value,mode:mode.value,areas:[...selected],settings_policy:policy.value}});await showReview(report,frozen);}));
  }
+ async function loadScenarios(reuse=false){
+  if(!isReady())throw Error('rehearsal_incomplete');
+  const candidate=structuredClone(getBundle()),candidateIdentity=JSON.stringify(candidate);
+  if(reuse&&info&&identity===candidateIdentity)return;
+  const token=++loadGeneration;info=null;identity=null;choices.replaceChildren();review.replaceChildren();
+  const next=await api({op:'catalog',bundle:candidate});
+  if(token!==loadGeneration||!isReady()||candidateIdentity!==JSON.stringify(getBundle()))throw Error('changed');
+  frozen=candidate;identity=candidateIdentity;info=next;showChoices();
+ }
+ if(onPreview){
+  const walkthrough=el('section',undefined,'rehearsal-walkthrough');
+  walkthrough.append(el('h2',t('walk_title')),el('p',t('walk_choose')),el('p',t('walk_review')),el('p',t('walk_apply')),el('p',t('walk_boundary'),'hint'),button('back_preview',onPreview));root.append(walkthrough);
+ }
  const guide=el('a',lang()==='he'?'מדריך חזרה ושחזור (בלשונית חדשה)':'Rehearsal & restore guide (new tab)');guide.href='./guide.html?lang='+lang()+'#rehearse';guide.target='_blank';guide.rel='noopener';root.append(guide);
- root.append(el('h2',t('title')),el('p',t('intro')),button('load',async()=>{if(!isReady())throw Error('rehearsal_incomplete');frozen=structuredClone(getBundle());identity=JSON.stringify(frozen);info=await api({op:'catalog',bundle:frozen});showChoices();}),button('refresh',refresh),status,choices,review,history);
+ if(!onPreview)root.append(el('h2',t('title')),el('p',t('intro')));
+ root.append(button('load',()=>loadScenarios()),button('refresh',refresh),status,choices,review,history);
+ if(onPreview)root.append(button('back_preview',onPreview));
  refresh().catch(e=>{status.textContent=t(e.message);status.className='error';});
+ return {open:async()=>{status.textContent=t('busy');try{await loadScenarios(true);status.textContent=t('scenarios_ready');status.className='';}catch(e){status.textContent=t(e.message);status.className='error';}}};
 }

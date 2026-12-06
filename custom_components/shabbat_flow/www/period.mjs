@@ -17,7 +17,7 @@ import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
 import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
 const householdMode=new URLSearchParams(location.search).get('household')==='1';
-let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,flowStep='plan';
+let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,rehearsalUI=null,flowStep='plan';
 let bundle,initial,catalogs,result=null,revision=0,lastMessage=null,activeDay=null,pendingCopy=null,calendarData=null;
 const draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
 const $=id=>document.getElementById(id);
@@ -100,7 +100,7 @@ function setFlow(step,focus=false){
  if(!householdMode)return;if(flowStep!==step){$('status').textContent='';lastMessage=null;}flowStep=step;document.body.dataset.householdFlow=step;const w=flowWords[lang()];
  const nav=$('flow-nav');nav.hidden=false;nav.replaceChildren();
  for(const key of ['plan','preview','armed','tests','observe']){const b=node('button',w[key]);b.type='button';b.setAttribute('aria-current',key===step?'step':'false');
-  b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;}}else setFlow(key,true);};nav.append(b);}
+  b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;}}else if(key==='tests'){await openRehearsal();}else setFlow(key,true);};nav.append(b);}
  $('period-form').hidden=step!=='plan';$('plan-command-drawer').hidden=step!=='plan';$('plan-operational-status').hidden=step!=='plan';
  $('schedule-preview').hidden=step!=='preview';$('execution-panel').hidden=!['preview','armed'].includes(step);$('rehearsal-panel').hidden=step!=='tests';$('observe-panel').hidden=step!=='observe';
  $('workflow-title').textContent=w.help;$('workflow-help').textContent=w.note;$('workflow-note').textContent=step==='armed'?executionWords[lang()].frozen_notice:'';$('workflow-state').textContent='';
@@ -111,7 +111,8 @@ function setFlow(step,focus=false){
  if(focus){const target=$(step==='preview'?'schedule-preview':step==='armed'?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
 }
 function keyForBadge(step){return step==='armed'?'status_title':step;}
-function setupControl(){executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}
+async function openRehearsal(){setFlow('tests',true);await rehearsalUI?.open();}
+function setupControl(){executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onRehearse:openRehearsal,onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}
 function workflow(){
  const actionWords=planStatusWords[lang()];$('command-drawer-title').textContent=actionWords.actions;$('command-drawer-state').textContent=actionWords[result?.complete?'ready':'draft'];$('run-menu').textContent=actionWords.run_menu;operationalStatus?.render();
  $('native-print').textContent=pdfWords[lang()].print;$('native-print').disabled=!result?.complete;
@@ -315,14 +316,14 @@ async function boot(){
     const responses=await Promise.all([fetch('/api/v2/example'),fetch('/api/v2/i18n'),fetch('/api/v2/calendar')]);
     if(responses.some(r=>!r.ok))throw new Error('load_failed');
     [bundle,catalogs,calendarData]=await Promise.all(responses.map(r=>r.json()));if(householdMode)bundle=parsePeriodDraft(new URLSearchParams(location.search).get('saved')==='1'?localStorage.getItem(draftKey):sessionStorage.getItem('shabbat-flow-household-workspace'));initial=structuredClone(bundle);
-    $('language').addEventListener('change',()=>{bundle.plan.language=$('language').value;revision++;render();if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});if(householdMode)setFlow('plan');});
+    $('language').addEventListener('change',()=>{bundle.plan.language=$('language').value;revision++;render();if(householdMode){rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:preview});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});if(householdMode)setFlow('plan');});
     $('preview').addEventListener('click',async()=>{await preview();if(result&&!householdMode){$('schedule-preview').focus({preventScroll:true});$('schedule-preview').scrollIntoView({block:'start',behavior:'smooth'});}});
     window.addEventListener('beforeprint',printReport);
     window.addEventListener('afterprint',()=>{observationPrint=null;});
     $('export-pdf').addEventListener('click',()=>{if(!result?.complete)return;if(householdMode)savedPdf({kind:'preview',bundle:structuredClone(bundle)},lang());else{observationPrint=null;printReport();window.print();}});
     $('save').addEventListener('click',async()=>{const token=revision;try{const candidate=structuredClone(bundle);await validate(candidate);if(token!==revision)return;localStorage.setItem(draftKey,JSON.stringify(candidate));message('saved');}catch(e){if(token===revision)error(e);}});
     $('load').addEventListener('click',async()=>{const token=revision;try{const candidate=parsePeriodDraft(localStorage.getItem(draftKey));await validate(candidate);if(token!==revision)return;bundle=candidate;changed();render();message('loaded');}catch(e){if(token===revision)error(e);}});
-    $('rehearsal-jump').onclick=()=>{setFlow('tests');$('rehearsal-panel').scrollIntoView({block:'start',behavior:'smooth'});$('rehearsal-panel').querySelector('button')?.focus();};
+    $('rehearsal-jump').onclick=openRehearsal;
     $('execution-jump').onclick=()=>{setFlow('armed');executionUI?.showStatus().catch(error);$('execution-panel').scrollIntoView({block:'start',behavior:'smooth'});$('execution-panel').querySelector('button')?.focus();};
     $('observe-jump').onclick=()=>{setFlow('observe');const target=$('observe-panel');target.scrollIntoView({block:'start',behavior:'smooth'});target.querySelector('button')?.focus();};
     $('delete').addEventListener('click',()=>{revision++;try{localStorage.removeItem(draftKey);message('deleted');}catch(e){error(e);}});
@@ -336,7 +337,7 @@ async function boot(){
     if(householdMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang});
     window.addEventListener('pagehide',()=>operationalStatus?.dispose(),{once:true});
     render();
-    if(householdMode){setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
+    if(householdMode){rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:preview});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
     if(householdMode)setFlow('plan');
   }catch(e){$('status').textContent='Unable to load preview. / לא ניתן לטעון תצוגה מקדימה.';}
 }

@@ -168,3 +168,7 @@ Feature 023 adds configurable cooling/automatic-direction hysteresis, live/froze
 
 ## 0.26.0 weekly A/C behavior overrides
 SC-FR-009–012 / SC-NFR-003: edit mapped A/C behavior and thermal settings directly in the weekly draft. One shared choice per physical climate zone; household defaults and frozen runs stay unchanged. Explicit unchanged suppresses all commands while preserving timing rules. Implemented and locally verified: 97 core, 78 web and 236 integration tests on each supported HA version. English/Hebrew browser checks cover shared controls, switching, preview and draft persistence. Published, deployed and read-only live-validated as 0.26.0. All 82 files match; saved settings remain unchanged. Existing saved plans expose the controls without recreation. Nothing was armed and no device command was issued.
+
+
+## Optional rehearsal beside Arm — deployment held
+RH-FR-013–016 / RH-NFR-006: an optional Preview entry beside Arm, automatic current-preview scenario loading, concise room walkthrough and a return to refreshed Preview. Implemented and locally verified with 97 core and 79 web tests plus English/Hebrew browser checks. Publication to a feature branch is pending; deployment is held. No production deployment/restart or modification of the owner's live draft/test is authorized during this hold.

@@ -736,8 +736,8 @@ test('executable preview arms its exact displayed events with one click and no c
  };
  const bundle={plan:{snapshot:{timezone:'UTC'}}};
  const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
-  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,thermalSummary,thermalAction};
- runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en'});",context);
+  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,thermalSummary,thermalAction,onRehearse:()=>calls.push({op:'navigate_rehearsal'})};
+ runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en',onRehearse});",context);
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
  assert.ok(!all(root).some(node=>node.tag==='textarea'||node.tag==='input'));
@@ -753,6 +753,10 @@ test('executable preview arms its exact displayed events with one click and no c
  const idle=all(root).find(node=>node.className==='unscheduled-card');
  assert.equal(idle.children[0].textContent,'Not scheduled in this plan (1)');assert.ok(!idle.open);
  assert.equal(button('arm').disabled,false);
+ const invitation=all(root).find(n=>n.className==='rehearsal-invitation');assert.ok(invitation);
+ await button('try_now').onclick();assert.equal(calls.at(-1).op,'navigate_rehearsal');
+ assert.ok(!calls.some(c=>c.op==='activate'));assert.equal(button('arm').disabled,false);
+ calls.pop();
  await button('arm').onclick();
  const activation=calls.at(-1);
  assert.equal(activation.op,'activate');assert.deepEqual(activation.included,['selected','deselected']);assert.equal(activation.confirmed,true);
@@ -875,4 +879,27 @@ test('weekly controls retain other edits and updated thresholds across fields an
  control('Stop deviation').value='1';control('Stop deviation').oninput();
  control('Threshold units').value='F';control('Threshold units').onchange();
  assert.equal(b.plan.meals[0].choice,'hosting');assert.equal(b.config.loads.room_a_hvac.thermal.start_delta,5.4);assert.equal(b.config.loads.room_a_hvac.thermal.stop_delta,1.8);
+});
+
+
+test('rehearsal entry loads once, retains scope, clears changed drafts and rejects late catalogs',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/rehearsal.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ class Element{constructor(tag){this.tag=tag;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){} }
+ const root=new Element('section'),calls=[],pending=[];let b={revision:1},returns=0;
+ const catalog={timezone:'UTC',moments:[{at:'2027-01-08T16:00:00Z',kinds:['candles']}],areas:{room_a:{en:'Room A',he:'חדר א'}}};
+ const request=async(_,options)=>{const body=options&&JSON.parse(options.body);if(!body)return {ok:true,json:async()=>({runs:[]})};calls.push(body);return new Promise(resolve=>pending.push(()=>resolve({ok:true,json:async()=>catalog})));};
+ const context={root,document:{createElement:tag=>new Element(tag)},request,structuredClone,executionWords,getBundle:()=>structuredClone(b),onPreview:()=>returns++};
+ runInNewContext(source+"\nvar ui=setupRehearsal({root,getBundle,isReady:()=>true,lang:()=> 'en',onPreview});",context);
+ const all=n=>[n,...n.children.flatMap(all)];
+ const first=context.ui.open();await Promise.resolve();pending.shift()();await first;
+ assert.deepEqual(calls.map(c=>c.op),['catalog']);
+ const room=all(root).find(n=>n.tag==='input'&&n.value==='room_a');assert.ok(room);assert.ok(!room.checked);
+ room.checked=true;room.onchange();await context.ui.open();assert.equal(calls.length,1);assert.equal(room.checked,true);
+ const back=all(root).find(n=>n.tag==='button'&&n.textContent==='Back to preview and arm');await back.onclick();assert.equal(returns,1);assert.equal(calls.length,1);
+ b={revision:2};const stale=context.ui.open();await Promise.resolve();const resolveStale=pending.shift();
+ b={revision:3};const current=context.ui.open();await Promise.resolve();pending.shift()();await current;resolveStale();await stale;
+ assert.ok(!all(root).find(n=>n.tag==='input'&&n.value==='room_a').checked);
+ await context.ui.open();assert.equal(calls.length,3);assert.deepEqual(b,{revision:3});
+ assert.ok(calls.every(c=>c.op==='catalog'));
 });

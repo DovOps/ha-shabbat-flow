@@ -15,3 +15,11 @@
 
 - [x] Implement supervised rehearsal without qualification forms; same-device writer warnings and native device-action resolution.
 - [x] Verify regression and installed read-only UI; owner performs hardware acceptance separately.
+
+
+### Optional rehearsal beside Arm
+- [x] Specify placement, terminology, round-trip state and deployment hold.
+- [x] Implement localized entry, scenario loading and return path.
+- [x] Verify navigation, stale responses, existing activation flow and EN/HE browser layout.
+- [ ] Commit/push and provide a local screenshot.
+- [ ] Deploy only after the owner lifts the hold; no restart or live draft changes now.

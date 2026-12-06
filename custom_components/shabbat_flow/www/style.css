@@ -172,3 +172,13 @@ details.command-bar{display:block}details.command-bar>summary{cursor:pointer;min
 @media print{.flow-nav,.flow-actions{display:none!important}}
 
 body[data-household-flow]:not([data-household-flow="plan"]) #plan-operational-status{display:none!important}
+
+.rehearsal-invitation{margin-block:1.5rem;padding:1.25rem;border:1px solid #b4cfcb;border-inline-start:5px solid #397a78;border-radius:12px;background:#f2f8f7}
+.rehearsal-invitation h3,.rehearsal-walkthrough h2{margin-top:0}
+.rehearsal-invitation button,.rehearsal-walkthrough button{min-height:48px;white-space:normal}
+@media(max-width:600px){.flow-actions{flex-wrap:wrap}.flow-actions button{flex:1 1 100%}.rehearsal-invitation button{width:100%}}
+@media print{.rehearsal-invitation,.rehearsal-walkthrough{display:none!important}}
+
+.rehearsal-walkthrough{margin-block-end:1.25rem;padding-block-end:1.25rem;border-bottom:1px solid #dce5e8}
+#rehearsal-panel>a{display:block;margin-block:1rem}
+#rehearsal-panel button{margin-block:.25rem;margin-inline-end:.5rem}
