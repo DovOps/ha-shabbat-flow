@@ -88,7 +88,12 @@ def validate_configuration(config):
         labels(label)
     physical = {}
     for load in config['loads'].values():
-        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()))
+        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()) | (set(load) & {'climate_disabled','climate_rooms'}))
+        if 'climate_disabled' in load:
+            require(load['kind'] in ('hvac','hvac_power') and type(load['climate_disabled']) is bool, 'climate_policy_invalid')
+        if 'climate_rooms' in load:
+            require(load['kind'] in ('hvac','hvac_power'), 'climate_policy_invalid')
+            references(load['climate_rooms'], config['rooms'])
         if 'thermal' in load:
             require(load['kind'] == 'hvac_power', 'climate_policy_invalid')
             validate_thermal(load['thermal'])
@@ -119,6 +124,7 @@ def validate_configuration(config):
             require(len(caps['fan_modes']) == len(set(caps['fan_modes'])))
         identity = {key: load[key] for key in ('owner', 'kind', 'capabilities')}
         identity['thermal'] = load.get('thermal')
+        if 'climate_disabled' in load: identity['climate_disabled'] = load['climate_disabled']
         prior = physical.setdefault(load['physical_id'], identity)
         require(prior == identity, 'invalid_mapping')
     for group in config['groups'].values():
@@ -430,6 +436,7 @@ def compile_schedule(config, plan):
                     if left < right: windows.append((left, right))
             for left, right in windows:
                 for target in rule['targets']:
+                    if config['loads'][target].get('climate_disabled'): continue
                     count += 1
                     require(count <= MAX_EXPANDED)
                     physical = config['loads'][target]['physical_id']

@@ -439,7 +439,7 @@ async def test_power_only_does_not_reinterpret_unscheduled_and_clamps_preparatio
     saved={**empty_settings(),'post_shutoff':True,'rooms':{bed.id:r},'bindings':validate_settings({bed.id:r},inv)}
     assert migrate_settings(saved)['rooms'][bed.id]['hvac']['mode']=='none'
     snap=json.loads((ROOT/'examples/period-preview.json').read_text())['plan']['snapshot']
-    b=workspace(saved,inv,snap);assert all(load['kind']=='binary' for load in b['config']['loads'].values())
+    b=workspace(saved,inv,snap);assert all(load['kind']=='binary' or load.get('climate_disabled') for load in b['config']['loads'].values())
     r['hvac']['mode']='preserve';r['hvac']['lead_minutes']=180
     b=workspace(saved,inv,snap);p=b['plan'];p['availability'][0]['state']='home'
     for m in p['meals']:m['choice']='none'

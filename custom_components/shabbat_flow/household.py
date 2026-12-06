@@ -330,18 +330,19 @@ def workspace(settings, inv, snapshot):
 
     def targets(aid, role):
         if role == 'hvac':
-            if rooms[aid]['hvac']['mode'] == 'none': return []
+            if rooms[aid]['hvac']['mode'] == 'none' and rooms[aid].get('climate_source'): return []
             aid = climate_owner(aid)
         result = []
         for rid in rooms[aid]['roles'].get(role, []):
             e = entities[rid]
             lid = internal_id('load_', rid)
-            if role == 'hvac' and rooms[aid]['hvac']['mode'] == 'none':
-                continue
-            power_only = role == 'hvac' and rooms[aid]['hvac']['mode'] in ('preserve', 'temperature')
+            power_only = role == 'hvac' and rooms[aid]['hvac']['mode'] in ('none', 'preserve', 'temperature')
             config['loads'][lid] = {'label': label(e['name']), 'physical_id': lid, 'owner': 'planner',
                                     'kind': 'hvac_power' if power_only else 'hvac' if role == 'hvac' else 'binary', 'capabilities': e['capabilities'] if role == 'hvac' and not power_only else {}}
             config['loads'][lid]['display'] = {'room': internal_id('room_', aid), 'area_type': rooms[aid].get('setup', {}).get('area_type', 'legacy'), 'role': 'fan' if role == 'fans' else role}
+            if role == 'hvac':
+                config['loads'][lid]['climate_rooms'] = [internal_id('room_', a) for a in rooms if climate_owner(a)==aid]
+                if rooms[aid]['hvac']['mode'] == 'none': config['loads'][lid]['climate_disabled'] = True
             if role == 'hvac' and rooms[aid]['hvac']['mode'] == 'temperature':
                 config['loads'][lid]['thermal'] = deepcopy(rooms[aid]['hvac'].get('thermal', DEFAULT_THERMAL))
             result.append(lid)
@@ -381,7 +382,7 @@ def workspace(settings, inv, snapshot):
                 rule(night, start, end, on, off)
             for lid in (targets(aid, 'hvac') if purpose != 'recreation' or phase['recreation_hvac'] else []):
                 h = climate_settings(aid); c = config['loads'][lid]['capabilities']
-                power_only = h['mode'] in ('preserve', 'temperature')
+                power_only = h['mode'] in ('none', 'preserve', 'temperature')
                 rule([lid], {'anchor': 'use_start', 'offset_minutes': -h['lead_minutes'], 'not_before': 'preparation_start'}, end,
                      {'type': 'hvac_power', 'state': 'on'} if power_only else
                      {'type': 'hvac', 'mode': h['mode'], 'temperature': h['temperature'], 'unit': c['unit'], 'fan_mode': h['fan_mode']},
@@ -458,7 +459,7 @@ def workspace(settings, inv, snapshot):
             ids=targets(aid,'main_lights')
             if ids: meal_rules.append({'id':'meal_lights','targets':ids,'start':{'anchor':'use_start','offset_minutes':0},'end':{'anchor':'use_end','offset_minutes':0},'action':{'type':'state','state':'on'},'release':{'type':'state','state':'off'}})
             for lid in targets(aid,'hvac'):
-                h=climate_settings(aid);c=config['loads'][lid]['capabilities'];power=h['mode'] in ('preserve','temperature')
+                h=climate_settings(aid);c=config['loads'][lid]['capabilities'];power=h['mode'] in ('none','preserve','temperature')
                 meal_rules.append({'id':'meal_hvac_'+str(len(meal_rules)),'targets':[lid],'start':{'anchor':'use_start','offset_minutes':-h['lead_minutes'],'not_before':'preparation_start'},'end':{'anchor':'use_end','offset_minutes':0},
                     'action':{'type':'hvac_power','state':'on'} if power else {'type':'hvac','mode':h['mode'],'temperature':h['temperature'],'unit':c['unit'],'fan_mode':h['fan_mode']},
                     'release':{'type':'hvac_power','state':'off'} if power else {'type':'hvac','mode':'off'}})
@@ -493,6 +494,9 @@ def workspace(settings, inv, snapshot):
                     windows = intersections
                 rule['active_windows'] = windows
                 rule['warnings'] = sorted(set(rule.get('warnings', []) + notices))
+    # Keep mapped but unscheduled climate candidates available for local weekly overrides.
+    for aid in rooms:
+        if rooms[aid]['roles']['hvac']: targets(aid,'hvac')
     # Explicit zero-target groups are valid, but compiler requires at least one mapped load.
     require(bool(config['loads']), 'invalid_mapping')
     validate_configuration(config)

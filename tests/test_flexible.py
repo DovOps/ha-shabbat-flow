@@ -36,6 +36,14 @@ class FlexibleTests(unittest.TestCase):
  def test_replace_removes_existing_not_initial_off(self):
   f=self.flex();f['overrides']=[{'load':'room_a_hvac','mode':'unchanged'}];r=compile_schedule(**self.b)
   physical=self.b['config']['loads']['room_a_hvac']['physical_id'];self.assertFalse(any(e['physical_id']==physical for e in r['events']))
+ def test_weekly_unchanged_suppresses_activity_and_final_off(self):
+  c=self.b['config'];c['loads']['extra_hvac']={'label':{'en':'Extra HVAC','he':'מיזוג נוסף'},'physical_id':'extra_hvac','kind':'hvac_power','capabilities':{},'owner':'planner'}
+  f=self.flex();w=self.window();w.update(targets=[next(k for k,v in c['loads'].items() if v['kind']=='binary')],hvac=['extra_hvac'],policy='scheduled');f['windows']=[w]
+  before=compile_schedule(**self.b);self.assertTrue(any(e['physical_id']=='extra_hvac' for e in before['events']))
+  c['loads']['extra_hvac']['climate_disabled']=True
+  after=compile_schedule(**self.b)
+  self.assertEqual(after['events'],[e for e in before['events'] if e['physical_id']!='extra_hvac'])
+  del c['loads']['extra_hvac']['climate_disabled'];self.assertEqual(compile_schedule(**self.b)['events'],before['events'])
  def test_activity_uses_native_union(self):
   f=self.flex();w=self.window();w['targets']=[next(k for k,v in self.b['config']['loads'].items() if v['kind']=='binary')];f['windows']=[w]
   r=compile_schedule(**self.b);self.assertTrue(r['complete']);self.assertEqual(len(r['flex']['activities']),1)

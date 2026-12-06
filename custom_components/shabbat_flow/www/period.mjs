@@ -1,3 +1,4 @@
+import {renderWeeklyClimate,renderWeeklyClimateSummary} from './weekly-climate.mjs';
 import {thermalSummary,thermalAction} from './climate-ui.mjs';
 import {setupPlanStatus,planStatusWords,commandBarOpen} from './plan-status.mjs';
 import {setupRehearsal,rehearsalWords} from './rehearsal.mjs?v=supervised-rehearsal-1';
@@ -127,6 +128,7 @@ function render(){
   document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(householdMode&&n.dataset.i18n==='period_notice'?'household_notice':n.dataset.i18n));
   workflow();if(lastMessage)message(lastMessage.key,lastMessage.error);
   const root=$('period-form');root.replaceChildren();
+  root.append(renderWeeklyClimate({bundle,node,lang,getBundle:()=>bundle,onChange:(next,redraw)=>{bundle=next;changed();if(redraw)render();}}));
   const segments=bundle.plan.snapshot.segments;
   if(!segments.some(v=>v.id===activeDay))activeDay=segments[0].id;
   const segment=segments.find(v=>v.id===activeDay),index=segments.indexOf(segment);
@@ -280,6 +282,7 @@ function renderTimeline(){
   workflow();const root=$('timeline');root.replaceChildren();if(!result)return;
   if(!result.complete){for(const issue of result.issues){const p=node('p',t('issue_'+issue.code));p.append(node('bdi',' · '+(issue.id??issue.room)));root.append(p);}return;}
   for(const warning of result.warnings??[]){const text=node('p',t(warning.code),'hint');text.append(node('bdi',' · '+(bundle.config.groups[warning.group]?.label[lang()]??warning.group)));root.append(text);}
+  root.append(renderWeeklyClimateSummary({bundle,node,lang}));
   root.append(renderFlexibleSummary({bundle,result,node,lang}));
   root.append(renderHvacMap({bundle,result,node,t,lang}));
   root.append(renderLightingMap({bundle,result,node,t,lang}));
@@ -301,7 +304,7 @@ function renderTimeline(){
 }
 function printReport(){if(observationPrint){renderObservationPrint({report:$('print-report'),data:observationPrint,node,t,lang,logo:document.querySelector('.brand-logo')});return;}renderPrintReport({report:$('print-report'),bundle,result,t,lang,dayLabel,node,timeline:$('timeline'),logo:document.querySelector('.brand-logo')});}
 async function validate(candidate){
-  const invalid=document.querySelector('input:invalid');if(invalid){invalid.reportValidity();throw new Error('offset_invalid');}
+  const invalid=document.querySelector('input:invalid');if(invalid){invalid.reportValidity();throw new Error(invalid.closest('.weekly-climate')?'climate_policy_invalid':'offset_invalid');}
   const response=await fetch('/api/v2/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(candidate)});
   const value=await response.json();if(!response.ok)throw new Error(value.error);if(householdMode){try{const r=await fetch('/api/v2/observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'forecast',bundle:candidate})});const extra=await r.json();if(r.ok)value.unmanaged=extra;else value.unmanaged={error:extra.error};}catch{value.unmanaged={error:'network'};}}return value;
 }

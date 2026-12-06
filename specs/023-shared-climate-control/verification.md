@@ -24,3 +24,15 @@ Signed implementation `682ac76` and guidance correction `eab3fdd` are pushed to 
 Final archive SHA-256: `094375e528e2c41437fe1e6f30115ad146a05eb31f83f0fdf6af7f990f94e0ea`. All 81 installed files match. Prior component and stores were backed up on-host, and all four saved-data files were byte-identical across each installation. One HA restart loaded version 0.25.0; the subsequent text-only correction changed only the no-cache localized setup catalog, without a second restart.
 
 The separately authorized household zone configuration was saved after an independent private backup. It preserves registry bindings and existing A/C policies, assigns lighting independently and links demand to one physical A/C. Household data is not committed. New-workspace preview and executable event objects match exactly. A separate read-only conditional bundle returned a supported temperature contract without changing saved settings. Live UI verified the shared-zone summary, temperature-mode choice and editable defaults; temporary unsaved inspection was discarded. The original draft tabs remain unchanged. Execution listing is empty; no Arm, supervised test, device command or existing-automation modification was performed.
+
+
+# Weekly overrides verification — 0.26.0
+
+Implemented and locally verified; publication and live deployment pending. No household commands or activation performed.
+
+- Core: 97 tests; web: 78 tests; HA 2026.8.2 and 2026.11.2: 236 tests each. Repository hygiene and generated assets pass.
+- Tests cover reversible command suppression including activity/final Off, shared physical aliases, targeted legacy conversion, unchanged lighting, saved draft policies, current draft edits retained across field changes, unit conversion, readiness invalidation and immutable frozen runs. Dormant mapped units preserve household defaults and become schedulable through a weekly override.
+- Fictional browser walkthrough: Plan exposes one control per shared unit; Leave unchanged removes all six A/C events while retaining 19 lighting events; Scheduled On/Off restores all 25 events. Temperature-triggered thresholds edit in place, Save draft and reopen retain the change. Preview displays the chosen behavior; editing invalidates the earlier preview. English and Hebrew controls verified, including Hebrew RTL layout. No Arm or device test clicked.
+- Bilingual documentation build/check: 234 pages and 12,886 project-relative links/assets.
+
+Limits: controls apply across all days of this draft, using its existing room-use/meal/activity timing. They cannot add an unmapped unit to an old draft. Existing drafts without shared-zone metadata can only show room associations already present in that snapshot. Real hardware acceptance remains pending owner testing.

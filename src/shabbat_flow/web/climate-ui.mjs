@@ -7,3 +7,6 @@ export function thermalSummary(policy,lang='en',target){
 export const thermalAction=(state,lang='en')=>climateWords[lang][state==='on'?'thermal_open':'thermal_close'];
 
 export function convertThresholdUnit(policy,unit){const factor=unit===policy.unit?1:unit==='F'?1.8:1/1.8;return {...policy,unit,start_delta:Number((policy.start_delta*factor).toFixed(2)),stop_delta:Number((policy.stop_delta*factor).toFixed(2))};}
+
+climateWords.en.weekly_unchanged='Left unchanged by this weekly plan — no A/C commands.';
+climateWords.he.weekly_unchanged='ללא שינוי בתוכנית שבועית זו — ללא פקודות למזגן.';

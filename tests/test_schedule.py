@@ -14,6 +14,24 @@ class ScheduleTests(unittest.TestCase):
         self.bundle = json.loads((ROOT / 'examples/period-preview.json').read_text())
         self.config, self.plan = self.bundle['config'], self.bundle['plan']
 
+    def test_weekly_unchanged_suppresses_all_climate_events_and_restores(self):
+        before=compile_schedule(self.config,self.plan)
+        physical=self.config['loads']['room_a_hvac']['physical_id']
+        self.config['loads']['room_a_hvac']['climate_disabled']=True
+        after=compile_schedule(self.config,self.plan)
+        self.assertNotEqual(before['digest'],after['digest'])
+        self.assertEqual(after['events'],[e for e in before['events'] if e['physical_id']!=physical])
+        del self.config['loads']['room_a_hvac']['climate_disabled']
+        self.assertEqual(compile_schedule(self.config,self.plan),before)
+
+    def test_weekly_climate_flags_reject_mismatched_aliases_and_non_climate(self):
+        c=self.config;c['loads']['alias']=copy.deepcopy(c['loads']['room_a_hvac'])
+        c['loads']['alias']['climate_disabled']=True
+        with self.assertRaises(PlanError):compile_schedule(c,self.plan)
+        del c['loads']['alias']
+        light=next(v for v in c['loads'].values() if v['kind']=='binary');light['climate_disabled']=True
+        with self.assertRaises(PlanError):compile_schedule(c,self.plan)
+
     def test_away_unset_meals_are_irrelevant(self):
         for a in self.plan['availability']:a['state']='away'
         self.plan['room_uses']=[];self.plan['groups']=[];self.plan['naps']=[]

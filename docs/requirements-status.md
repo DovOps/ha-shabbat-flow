@@ -164,3 +164,7 @@ AW-FR-023/024 and AW-NFR-009: default unknown native A/C modes to supported Cool
 
 ## 0.25.0 temperature windows and shared climate zones
 Feature 023 adds configurable cooling/automatic-direction hysteresis, live/frozen thermostat targets, durable guarded decisions and conditional preview. Direct climate-source links merge demand across independent lighting areas; optional planning-only areas leave HA registries untouched. Existing drafts and legacy runs retain their behavior. Implemented and locally verified: 94 core, 75 web and 235 integration tests per supported HA version. Bilingual conditional previews and shared-zone setup pass browser checks. Published to main, deployed as 0.25.0 and read-only live-validated; all 81 files match the final archive and saved stores were preserved. Shared-zone configuration keeps lighting independent and existing A/C policies unchanged. No household activation or device command was performed; real hardware acceptance remains pending.
+
+
+## 0.26.0 weekly A/C behavior overrides
+SC-FR-009–012 / SC-NFR-003: edit mapped A/C behavior and thermal settings directly in the weekly draft. One shared choice per physical climate zone; household defaults and frozen runs stay unchanged. Explicit unchanged suppresses all commands while preserving timing rules. Implemented and locally verified: 97 core, 78 web and 236 integration tests on each supported HA version. English/Hebrew browser checks cover shared controls, switching, preview and draft persistence. Publication and deployment pending.

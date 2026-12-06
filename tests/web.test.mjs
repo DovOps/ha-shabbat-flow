@@ -837,3 +837,42 @@ test('temperature windows remain conditional and bilingual without changing ligh
  const map=hvacMap(bundle,{complete:true,events});assert.equal(map.lanes[0].intervals[1].state,'conditional');
  assert.equal(map.lanes[0].intervals[2].state,'off');
 });
+
+const {weeklyClimateZones,setWeeklyClimate,renderWeeklyClimate,weeklyClimateWords}=await import('../src/shabbat_flow/web/weekly-climate.mjs');
+test('weekly climate choices convert only the selected unit and persist in the existing draft',()=>{
+ const original=structuredClone(period),physical=original.config.loads.room_a_hvac.physical_id;
+ let next=setWeeklyClimate(original,physical,'temperature');
+ assert.deepEqual(original,period);assert.deepEqual(next.plan,original.plan);
+ assert.deepEqual(next.config.loads.room_b_hvac,original.config.loads.room_b_hvac);
+ assert.equal(next.config.loads.room_a_hvac.kind,'hvac_power');assert.deepEqual(next.config.loads.room_a_hvac.thermal,thermalDefaults());
+ for(const [id,g] of Object.entries(original.config.groups))for(const rule of g.rules){
+  if(!rule.targets.includes('room_a_hvac'))assert.deepEqual(next.config.groups[id].rules.find(r=>r.id===rule.id),rule);
+  else {const r=next.config.groups[id].rules.find(r=>r.id===rule.id);assert.deepEqual(r.start,rule.start);assert.deepEqual(r.end,rule.end);assert.equal(r.action.type,'hvac_power');}
+ }
+ next=setWeeklyClimate(next,physical,'unchanged');assert.equal(next.config.loads.room_a_hvac.climate_disabled,true);
+ assert.deepEqual(parsePeriodDraft(JSON.stringify(next)),next);
+ next=setWeeklyClimate(next,physical,'scheduled');assert.ok(!next.config.loads.room_a_hvac.climate_disabled&&!next.config.loads.room_a_hvac.thermal);
+ assert.deepEqual(Object.keys(weeklyClimateWords.en).sort(),Object.keys(weeklyClimateWords.he).sort());
+});
+test('shared weekly choice changes all aliases and preserves activity-only timing',()=>{
+ let b=structuredClone(period);b.config.loads.alias=structuredClone(b.config.loads.room_a_hvac);b.config.loads.alias.climate_rooms=['room_a','room_b'];
+ b.plan.flex={version:1,windows:[],meals:[],overrides:[{load:'room_a_hvac',mode:'replace'},{load:'alias',mode:'unchanged'}],feedback:[]};
+ const zones=weeklyClimateZones(b);assert.equal(zones.length,2);assert.deepEqual(new Set(zones[0].rooms),new Set(['room_a','room_b']));
+ b=setWeeklyClimate(b,'room_a_hvac','temperature');assert.deepEqual(b.config.loads.alias.thermal,b.config.loads.room_a_hvac.thermal);
+ assert.deepEqual(b.plan.flex.overrides,[{load:'room_a_hvac',mode:'replace'}]);
+ b=setWeeklyClimate(b,'room_a_hvac','unchanged');assert.ok(b.config.loads.alias.climate_disabled&&b.config.loads.room_a_hvac.climate_disabled);
+});
+test('weekly controls retain other edits and updated thresholds across fields and units',()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}}
+ const all=n=>[n,...n.children.flatMap(all)];
+ let b=setWeeklyClimate(period,'room_a_hvac','temperature');
+ const node=(tag,text)=>new Element(tag,text);
+ const root=renderWeeklyClimate({bundle:b,node,lang:()=> 'en',getBundle:()=>b,onChange:next=>b=next});
+ const room=all(root).find(n=>n.tag==='fieldset');
+ const control=label=>all(room).find(n=>n.tag==='label'&&n.children[0].textContent===label).children[1];
+ b=structuredClone(b);b.plan.meals[0].choice='hosting';
+ control('Start deviation').value='3';control('Start deviation').oninput();
+ control('Stop deviation').value='1';control('Stop deviation').oninput();
+ control('Threshold units').value='F';control('Threshold units').onchange();
+ assert.equal(b.plan.meals[0].choice,'hosting');assert.equal(b.config.loads.room_a_hvac.thermal.start_delta,5.4);assert.equal(b.config.loads.room_a_hvac.thermal.stop_delta,1.8);
+});

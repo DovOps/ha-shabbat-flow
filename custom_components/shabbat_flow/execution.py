@@ -276,7 +276,7 @@ class Executor:
             aliases=[l for l in bundle['config']['loads'].values() if l['physical_id']==physical]
             roles={l.get('display',{}).get('role') for l in aliases}
             role=next(iter(roles)) if len(roles)==1 else None
-            load['planning_hint']='schedule_fan' if role=='fan' else 'schedule_climate' if role=='hvac' else 'schedule_lighting'
+            load['planning_hint']='weekly_unchanged' if any(l.get('climate_disabled') for l in aliases) else 'schedule_fan' if role=='fan' else 'schedule_climate' if role=='hvac' else 'schedule_lighting'
             domain=target['entity_id'].split('.')[0] if target else None
             entry=er.async_get(self.hass).async_get(target['entity_id']) if target else None
             key={'hvac':'hvac','fan':'fans'}.get(role)

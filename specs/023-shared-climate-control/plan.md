@@ -7,3 +7,5 @@
 6. Publish and deploy without enabling thermal control or arming household devices; owner acceptance remains separate.
 
 Delivery checkpoint: steps 1–6 completed in 0.25.0, including both HA matrices, bilingual browser checks, signed publication, backed-up installation and read-only live validation. Hardware acceptance remains separate.
+
+Weekly override increment: extend the existing frozen load configuration with an optional disabled climate flag and room labels; retain dormant mapped units in new workspaces. Add a dedicated Plan section that edits that local snapshot, reusing the thermal policy and existing preview invalidation. Validate suppression in the compiler, immutable execution contracts and draft round trips before bilingual browser checks and non-actuating deployment. No new dependency or service adapter.

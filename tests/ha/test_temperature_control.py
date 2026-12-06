@@ -154,7 +154,13 @@ async def test_shared_zone_union_independent_lighting_and_unchanged(host):
         events=[e for e in result['events'] if e['physical_id']==internal_id('load_',entity.id)]
         assert [instant(e['utc']) for e in events]==[start+timedelta(hours=offset),start+timedelta(hours=offset+2)]
     first['hvac']['mode']='none';empty=workspace(settings,inv,snapshot)
-    assert climate_id not in empty['config']['loads']
+    assert empty['config']['loads'][climate_id]['climate_disabled']
+    empty['plan']=deepcopy(plan)
+    assert not any(e['physical_id']==climate_id for e in compile_schedule(**empty)['events'])
+    assert empty['config']['loads'][climate_id]['climate_rooms']==[internal_id('room_',a.id),internal_id('room_',b.id)]
+    del empty['config']['loads'][climate_id]['climate_disabled']
+    assert len([e for e in compile_schedule(**empty)['events'] if e['physical_id']==climate_id])==2
+    assert first['hvac']['mode']=='none'
     first['climate_source']=b.id
     with pytest.raises(ValueError):validate_settings(rooms,inv)
 
@@ -201,3 +207,24 @@ async def test_more_than_twenty_planning_areas_remain_bounded(host):
     assert validate_settings(rooms,inv)=={}
     rooms.update({'planning_'+str(i):{**room(), 'planning_name':'Example area '+str(i)} for i in range(21,41)})
     with pytest.raises(ValueError):validate_settings(rooms,inv)
+
+
+@pytest.mark.asyncio
+async def test_weekly_disabled_preview_cannot_change_frozen_run(host,monkeypatch):
+    from custom_components.shabbat_flow.engine.schedule import compile_schedule
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch)
+    frozen=deepcopy(x.data['runs'][r['id']])
+    previous=await x.readiness(b,start-timedelta(hours=1))
+    b['config']['loads'][p]['climate_disabled']=True
+    with pytest.raises(ValueError,match='execute_stale'):
+        await x.activate(b,[p],previous['review_digest'],'weekly-stale-example','owner',True,start-timedelta(hours=1))
+    ready=await x.readiness(b,start-timedelta(hours=1))
+    assert not c and not any(v['physical_id']==p for v in ready['events'])
+    assert not any(v['physical_id']==p for v in compile_schedule(**b)['events'])
+    assert x.data['runs'][r['id']]==frozen
+    b['config']['loads'][p].pop('climate_disabled');b['config']['loads'][p].pop('thermal')
+    ready=await x.readiness(b,start-timedelta(hours=1))
+    load=next(v for v in ready['loads'] if v['physical_id']==p)
+    assert load['contract'].get('thermal') is None
+    assert ready['events']==compile_schedule(**b)['events'] and not c
+    assert x.data['runs'][r['id']]==frozen
