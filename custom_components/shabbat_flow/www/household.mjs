@@ -440,7 +440,7 @@ async function openPlan(event){
 }
 async function boot(){try{
  catalogs=await (await fetch('./household-i18n.json?v=planner-blockers-1')).json();language=navigator.language.startsWith('he')?'he':'en';
- data=await api('household');draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;const ids=selectedRooms();if(ids.length){activeRoom=ids.find(id=>setup(draft[id]).status!=='ready');stage=activeRoom?'room':'summary';}calendar=await api('calendar');
+ data=await api('household');draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;const ids=selectedRooms();if(ids.length){activeRoom=ids.find(id=>setup(draft[id]).status!=='ready');stage=activeRoom?'room':'summary';}const requestedRoom=new URLSearchParams(location.search).get('room');if(requestedRoom&&draft[requestedRoom]){activeRoom=requestedRoom;stage=draft[requestedRoom].enabled?'room':'select';phaseOpen=true;}calendar=await api('calendar');
  try{automatic=await api('upcoming');}catch{automatic={status:'unavailable',error:'calendar_unavailable'};}
  dateValues.candles=calendar.values?.candle_lighting?.value??'';dateValues.end=calendar.values?.end?.value??'';
  const rise=calendar.values?.sunrise?.value;if(rise&&new Date(rise)>new Date(dateValues.candles)&&new Date(rise)<new Date(dateValues.end))dateValues.sunrise=rise;

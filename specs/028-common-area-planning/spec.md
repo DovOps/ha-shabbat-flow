@@ -1,0 +1,9 @@
+# Common-area lighting in weekly planning
+
+Status: implemented and locally tested; packaged as 0.30.0, not deployed. No household settings, device commands, arming or deployment are authorized by this checkpoint.
+
+CA-FR-001: Beside weekly house-use choices, list configured common areas, hallways and bathrooms, including disabled/incomplete rooms and rooms without scheduled lights. Distinguish mapped devices from scheduled lighting. Show main and night lighting separately, and identify missing timing instead of silently omitting an area. Existing drafts remain readable.
+CA-FR-002: Offer Include scheduled lighting / Leave lighting unchanged for the whole weekly period. This choice affects lighting only; HVAC behavior, fans, home availability, room-use and meal times remain independent. Inclusion never invents times. Exclusion removes all scheduled commands for those physical lights, including explicit activity windows and final shutoff, without sending an immediate Off. Preview and frozen execution use the same compiled events.
+CA-FR-003: Link each area to its house setup in a separate authenticated tab; leave the current draft intact. Allow explicit application of that room's saved lighting rules to the current draft. Preserve other rooms, HVAC overrides, meal and bedroom timing, activities and inclusion choices. Reject stale responses and invalid/missing mappings. Never save settings, overwrite a saved draft or arm while applying rules.
+CA-FR-004: Preview exposes Save draft, Export PDF / Print, browser Print and Export plan without returning to Plan. Actions reuse existing handlers and validation. No extra activation confirmation or change to arming.
+CA-NFR-001: English/Hebrew parity, RTL, keyboard labels, bounded authenticated requests, fictional fixtures, compiler and both supported HA tests; verify excluded lighting stays absent while unrelated HVAC and lighting events remain intact. Physical acceptance and deployment are separate.

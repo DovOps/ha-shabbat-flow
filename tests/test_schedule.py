@@ -14,6 +14,21 @@ class ScheduleTests(unittest.TestCase):
         self.bundle = json.loads((ROOT / 'examples/period-preview.json').read_text())
         self.config, self.plan = self.bundle['config'], self.bundle['plan']
 
+    def test_common_lighting_exclusion_preserves_other_events_and_aliases(self):
+        lid, load = next((k,v) for k,v in self.config['loads'].items() if v['kind']=='binary')
+        load['display']={'room':next(iter(self.config['rooms'])),'area_type':'hallway','role':'main_lights'}
+        before=compile_schedule(self.config,self.plan)
+        load['lighting_disabled']=True
+        after=compile_schedule(self.config,self.plan)
+        self.assertEqual(after['events'],[e for e in before['events'] if e['physical_id']!=load['physical_id']])
+        self.assertNotEqual(before['digest'],after['digest'])
+        alias=copy.deepcopy(load);del alias['lighting_disabled'];self.config['loads']['light_alias']=alias
+        self.assertFalse(any(e['physical_id']==load['physical_id'] for e in compile_schedule(self.config,self.plan)['events']))
+        del self.config['loads']['light_alias'];del load['lighting_disabled']
+        self.assertEqual(compile_schedule(self.config,self.plan),before)
+        load['lighting_disabled']='yes'
+        with self.assertRaises(PlanError):compile_schedule(self.config,self.plan)
+
     def test_weekly_unchanged_suppresses_all_climate_events_and_restores(self):
         before=compile_schedule(self.config,self.plan)
         physical=self.config['loads']['room_a_hvac']['physical_id']

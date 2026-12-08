@@ -352,6 +352,7 @@ def workspace(settings, inv, snapshot):
     for aid, room in sorted(rooms.items()):
         room_id = internal_id('room_', aid)
         config['rooms'][room_id] = label(areas[aid]['name'])
+        targets(aid, 'main_lights'); targets(aid, 'night_lights')  # Mapped lights remain visible even without timing.
         targets(aid, 'fans')  # Available to explicit activity windows; never scheduled implicitly.
         phase = room_phases(room)
         for purpose in room['purposes']:
@@ -513,3 +514,75 @@ def workspace(settings, inv, snapshot):
                                  'start': start.astimezone(calendar['zone']).isoformat(),
                                  'end': end.astimezone(calendar['zone']).isoformat(), 'groups': [internal_id('meal_',aid+kind) for aid,r in rooms.items() if (meal_binding(r,kind) or meal_binding(r,kind,True)) and internal_id('meal_',aid+kind) in config['groups']]})
     return {'config': config, 'plan': plan}
+
+
+
+def common_area_catalog(settings, inv):
+    """Read-only planning candidates, including incomplete and unscheduled areas."""
+    areas = {a['id']: a for a in [*inv['areas'], *planning_areas(settings['rooms'])]}
+    entities = {e['id']: e for e in inv['entities']}
+    result = []
+    for aid, room in settings['rooms'].items():
+        setup = room.get('setup', {})
+        if aid not in areas or not (setup.get('area_type') in ('common', 'hallway', 'bathroom') or setup.get('service') or 'recreation' in room.get('purposes', [])):
+            continue
+        lights = [{'id': internal_id('load_', rid), 'name': entities[rid]['name'], 'role': role}
+                  for role in ('main_lights', 'night_lights') for rid in room['roles'].get(role, []) if rid in entities]
+        result.append({'room': internal_id('room_', aid), 'area': aid, 'name': areas[aid]['name'],
+                       'enabled': room['enabled'], 'ready': ready(room), 'lights': lights})
+    return sorted(result, key=lambda area: area['name'].casefold())
+
+
+def apply_common_lighting(bundle, area, settings, inv):
+    """Project one area's saved lighting rules into a separate draft; no storage/control."""
+    from .engine.schedule import compile_schedule, validate_configuration
+    require(type(bundle) is dict and set(bundle) == {'config', 'plan'}, 'invalid_mapping')
+    validate_configuration(bundle['config'])
+    candidate = next((a for a in common_area_catalog(settings, inv) if a['area'] == area), None)
+    require(candidate is not None and candidate['ready'], 'invalid_mapping')
+    fresh = workspace(settings, inv, bundle['plan']['snapshot'])
+    result = deepcopy(bundle); config = result['config']; room_id = candidate['room']
+    lighting = lambda c: {lid for lid, l in c['loads'].items() if l.get('display', {}).get('room') == room_id and l.get('display', {}).get('role') in ('main_lights', 'night_lights')}
+    old, new = lighting(config), lighting(fresh['config'])
+    removed = old - new
+    # Never silently orphan explicit weekly activities or load overrides.
+    for window in result['plan'].get('flex', {}).get('windows', []):
+        require(not removed.intersection(window['targets']), 'invalid_mapping')
+    for override in result['plan'].get('flex', {}).get('overrides', []):
+        require(override['load'] not in removed, 'invalid_mapping')
+    for nap in result['plan'].get('naps', []):
+        require(not removed.intersection(nap['bathroom_targets']), 'invalid_mapping')
+    leave = bool(old) and all(config['loads'][lid].get('lighting_disabled') for lid in old)
+    flags = {lid: config['loads'][lid].get('lighting_disabled', False) for lid in old}
+    for group in config['groups'].values():
+        for rule in group['rules']: rule['targets'] = [t for t in rule['targets'] if t not in old]
+        group['rules'] = [r for r in group['rules'] if r['targets']]
+    for lid in removed: del config['loads'][lid]
+    for lid in new:
+        config['loads'][lid] = deepcopy(fresh['config']['loads'][lid])
+        if flags.get(lid, leave): config['loads'][lid]['lighting_disabled'] = True
+    config['rooms'][room_id] = deepcopy(fresh['config']['rooms'][room_id])
+    projected = set()
+    for gid, source in fresh['config']['groups'].items():
+        rules = []
+        for rule in source['rules']:
+            targets = [t for t in rule['targets'] if t in new]
+            if targets:
+                projected.add(gid)
+                rules.append({**deepcopy(rule), 'targets': targets, 'id': internal_id('area_lights_', room_id + gid + rule['id'])})
+        if not rules: continue
+        if gid not in config['groups']: config['groups'][gid] = {**deepcopy(source), 'rules': []}
+        target = config['groups'][gid]
+        require(target.get('activation') == source.get('activation') and target['track_only'] == source['track_only'] and target.get('include_preparation', False) == source.get('include_preparation', False), 'invalid_mapping')
+        target['rules'].extend(rules)
+    for pid, source in fresh['config']['profiles'].items():
+        gids = [g for g in source['groups'] if g in projected]
+        if pid in config['profiles']:
+            config['profiles'][pid]['groups'] = list(dict.fromkeys(config['profiles'][pid]['groups'] + gids))
+        elif source['room'] == room_id and gids:
+            config['profiles'][pid] = {**deepcopy(source), 'groups': gids}
+    for meal in result['plan']['meals']:
+        source = next((m for m in fresh['plan']['meals'] if m['segment'] == meal['segment'] and m['kind'] == meal['kind']), None)
+        if source: meal['groups'] = list(dict.fromkeys(meal['groups'] + [g for g in source['groups'] if g in projected]))
+    compile_schedule(config, result['plan'])  # Validate without persistence or activation.
+    return result

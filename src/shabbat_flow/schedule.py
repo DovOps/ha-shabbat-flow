@@ -90,7 +90,9 @@ def validate_configuration(config):
         labels(label)
     physical = {}
     for load in config['loads'].values():
-        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()) | (set(load) & {'climate_disabled','climate_rooms'}))
+        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()) | (set(load) & {'climate_disabled','climate_rooms','lighting_disabled'}))
+        if 'lighting_disabled' in load:
+            require(type(load['lighting_disabled']) is bool and load['kind'] == 'binary' and load.get('display', {}).get('role') in ('main_lights', 'night_lights'), 'invalid_mapping')
         if 'climate_disabled' in load:
             require(load['kind'] in ('hvac','hvac_power') and type(load['climate_disabled']) is bool, 'climate_policy_invalid')
         if 'climate_rooms' in load:
@@ -399,6 +401,7 @@ def compile_schedule(config, plan):
         require(calendar['preparation_start'] <= instant <= calendar['end'], 'invalid_sequence')
         return instant
 
+    disabled_lighting = {load['physical_id'] for load in config['loads'].values() if load.get('lighting_disabled')}
     for selected in sorted(selections, key=lambda v: (v['kind'], v['id'], v['segment'], v['group'])):
         group = config['groups'][selected['group']]
         for original_rule in group['rules']:
@@ -440,7 +443,7 @@ def compile_schedule(config, plan):
                     if left < right: windows.append((left, right))
             for left, right in windows:
                 for target in rule['targets']:
-                    if config['loads'][target].get('climate_disabled'): continue
+                    if config['loads'][target].get('climate_disabled') or config['loads'][target]['physical_id'] in disabled_lighting: continue
                     count += 1
                     require(count <= MAX_EXPANDED)
                     physical = config['loads'][target]['physical_id']

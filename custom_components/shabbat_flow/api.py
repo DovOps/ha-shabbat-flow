@@ -158,11 +158,11 @@ class HouseholdView(BaseView):
     name = "api:shabbat_flow:household"
 
     async def get(self, request):
-        from .household import inventory, issues
+        from .household import inventory, issues, common_area_catalog
         self.check(request)
         inv = inventory(self.hass)
         saved = self.hass.data[DOMAIN]["household"]
-        return self.response({"inventory": inv, "settings": saved, "issues": issues(saved, inv),
+        return self.response({"inventory": inv, "settings": saved, "issues": issues(saved, inv), "common_areas": common_area_catalog(saved, inv),
                               "observed_at": datetime.now(timezone.utc).isoformat()})
 
     async def post(self, request):
@@ -303,6 +303,10 @@ class HouseholdPlanView(BaseView):
         self.check(request)
         try:
             payload = await read_body(request)
+            if payload.get('op') == 'apply_common_lighting' and set(payload) == {'op', 'area', 'bundle'}:
+                from .household import apply_common_lighting, common_area_catalog
+                saved = self.hass.data[DOMAIN]['household']; inv = inventory(self.hass)
+                return self.response({'bundle': apply_common_lighting(payload['bundle'], payload['area'], saved, inv), 'common_areas': common_area_catalog(saved, inv)})
             if set(payload) != {"revision", "inventory_revision", "snapshot"}:
                 raise ValueError("invalid_request")
             saved = self.hass.data[DOMAIN]["household"]

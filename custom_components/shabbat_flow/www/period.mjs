@@ -1,3 +1,4 @@
+import {renderCommonAreas} from './common-areas.mjs';
 import {renderWeeklyClimate,renderWeeklyClimateSummary} from './weekly-climate.mjs';
 import {thermalSummary,thermalAction} from './climate-ui.mjs';
 import {setupPlanStatus,planStatusWords,commandBarOpen} from './plan-status.mjs';
@@ -17,6 +18,7 @@ import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
 import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
 const householdMode=new URLSearchParams(location.search).get('household')==='1';
+let commonAreaCatalog=[],commonAreasLoaded=false;
 let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,rehearsalUI=null,flowStep='plan';
 let bundle,initial,catalogs,result=null,revision=0,lastMessage=null,activeDay=null,pendingCopy=null,calendarData=null;
 const draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
@@ -116,6 +118,8 @@ function setupControl(){executionUI=setupExecution({integrated:true,onState:step
 function workflow(){
  const actionWords=planStatusWords[lang()];$('command-drawer-title').textContent=actionWords.actions;$('command-drawer-state').textContent=actionWords[result?.complete?'ready':'draft'];$('run-menu').textContent=actionWords.run_menu;operationalStatus?.render();
  $('native-print').textContent=pdfWords[lang()].print;$('native-print').disabled=!result?.complete;
+ for(const [id,key]of [['preview-save','save'],['preview-pdf','export_pdf'],['preview-export','export']]){$(id).textContent=t(key);$(id).disabled=id!=='preview-save'&&!result?.complete;}
+ $('preview-print').textContent=pdfWords[lang()].print;$('preview-print').disabled=!result?.complete;
  const words=reviewWords[lang()],ready=!!result?.complete;$('planner-title').textContent=words.plan_title;
  for(const [id,key]of [['workflow-title','next'],['workflow-help','guide'],['workflow-note','draft_note'],['more-menu','more'],['export-menu','exports']])$(id).textContent=words[key];
  $('rehearsal-jump').hidden=!householdMode;$('rehearsal-jump').textContent=rehearsalWords[lang()].title;
@@ -163,6 +167,7 @@ function render(){
     review.append(button('apply_copy',()=>{const candidate=pendingCopy.candidate;candidate.plan.language=lang();applyChange(candidate);}),button('cancel_copy',()=>{pendingCopy=null;render();}));main.append(review);
   }
   root.append(main);
+  if(householdMode)root.append(renderCommonAreas({bundle,catalog:commonAreaCatalog,loaded:commonAreasLoaded,node,lang,getBundle:()=>bundle,onChange:(next,catalog)=>{if(catalog)commonAreaCatalog=catalog;applyChange(next);}}));
   const extra=node('details',undefined,'card optional-activities');extra.append(node('summary',reviewWords[lang()].optional),renderFlexible({bundle,segment,node,lang,changed,render,inventory:flexInventory}));
   for(const purpose of ['sleeping','recreation']){
     const panel=section(purpose),tiles=node('div',undefined,'room-tiles');
@@ -329,7 +334,7 @@ async function boot(){
     $('delete').addEventListener('click',()=>{revision++;try{localStorage.removeItem(draftKey);message('deleted');}catch(e){error(e);}});
     $('reset').addEventListener('click',()=>{const language=lang();bundle=structuredClone(initial);bundle.plan.language=language;changed();render();message('reset_done');});
     $('export').addEventListener('click',()=>{if(!result?.complete)return;const blob=new Blob([JSON.stringify({...bundle,preview:result},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=node('a');link.href=url;link.download='shabbat-flow-period-preview.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    if(householdMode){try{const r=await fetch('/api/v2/household');if(r.ok)flexInventory=(await r.json()).inventory;}catch{}}
+    if(householdMode){try{const r=await fetch('/api/v2/household');if(r.ok){const household=await r.json();flexInventory=household.inventory;commonAreaCatalog=household.common_areas??[];commonAreasLoaded=Array.isArray(household.common_areas);}}catch{}}
     const drawer=$('plan-command-drawer'),mobile=()=>window.matchMedia('(max-width:600px)').matches;
     let savedBar=null;try{savedBar=sessionStorage.getItem('sf-command-bar');}catch{}
     drawer.open=commandBarOpen(savedBar,mobile());let explicitBarToggle=false;drawer.querySelector('summary').addEventListener('click',()=>{explicitBarToggle=true;});drawer.addEventListener('toggle',()=>{if(!explicitBarToggle)return;explicitBarToggle=false;try{sessionStorage.setItem('sf-command-bar',drawer.open?'open':'closed');}catch{}});
@@ -344,3 +349,5 @@ async function boot(){
 boot();
 
 $('native-print').onclick=()=>{if(result?.complete){observationPrint=null;printReport();window.print();}};
+
+for(const [copy,source]of [['preview-save','save'],['preview-pdf','export-pdf'],['preview-export','export'],['preview-print','native-print']])$(copy).onclick=()=>$(source).click();

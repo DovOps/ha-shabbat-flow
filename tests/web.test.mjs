@@ -134,9 +134,9 @@ test('household setup has complete English/Hebrew catalogs and versioned bridge 
   assert.deepEqual(Object.keys(c.en).sort(),Object.keys(c.he).sort());
   const html=fs.readFileSync(new URL('web/household.html',base),'utf8');
   const script=fs.readFileSync(new URL('web/household.mjs',base),'utf8');
-  for(const match of (html+script).matchAll(/(?:data-i18n="|t\(')([a-z_]+)(?:"|'\))/g))for(const lang of ['en','he'])assert.ok(c[lang][match[1]]??climateWords[lang][match[1]],match[1]);
+  for(const match of (html+script).matchAll(/(?:data-i18n="|\bt\(')([a-z_]+)(?:"|'\))/g))for(const lang of ['en','he'])assert.ok(c[lang][match[1]]??climateWords[lang][match[1]],match[1]);
   const panel=fs.readFileSync(new URL('ha_panel.js',base),'utf8');
-  assert.ok(panel.includes("new URL('./household.html',import.meta.url)"));
+  assert.ok(panel.includes("new URL(home,import.meta.url)"));
   assert.ok(panel.includes('POST /api/v2/household'));
   assert.ok(!panel.includes('callService'));
 });
@@ -1088,4 +1088,40 @@ test('Settings stores named physical systems and prevents duplicate membership',
  checkbox=all(boxes[1]).filter(n=>n.type==='checkbox')[1];checkbox.checked=true;checkbox.onchange();
  await all(root).find(n=>n.tag==='button'&&n.textContent===climateSettingsWords.en.save).onclick();
  assert.deepEqual(written.defaults.systems.system_1.members,['a']);assert.deepEqual(written.defaults.systems.system_2.members,['b']);assert.equal(written.defaults.scope,'groups');
+});
+
+const {commonAreaWords,commonAreas,setCommonLighting,renderCommonAreas}=await import('../src/shabbat_flow/web/common-areas.mjs');
+function commonFixture(){const b=structuredClone(period);const id=Object.keys(b.config.loads).find(k=>b.config.loads[k].kind==='binary');b.config.loads[id].display={room:'room_a',area_type:'hallway',role:'main_lights'};return {b,id,catalog:[{room:'room_a',area:'example_hall',name:'Example hall',ready:true,enabled:true,lights:[{id,name:'Example light',role:'main_lights'}]},{room:'new_hall',area:'new_hall',name:'Unconfigured hall',ready:false,enabled:false,lights:[]}]};}
+test('common areas expose unconfigured rooms and reversible lighting-only weekly choices',()=>{
+ const {b,id,catalog}=commonFixture(),old=structuredClone(b);const areas=commonAreas(b,catalog);assert.equal(areas.length,2);assert.equal(areas[1].ready,false);
+ const next=setCommonLighting(b,'room_a',false);assert.equal(commonAreas(next,catalog)[0].mode,'leave');assert.deepEqual(next.plan,b.plan);assert.deepEqual(b,old);
+ for(const [key,l] of Object.entries(b.config.loads))if(key!==id)assert.deepEqual(next.config.loads[key],l);
+ assert.deepEqual(setCommonLighting(next,'room_a',true),b);
+ assert.throws(()=>setCommonLighting(b,'missing',true));
+});
+test('common-area setup preserves the draft, applies explicitly and rejects stale responses in EN/HE',async()=>{
+ assert.deepEqual(Object.keys(commonAreaWords.en).sort(),Object.keys(commonAreaWords.he).sort());
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...children){this.children.push(...children);}setAttribute(){}}
+ const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
+ for(const language of ['en','he']){
+  const {b,catalog}=commonFixture();let current=b,calls=0,resolve;const t=commonAreaWords[language];
+  const root=renderCommonAreas({bundle:b,catalog,node,lang:()=>language,getBundle:()=>current,onChange:x=>current=x,send:async()=>{calls++;return new Promise(r=>resolve=r);}});
+  assert.equal(calls,0);const link=all(root).find(n=>n.tag==='a');assert.equal(link.target,'_blank');assert.match(link.href,/setup_room=example_hall/);
+  assert.ok(all(root).some(n=>n.textContent===t.setup_needed));
+  const apply=all(root).find(n=>n.tag==='button'),pending=apply.onclick();current=structuredClone(b);resolve({bundle:b});await pending;
+  assert.ok(all(root).some(n=>n.textContent===t.stale));assert.notEqual(current,b);
+  const second=apply.onclick();const refreshed=structuredClone(current);resolve({bundle:refreshed});await second;assert.equal(current,refreshed);
+ }
+});
+
+test('authenticated panel opens a requested room without resetting ordinary iframe navigation',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ let Panel;class Element{constructor(tag){this.tag=tag;this.children=[];this.isConnected=true;}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}attachShadow(){return this.shadowRoot=new Element('shadow');}}
+ const context={HTMLElement:Element,URL,URLSearchParams,location:{search:'?setup_room=example%20hall'},document:{createElement:tag=>new Element(tag)},customElements:{get:()=>false,define:(name,c)=>Panel=c},window:{}};
+ const code=fs.readFileSync(new URL('../src/shabbat_flow/ha_panel.js',import.meta.url),'utf8').replaceAll('import.meta.url',JSON.stringify('https://example.test/shabbat_flow_static/test/panel.js'));
+ runInNewContext(code,context);const panel=new Panel();panel.hass={language:'en'};
+ assert.equal(panel._frame.src,'https://example.test/shabbat_flow_static/test/household.html?room=example%20hall');
+ panel._frame.src='https://example.test/shabbat_flow_static/test/period.html';panel.hass={language:'en'};
+ assert.equal(panel._frame.src,'https://example.test/shabbat_flow_static/test/period.html');
+ context.location.search='';panel.hass={language:'he'};assert.match(panel._frame.src,/household.html$/);
 });

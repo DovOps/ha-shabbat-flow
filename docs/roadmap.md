@@ -228,3 +228,8 @@ Feature 027 / PC-FR-001–006 and PC-NFR-001: physical outdoor membership is per
 
 ### 0.29.1 weather capability correction
 PC-FR-007 corrects native HA integer-flag discovery. The prior missing-hourly warning could be an application error rather than a provider limitation. Existing hourly feeds need no replacement; recommendations still require the full requested period to be covered. Regression reproduced; 108 core, 90 web and 283 HA tests per supported version pass. Deployed and live-verified: the existing source is detected and native forecast retrieval works. Dates beyond its hourly horizon correctly receive no recommendation. No direction was saved or device command issued.
+
+
+## Common-area weekly lighting — 0.30.0 (not deployed)
+
+Feature 028 / CA-FR-001–004 and CA-NFR-001 are implemented and locally tested. Common areas, hallways and bathrooms appear beside house-use choices even when disabled or without timing. Whole-plan Include / Leave unchanged affects lighting only, including explicit activities and final Off. Room setup opens separately; explicit targeted refresh preserves the weekly draft's other choices. Preview exposes Save draft, PDF/Print, browser Print and plan export. No automatic timing, settings mutation or activation was added. HA remains on 0.29.1; owner acceptance and installation are pending. See Feature 028 verification and checkpoint 038.

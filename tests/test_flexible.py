@@ -44,6 +44,14 @@ class FlexibleTests(unittest.TestCase):
   after=compile_schedule(**self.b)
   self.assertEqual(after['events'],[e for e in before['events'] if e['physical_id']!='extra_hvac'])
   del c['loads']['extra_hvac']['climate_disabled'];self.assertEqual(compile_schedule(**self.b)['events'],before['events'])
+ def test_common_lighting_exclusion_suppresses_activity_and_final_off(self):
+  c=self.b['config'];lid=next(k for k,v in c['loads'].items() if v['kind']=='binary');load=c['loads'][lid]
+  load['display']={'room':'room_a','area_type':'hallway','role':'night_lights'}
+  f=self.flex();w=self.window();w['targets']=[lid];f['windows']=[w]
+  before=compile_schedule(**self.b);self.assertTrue(any(e['physical_id']==load['physical_id'] for e in before['events']))
+  load['lighting_disabled']=True;after=compile_schedule(**self.b)
+  self.assertEqual(after['events'],[e for e in before['events'] if e['physical_id']!=load['physical_id']])
+  del load['lighting_disabled'];self.assertEqual(compile_schedule(**self.b)['events'],before['events'])
  def test_activity_uses_native_union(self):
   f=self.flex();w=self.window();w['targets']=[next(k for k,v in self.b['config']['loads'].items() if v['kind']=='binary')];f['windows']=[w]
   r=compile_schedule(**self.b);self.assertTrue(r['complete']);self.assertEqual(len(r['flex']['activities']),1)
