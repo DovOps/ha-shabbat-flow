@@ -423,7 +423,16 @@
     "platform_mapping": "Start skipped — a shared-system member is missing or its mapping changed.",
     "platform_unavailable": "Start skipped — a shared-system member is unavailable or its state is stale.",
     "platform_suppressed": "On skipped — conflicts with the selected outdoor-system mode.",
-    "suppressed": "Skipped by outdoor-system policy"
+    "suppressed": "Skipped by outdoor-system policy",
+    "sms_armed_title": "Armed schedule reminders",
+    "sms_armed_hint": "Friday at 09:00 and two hours before candle lighting, using the armed plan’s local time. Sent only while the schedule is armed. Disarming cancels future reminders. Saving does not send a test.",
+    "sms_armed_reminder_enabled": "Send armed schedule reminders",
+    "sms_armed_push_services": "Notify these app devices",
+    "sms_armed_sms_recipients": "SMS recipients — international numbers, one per line",
+    "sms_armed_sms_hint": "Choose app devices, SMS numbers, or both. SMS uses the configured sender below and requires the existing SMS provider. The message language below applies to all alerts.",
+    "sms_other_alerts": "Other alerts and shared sender / language",
+    "sms_friday_morning": "Friday morning armed reminder",
+    "sms_before_candles": "Armed reminder two hours before candles"
   },
   "he": {
     "period_notice": "אב־טיפוס רב־יומי · לוח זמנים ובית לדוגמה · ללא שליטה במכשירים.",
@@ -849,6 +858,15 @@
     "platform_mapping": "הפעלה דולגה — יחידה במערכת חסרה או שהשיוך שלה השתנה.",
     "platform_unavailable": "הפעלה דולגה — יחידה במערכת אינה זמינה או שהמצב שלה ישן.",
     "platform_suppressed": "הפעלה דולגה — סותרת את מצב המערכת החיצונית שנבחר.",
-    "suppressed": "דולג לפי מדיניות המערכת החיצונית"
+    "suppressed": "דולג לפי מדיניות המערכת החיצונית",
+    "sms_armed_title": "תזכורות לתוכנית דרוכה",
+    "sms_armed_hint": "ביום שישי בשעה 09:00 ושעתיים לפני הדלקת נרות, לפי השעה המקומית בתוכנית הדרוכה. נשלחות רק כשהתוכנית דרוכה. ביטול דריכה מבטל תזכורות עתידיות. השמירה אינה שולחת הודעת בדיקה.",
+    "sms_armed_reminder_enabled": "שליחת תזכורות לתוכנית דרוכה",
+    "sms_armed_push_services": "שליחה למכשירי האפליקציה הבאים",
+    "sms_armed_sms_recipients": "נמעני SMS — מספרים בפורמט בינלאומי, מספר בכל שורה",
+    "sms_armed_sms_hint": "אפשר לבחור מכשירי אפליקציה, מספרי SMS או את שניהם. SMS משתמש במספר השולח המוגדר למטה ודורש ספק SMS קיים. שפת ההודעות למטה חלה על כל ההתראות.",
+    "sms_other_alerts": "התראות נוספות ושולח / שפה משותפים",
+    "sms_friday_morning": "תזכורת דריכה ביום שישי בבוקר",
+    "sms_before_candles": "תזכורת דריכה שעתיים לפני הדלקת נרות"
   }
 }

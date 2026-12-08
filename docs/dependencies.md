@@ -115,3 +115,6 @@ Reuses native Home Assistant Activity via `homeassistant.components.logbook.asyn
 
 ## Feature 027 — owner-requested forecast advice
 Uses existing HA weather entities and native `weather.get_forecasts` with `type: hourly` and response data, solely on explicit advice requests. No new package/provider, outbound location transfer to a new service, or runtime forecast loop. Source: https://www.home-assistant.io/integrations/weather/ . Verify response and capability behavior against both supported installed HA versions. Forecasting is an optional decision aid; the owner saves a fixed direction separately.
+
+## Feature 029 — armed reminders
+Reuses the installed Twilio SMS UI send service, registered Companion App notify services, HA minute timer, frozen execution calendar and existing private atomic notification store. No new package or provider. Device display names use mobile_app config entries and HA's existing target-service slug convention, with registered-service fallback. Development uses synthetic providers only; no SMS or push tests are sent to a household.

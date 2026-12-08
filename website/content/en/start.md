@@ -155,3 +155,11 @@ Lighting areas are grouped into **Bathrooms**, **Hallways** and **Common areas**
 
 
 **Hallway nightlight default:** when a hallway has selected night/background lights and no existing lighting policy, they default to **Evening-to-morning while home**, from candle lighting to sunrise. Main lights remain separate. Explicit phase choices, including None, and existing whole-home or bathroom-night policies are preserved. Review the offsets in room setup. In an existing weekly draft, use **Apply this room’s saved lighting**, then generate Preview; installation alone does not change that draft or arm it.
+
+## Armed schedule reminders (0.31.0)
+
+In **Settings → Armed schedule reminders**, enable reminders and select the Companion App devices that should receive them. You can also enter SMS recipients, one international number per line (for example, `+12025550101`), and choose an existing SMS sender below. App push, SMS, or both are supported. Choose the message language and **Save**. Saving sends no test and does not change the armed schedule. These recipients are separate from observation/study alert recipients; the sender and language are shared.
+
+Reminders run on Friday at **09:00** and **two hours before candle lighting**, using the frozen armed plan's timezone and candle times. Each recipient gets an independent attempt. Only armed/running schedules qualify; approved drafts and rehearsals do not. **Disarm** in Preview stops future schedule actions and cancels future reminders. A message already submitted cannot be recalled.
+
+Notifications default off until you select recipients and enable them. HA must be running and the chosen notification provider available near the due time. The two-minute grace period avoids late catch-up messages; a schedule armed later does not produce an old morning reminder. Recent notification history shows recipient-specific outcomes. “Submitted/unconfirmed” means the provider accepted the service request, not proof that a phone received it. Version 0.31.0 must be installed for these controls; publication of these docs alone does not upgrade an installation.

@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 from .engine.schedule import digest
 
 PHONE = re.compile(r'\+[1-9][0-9]{6,14}\Z')
-DEFAULT = {'enabled':False,'reminder_enabled':False,'reminder_offsets':[180,60,30],'push_enabled':False,'push_service':'','sender':'','recipient':'','language':'en','climate':True,'plan':True,'started':True,'stopped':True,'completed':True,'report_link':True}
+ARMED_DEFAULT = {'armed_reminder_enabled':False,'armed_push_services':[],'armed_sms_recipients':[]}
+DEFAULT = {**ARMED_DEFAULT,'enabled':False,'reminder_enabled':False,'reminder_offsets':[180,60,30],'push_enabled':False,'push_service':'','sender':'','recipient':'','language':'en','climate':True,'plan':True,'started':True,'stopped':True,'completed':True,'report_link':True}
 
 
 def capability(hass):
@@ -28,15 +29,22 @@ def capability(hass):
             if parsed.scheme=='https' and parsed.hostname and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment and not any(c in raw for c in ('{','}','\n','\r')): url=raw.rstrip('/')
         except ValueError: pass
     push=sorted(n for n in hass.services.async_services().get('notify',{}) if re.fullmatch(r'mobile_app_[a-z0-9_]+',n)) if hass.data.get('mobile_app') else []
+    from homeassistant.util import slugify
+    names={}
+    for entry in hass.data.get('mobile_app',{}).get('config_entries',{}).values():
+        name=getattr(entry,'data',{}).get('device_name')
+        if isinstance(name,str):names[slugify('mobile_app_'+name)]=name
+    devices=[{'service':service,'name':names.get(service,service.removeprefix('mobile_app_').replace('_',' '))} for service in push]
     from .reminders import status
     reminder=status(hass)
-    return {'reminder_available':bool(push and reminder['available']),'issur_off':reminder['issur_off'],'push_available':bool(push),'push_services':push,'available':available,'senders':senders,'report_url_available':bool(url),'external_url':url,
+    return {'reminder_available':bool(push and reminder['available']),'issur_off':reminder['issur_off'],'push_available':bool(push),'push_services':push,'push_devices':devices,'available':available,'senders':senders,'report_url_available':bool(url),'external_url':url,
             'reason':'available' if available else 'unavailable'}
 
 
 def validate(value,hass,check_capability=True):
+    if isinstance(value,dict) and set(value)==set(DEFAULT)-set(ARMED_DEFAULT):value={**deepcopy(ARMED_DEFAULT),**value}
     if not isinstance(value,dict) or set(value)!=set(DEFAULT): raise ValueError('observe_sms_settings')
-    for key in ('enabled','push_enabled','reminder_enabled','climate','plan','started','stopped','completed','report_link'):
+    for key in ('enabled','push_enabled','reminder_enabled','armed_reminder_enabled','climate','plan','started','stopped','completed','report_link'):
         if type(value[key]) is not bool: raise ValueError('observe_sms_settings')
     if value['language'] not in ('en','he') or not isinstance(value['sender'],str) or not isinstance(value['recipient'],str): raise ValueError('observe_sms_settings')
     if value['recipient'] and not PHONE.fullmatch(value['recipient']): raise ValueError('observe_sms_settings')
@@ -48,6 +56,13 @@ def validate(value,hass,check_capability=True):
     if not isinstance(value['push_service'],str) or (value['push_service'] and not re.fullmatch(r'mobile_app_[a-z0-9_]+',value['push_service'])): raise ValueError('observe_sms_settings')
     if value['push_enabled'] and value['push_service'] not in cap['push_services']: raise ValueError('observe_sms_unavailable')
     if value['reminder_enabled'] and (not cap['reminder_available'] or value['push_service'] not in cap['push_services']): raise ValueError('observe_sms_unavailable')
+    for key,pattern in [('armed_push_services',r'mobile_app_[a-z0-9_]+'),('armed_sms_recipients',PHONE.pattern)]:
+        targets=value[key]
+        if not isinstance(targets,list) or len(targets)>20 or any(not isinstance(v,str) or not re.fullmatch(pattern,v) for v in targets) or len(set(targets))!=len(targets):raise ValueError('observe_sms_settings')
+    if value['armed_reminder_enabled']:
+        if not value['armed_push_services'] and not value['armed_sms_recipients']:raise ValueError('observe_sms_settings')
+        if any(v not in cap['push_services'] for v in value['armed_push_services']):raise ValueError('observe_sms_unavailable')
+        if value['armed_sms_recipients'] and (not cap['available'] or value['sender'] not in cap['senders']):raise ValueError('observe_sms_unavailable')
     return deepcopy(value)
 
 
@@ -62,13 +77,18 @@ class Notifications:
             if self.path.stat().st_size>2*1024*1024: raise ValueError()
             wrapper=json.loads(self.path.read_text());data=wrapper['data']
             if digest(data)!=wrapper['checksum'] or not isinstance(data['events'],list) or len(data['events'])>500 or type(data['revision']) is not int or data['revision']<0: raise ValueError()
-            settings=deepcopy(data['settings']);settings['enabled']=False;settings['push_enabled']=False;settings['reminder_enabled']=False
+            if set(data['settings'])==set(DEFAULT)-set(ARMED_DEFAULT):data['settings']={**deepcopy(ARMED_DEFAULT),**data['settings']}
+            settings=deepcopy(data['settings']);settings['armed_reminder_enabled']=False;settings['enabled']=False;settings['push_enabled']=False;settings['reminder_enabled']=False
             validate(settings,self.hass,check_capability=False)
-            if type(data['settings']['enabled']) is not bool or type(data['settings']['push_enabled']) is not bool or type(data['settings']['reminder_enabled']) is not bool: raise ValueError()
+            if type(data['settings']['armed_reminder_enabled']) is not bool or type(data['settings']['enabled']) is not bool or type(data['settings']['push_enabled']) is not bool or type(data['settings']['reminder_enabled']) is not bool: raise ValueError()
             keys=set()
             for e in data['events']:
-                if not isinstance(e,dict) or not re.fullmatch('[a-f0-9]{32}',e['run_id']) or e['kind'] not in ('climate','plan','reminder') or e['event'] not in ('started','stopped','completed','reminder') or e['status'] not in ('pending','dispatching','interrupted_unknown','submitted_unconfirmed','cancelled','unavailable','failed') or type(e['revision']) is not int or e['revision']>data['revision'] or not isinstance(e['at'],str): raise ValueError()
-                if e.get('channel') not in ('sms','push') or e['key']!=e['run_id']+':'+e['event']+':'+e['channel'] or e['key'] in keys: raise ValueError()
+                if not isinstance(e,dict) or not re.fullmatch('[a-f0-9]{32}',e['run_id']) or e['kind'] not in ('climate','plan','reminder','armed') or e['event'] not in ('started','stopped','completed','reminder','friday_morning','before_candles') or e['status'] not in ('pending','dispatching','interrupted_unknown','submitted_unconfirmed','cancelled','unavailable','failed') or type(e['revision']) is not int or e['revision']>data['revision'] or not isinstance(e['at'],str): raise ValueError()
+                from .reminders import armed_key, validate_armed_event
+                expected=armed_key(e) if e['kind']=='armed' else e['run_id']+':'+e['event']+':'+e['channel']
+                if e.get('channel') not in ('sms','push') or e['key']!=expected or e['key'] in keys: raise ValueError()
+                if e['kind']=='armed':validate_armed_event(e)
+                elif e['event'] in ('friday_morning','before_candles'):raise ValueError()
                 if e['kind']=='reminder':
                     if e['event']!='reminder' or e['channel']!='push':raise ValueError()
                     for k in ('due','candle'):
@@ -85,8 +105,9 @@ class Notifications:
         self.unsubscribe=async_track_time_interval(self.hass,self.reminder_tick,timedelta(minutes=1))
 
     async def reminder_tick(self,now):
-        from .reminders import tick
+        from .reminders import tick, armed_tick
         try:
+            await armed_tick(self,now)
             await tick(self,now);self.reminder_error=None
         except Exception:self.reminder_error='reminder_check'
 
@@ -100,9 +121,11 @@ class Notifications:
     def listing(self):
         cap=capability(self.hass);cap.pop('external_url',None)
         return {'capability':cap,'settings':deepcopy(self.data['settings']),'error':self.error,'reminder_error':self.reminder_error,
-                'events':[{k:e[k] for k in ('run_id','event','status','at','channel')} for e in self.data['events'][-20:]]}
+                'events':[{k:e[k] for k in ('run_id','event','status','at','channel','target') if k in e} for e in self.data['events'][-20:]]}
 
     async def configure(self,value):
+        if isinstance(value,dict) and set(value)==set(DEFAULT)-set(ARMED_DEFAULT):
+            value={**{k:deepcopy(self.data['settings'][k]) for k in ARMED_DEFAULT},**value}
         value=validate(value,self.hass)
         async with self.lock:
             if self.error or self.closed:raise ValueError('observe_sms_store')
@@ -139,17 +162,33 @@ class Notifications:
             async with self.lock:
                 existing=next((e for e in self.data['events'] if e['status']=='pending'),None)
                 if existing is None:return
+                if existing['kind']=='armed' and self.hass.data.get('shabbat_flow',{}).get('executor') is None:return
                 data=deepcopy(self.data);event=next(e for e in data['events'] if e['key']==existing['key']);cfg=data['settings'];cap=capability(self.hass)
-                if not cfg['reminder_enabled' if event['kind']=='reminder' else 'enabled' if event['channel']=='sms' else 'push_enabled'] or event['revision']!=data['revision']:event['status']='cancelled'
-                elif (event['channel']=='sms' and (not cap['available'] or cfg['sender'] not in cap['senders'])) or (event['channel']=='push' and cfg['push_service'] not in cap['push_services']):event['status']='unavailable'
+                target=event.get('target') if event['kind']=='armed' else cfg['recipient' if event['channel']=='sms' else 'push_service']
+                if not cfg['armed_reminder_enabled' if event['kind']=='armed' else 'reminder_enabled' if event['kind']=='reminder' else 'enabled' if event['channel']=='sms' else 'push_enabled'] or event['revision']!=data['revision']:event['status']='cancelled'
+                elif (event['channel']=='sms' and (not cap['available'] or cfg['sender'] not in cap['senders'])) or (event['channel']=='push' and target not in cap['push_services']):event['status']='unavailable'
                 else:event['status']='dispatching'
                 if event['kind']=='reminder':
                     from .reminders import allowed
                     if not allowed(self.hass,event,datetime.now(timezone.utc)):event['status']='cancelled'
+                if event['kind']=='armed':
+                    from .reminders import armed_allowed
+                    if not armed_allowed(self,event,datetime.now(timezone.utc)):event['status']='cancelled'
                 try:await self.save(data)
                 except ValueError:return
             if event['status']!='dispatching':continue
-            if event['kind']=='reminder':
+            if event['kind']=='armed':
+                from .reminders import armed_allowed
+                if not armed_allowed(self,event,datetime.now(timezone.utc)):
+                    async with self.lock:
+                        data=deepcopy(self.data)
+                        next(e for e in data['events'] if e['key']==event['key'])['status']='cancelled'
+                        await self.save(data)
+                    continue
+                from zoneinfo import ZoneInfo
+                candle=datetime.fromisoformat(event['candle']).astimezone(ZoneInfo(event['timezone'])).strftime('%Y-%m-%d %H:%M')
+                message=(f'ShabbatFlow: תזכורת — התוכנית דרוכה ותפעיל את הפעולות המתוזמנות. הדלקת נרות: {candle} ({event["timezone"]}). לעצירת פעולות עתידיות יש לבטל דריכה בתצוגה המקדימה.' if cfg['language']=='he' else f'ShabbatFlow: Reminder — your schedule is armed and will run its scheduled actions. Candle lighting: {candle} ({event["timezone"]}). To stop future actions, open Preview and disarm.')
+            elif event['kind']=='reminder':
                 message='ShabbatFlow: נא להכין ולבדוק את תוכנית השבת / החג לפני הדלקת נרות.' if cfg['language']=='he' else 'ShabbatFlow: Please prepare and review your Shabbat / Yom Tov plan before candle lighting.'
             elif cfg['language']=='he':
                 kind='מחקר אקלים' if event['kind']=='climate' else 'מעקב שבת / חג'
@@ -159,10 +198,10 @@ class Notifications:
                 message+=' '+cap['external_url']+'/shabbat-flow?report='+event['run_id']
             outcome='submitted_unconfirmed'
             try:
-                domain,service,payload='twilio_sms_ui','send_message',{'target':[cfg['recipient']],'from_number':cfg['sender'],'message':message}
+                domain,service,payload='twilio_sms_ui','send_message',{'target':[target],'from_number':cfg['sender'],'message':message}
                 if event['channel']=='push':
-                    domain,service,payload='notify',cfg['push_service'],{'title':'ShabbatFlow','message':message}
-                    if event['kind']=='reminder':payload['data']={'url':'/shabbat-flow','clickAction':'/shabbat-flow'}
+                    domain,service,payload='notify',target,{'title':'ShabbatFlow','message':message}
+                    if event['kind'] in ('reminder','armed'):payload['data']={'url':'/shabbat-flow','clickAction':'/shabbat-flow'}
                     if cfg['report_link'] and event['event'] in ('stopped','completed'):
                         path='/shabbat-flow?report='+event['run_id']
                         payload['data']={'url':path,'clickAction':path}

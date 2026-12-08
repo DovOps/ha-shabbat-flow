@@ -50,3 +50,66 @@ async def tick(notifier,now):
         if changed:
             data['events']=data['events'][-500:];await notifier.save(data)
     notifier.kick()
+
+
+def armed_key(event):
+    return event['run_id']+':'+event['event']+':'+event['channel']+':'+digest({'candle':event['candle'],'target':event['target']})[:32]
+
+
+def validate_armed_event(event):
+    import re
+    from .notifications import PHONE
+    if event['event'] not in ('friday_morning','before_candles'):raise ValueError()
+    pattern=PHONE.pattern if event['channel']=='sms' else r'mobile_app_[a-z0-9_]+'
+    if not isinstance(event['target'],str) or not re.fullmatch(pattern,event['target']):raise ValueError()
+    for key in ('candle','due'):
+        if datetime.fromisoformat(event[key]).tzinfo is None:raise ValueError()
+    ZoneInfo(event['timezone'])
+
+
+def armed_slots(run):
+    """Read the frozen calendar only; preparation/start are not candle lighting."""
+    if run.get('kind') in ('rehearsal','restore') or run.get('status') not in ('armed','running'):return []
+    snapshot=run['bundle']['plan']['snapshot'];zone=ZoneInfo(snapshot['timezone']);result=[]
+    for segment in snapshot['segments']:
+        raw=segment.get('candle_lighting')
+        if not raw:continue
+        candle=datetime.fromisoformat(raw).astimezone(zone)
+        if candle.weekday()!=4:continue
+        for name,due in [('friday_morning',candle.replace(hour=9,minute=0,second=0,microsecond=0)),('before_candles',candle-timedelta(hours=2))]:
+            if due.date()==candle.date() and due<candle:
+                result.append({'event':name,'due':due.isoformat(),'candle':candle.isoformat(),'timezone':snapshot['timezone']})
+    return result
+
+
+def armed_allowed(notifier,event,now):
+    cfg=notifier.data['settings'];executor=notifier.hass.data.get('shabbat_flow',{}).get('executor')
+    if not cfg['armed_reminder_enabled'] or not executor or executor.closed or executor.error:return False
+    targets=cfg['armed_sms_recipients' if event['channel']=='sms' else 'armed_push_services']
+    if event['revision']!=notifier.data['revision'] or event['target'] not in targets:return False
+    run=executor.data['runs'].get(event['run_id'])
+    if not run:return False
+    try:
+        due=datetime.fromisoformat(event['due']);candle=datetime.fromisoformat(event['candle'])
+        return due<=now<candle and (now-due).total_seconds()<=120 and any(all(event[k]==slot[k] for k in ('event','due','candle','timezone')) for slot in armed_slots(run))
+    except (KeyError,TypeError,ValueError):return False
+
+
+async def armed_tick(notifier,now):
+    if notifier.closed or notifier.error:return
+    executor=notifier.hass.data.get('shabbat_flow',{}).get('executor')
+    if not executor or executor.closed or executor.error:return
+    async with notifier.lock:
+        data=deepcopy(notifier.data);cfg=data['settings'];changed=False
+        if cfg['armed_reminder_enabled']:
+            for rid,run in executor.data['runs'].items():
+                for slot in armed_slots(run):
+                    for channel,targets in [('push',cfg['armed_push_services']),('sms',cfg['armed_sms_recipients'])]:
+                        for target in targets:
+                            event={**slot,'run_id':rid,'kind':'armed','channel':channel,'target':target,'status':'pending','revision':data['revision'],'at':now.isoformat()}
+                            event['key']=armed_key(event)
+                            if armed_allowed(notifier,event,now) and not any(e['key']==event['key'] for e in data['events']):
+                                data['events'].append(event);changed=True
+        if changed:
+            data['events']=data['events'][-500:];await notifier.save(data)
+    notifier.kick()
