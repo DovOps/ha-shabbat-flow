@@ -9,3 +9,5 @@ Locally verified for 0.31.0:
 - Reproducible package and repository hygiene checks pass. No dependencies added.
 
 Not deployed or live delivery-tested. No production configuration, execution run or device was changed. Real notification settings default disabled until an administrator selects recipients and enables the new reminders after installation. Device notification permissions, connectivity and SMS provider delivery remain live acceptance items. No real push or SMS message was sent.
+
+Final copy review renamed the Settings entry to “Alerts and reminders” in both languages and removed the obsolete study-only hint. All 96 web tests, generated assets and hygiene checks passed after that copy change.

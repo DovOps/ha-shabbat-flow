@@ -8,7 +8,7 @@ Delivery uses the existing private notification outbox with per-recipient dedupl
 ## Verification
 110 core, 96 web and 300 integration tests on each HA compatibility version (2026.8.2 and 2026.11.2) passed. Bilingual docs built and checked (288 pages, 17,566 links/assets before this checkpoint was added). Generated asset, package, repository and whitespace checks passed. New tests cover timing, DST, disarm/cancel, multiple push/SMS recipients, Hebrew SMS-only configuration, legacy settings preservation, migration, failure isolation and restart uncertainty. All providers and plans in tests are fictional.
 
-Package SHA-256: `188b8610b09c000b70b35205d466b3433d5bc4539bd665a207f8c75b95fce6bb`.
+Package SHA-256: `689a0036b98a432381f256884a42b93a56cf564d27ad3b36cae8f881802760f3`.
 
 ## Rollout
 Packaged, not installed. The owner's existing armed environment was not accessed or restarted, and no devices, execution state or live notification settings were changed. No real test notification was sent. Deployment and recipient configuration remain pending; this feature is not yet providing live reminders. Public documentation publication does not deploy the Home Assistant package.
