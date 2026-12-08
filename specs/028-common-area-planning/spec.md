@@ -1,6 +1,6 @@
 # Common-area lighting in weekly planning
 
-Status: implemented and locally tested; packaged as 0.30.0, not deployed. No household settings, device commands, arming or deployment are authorized by this checkpoint.
+Status: implemented and tested; owner authorized 0.30.0 installation and restart. Deployed and live-validated on 2026-12-08 with saved data preserved. Household configuration, device commands and arming are outside this deployment.
 
 CA-FR-001: Beside weekly house-use choices, list configured common areas, hallways and bathrooms, including disabled/incomplete rooms and rooms without scheduled lights. Distinguish mapped devices from scheduled lighting. Show main and night lighting separately, and identify missing timing instead of silently omitting an area. Existing drafts remain readable.
 CA-FR-002: Offer Include scheduled lighting / Leave lighting unchanged for the whole weekly period. This choice affects lighting only; HVAC behavior, fans, home availability, room-use and meal times remain independent. Inclusion never invents times. Exclusion removes all scheduled commands for those physical lights, including explicit activity windows and final shutoff, without sending an immediate Off. Preview and frozen execution use the same compiled events.

@@ -147,4 +147,4 @@ Below **Will someone be home?**, use **Common-area lighting for this plan** to r
 
 **Needs lighting times** means the draft has mapped lights but no lighting rules. **Finish room setup** identifies disabled or incomplete areas. Use **Open room setup (new tab)**, enable the area if needed, map its lights and configure **Night, morning and meal lighting**, then save. Return to the existing draft and choose **Apply this room’s saved lighting**. This refreshes that area's lighting while preserving meal/bedroom times, A/C choices and other rooms. Generate Preview again to see actual actions; home and meal choices still determine which rules run.
 
-On Preview, **Save draft**, **Export PDF / Print**, **Browser Print** and **Export plan** are available above the schedule. Save draft stores it only in this browser. None of these actions arms anything. This feature is packaged and tested; live installation is a separate release step.
+On Preview, **Save draft**, **Export PDF / Print**, **Browser Print** and **Export plan** are available above the schedule. Save draft stores it only in this browser. None of these actions arms anything. Available in version 0.30.0.
