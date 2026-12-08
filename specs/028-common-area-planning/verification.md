@@ -27,3 +27,8 @@ The live installation supersedes the earlier packaged-only state. Physical timin
 CA-FR-005: 110 core tests, 94 web tests and 288 HA tests on each supported version pass. Native regression covers configured bathroom/hallway/common categories and legacy service bathroom semantics, including disabled rooms. Web regression covers partial lighting timing, attention-first ordering/filtering, category counts, default disclosure state, retained view choices, deliberate exclusion and no schedule mutation. Existing apply/stale-response tests still pass in both languages.
 
 Local Chrome with fictional data verified default attention-only display, configured rooms revealed but collapsed after clearing the filter with the keyboard, and Hebrew translation/RTL without horizontal overflow. House settings and live schedules were untouched. Package and docs verification are recorded in checkpoint 039; 0.30.0 remains installed.
+
+
+## Hallway defaults — combined 0.30.2 release
+
+CA-FR-006 regression verifies matching frontend/backend defaults, explicit policy precedence, selected nightlights only, candle-lighting/sunrise boundaries and exclusion while away. Refreshing a fictional existing draft uses the new default without mutating its source or saved household settings. No main-light events are added. All 110 core tests, 95 web tests and 289 native tests on each supported HA version pass. Bilingual documentation checks pass (278 pages / 16,674 links/assets), along with generated parity and repository hygiene. Deployment was explicitly authorized; installation verification follows in checkpoint 039.

@@ -256,9 +256,11 @@ def validate_settings(rooms, inv):
 
 
 def room_phases(room):
+    setup = room.get('setup', {})
+    hall = setup.get('area_type') == 'hallway' and bool(room.get('roles', {}).get('night_lights')) and not setup.get('home') and not setup.get('lighting', {}).get('night_enabled')
     return {'night_main_off':False, 'constant_main':False, 'morning_end':None, 'night_release':'planner', 'evening_hvac':None, 'daytime_hvac':None, 'recreation_hvac':True,
-        **room.get('setup', {}).get('phases', {'night': 'after_use' if 'recreation' in room.get('purposes', []) and room.get('roles', {}).get('night_lights') else 'none',
-        'night_start':360, 'night_end':-60, 'morning':False, 'morning_start':120, 'evening_main':False, 'evening_meal':False, 'daytime_meal':False})}
+        **room.get('setup', {}).get('phases', {'night': 'home' if hall else 'after_use' if 'recreation' in room.get('purposes', []) and room.get('roles', {}).get('night_lights') else 'none',
+        'night_start':0 if hall else 360, 'night_end':0 if hall else -60, 'morning':False, 'morning_start':120, 'evening_main':False, 'evening_meal':False, 'daytime_meal':False})}
 
 
 def meal_binding(room, kind, hvac=False):

@@ -20,7 +20,7 @@ export function filteredAreas(areas,rooms,filters,kind){
  return areas.filter(a=>rooms[a.id]?.enabled||(filters[kind]&&(a.labels??[]).includes(filters[kind])));
 }
 
-export function phases(r){return {night_main_off:false,constant_main:false,morning_end:null,night_release:'planner',evening_hvac:null,daytime_hvac:null,recreation_hvac:true,...(r.setup?.phases??{night:r.purposes.includes('recreation')&&r.roles.night_lights.length?'after_use':'none',night_start:360,night_end:-60,morning:false,morning_start:120,evening_main:false,evening_meal:false,daytime_meal:false})};}
+export function phases(r){const hall=r.setup?.area_type==='hallway'&&r.roles.night_lights.length&&!r.setup?.home&&!r.setup?.lighting?.night_enabled;return {night_main_off:false,constant_main:false,morning_end:null,night_release:'planner',evening_hvac:null,daytime_hvac:null,recreation_hvac:true,...(r.setup?.phases??{night:hall?'home':r.purposes.includes('recreation')&&r.roles.night_lights.length?'after_use':'none',night_start:hall?0:360,night_end:hall?0:-60,morning:false,morning_start:120,evening_main:false,evening_meal:false,daytime_meal:false})};}
 export const mealHvac=(r,kind)=>phases(r)[kind+'_hvac']??phases(r)[kind+'_meal'];
 export function roomProblems(r,rooms){
  const s=r.setup??{service:!r.purposes.length};const draft=rooms,errors=[];

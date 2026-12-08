@@ -1149,3 +1149,15 @@ test('grouped common areas prioritize partial timing without changing schedules 
   assert.deepEqual(b,before);assert.equal(changes,0);
  }
 });
+
+test('hallway nightlights default from candles to sunrise without overriding explicit policies',()=>{
+ const r={purposes:[],roles:{main_lights:['main'],night_lights:['night']},setup:{area_type:'hallway',home:false}};
+ assert.equal(phases(r).night,'home');assert.equal(phases(r).night_start,0);assert.equal(phases(r).night_end,0);
+ assert.equal(phases(r).night_main_off,false);assert.equal(phases(r).evening_main,false);assert.equal(phases(r).morning,false);
+ assert.equal(phases({...r,roles:{...r.roles,night_lights:[]}}).night,'none');
+ assert.equal(phases({...r,setup:{...r.setup,home:true}}).night,'none');
+ assert.equal(phases({...r,setup:{...r.setup,lighting:{night_enabled:true}}}).night,'none');
+ const explicit={...phases(r),night:'none',night_start:120,night_end:45};
+ assert.deepEqual(phases({...r,setup:{...r.setup,phases:explicit}}),explicit);
+ assert.equal(phases({...r,setup:{area_type:'common'}}).night,'none');
+});

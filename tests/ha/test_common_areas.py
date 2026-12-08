@@ -101,3 +101,32 @@ async def test_catalog_groups_use_configured_types_and_legacy_bathroom_semantics
     assert common_area_catalog(saved,inv)[0]['category']=='bathroom'
     saved['rooms'][hall.id]['enabled']=False
     assert common_area_catalog(saved,inv)[0]['category']=='bathroom'
+
+@pytest.mark.asyncio
+async def test_hallway_default_is_night_only_home_clipped_and_preserves_explicit_choices(host):
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.shabbat_flow.household import room_phases
+    hass,_=host;hall,shared,saved,inv,b=setup(hass)
+    night=er.async_get(hass).async_get_or_create('light','test','fictional-hall-night')
+    er.async_get(hass).async_update_entity(night.entity_id,area_id=hall.id)
+    hass.states.async_set(night.entity_id,'off',{})
+    r=saved['rooms'][hall.id];r['roles']['night_lights']=[night.id]
+    inv=inventory(hass);saved['bindings']=validate_settings(saved['rooms'],inv)
+    original=deepcopy(saved);old_bundle=deepcopy(b)
+    updated=apply_common_lighting(b,hall.id,saved,inv)
+    assert saved==original and b==old_bundle
+    policy=room_phases(r);assert policy['night']=='home' and policy['night_start']==policy['night_end']==0
+    events=compile_schedule(**updated)['events'];nid=internal_id('load_',night.id);mid=internal_id('load_',shared.id)
+    own=[e for e in events if e['physical_id']==nid]
+    assert own and not any(e['physical_id']==mid for e in events)
+    seg=b['plan']['snapshot']['segments'][0]
+    from datetime import datetime
+    assert datetime.fromisoformat(own[0]['utc'])==datetime.fromisoformat(seg['candle_lighting'])
+    assert datetime.fromisoformat(own[1]['utc'])==datetime.fromisoformat(seg['sunrise'])
+    away=deepcopy(updated)
+    for a in away['plan']['availability']:a['state']='away'
+    assert not any(e['physical_id']==nid for e in compile_schedule(**away)['events'])
+    r['setup']['phases']={**policy,'night':'none','night_end':45}
+    assert room_phases(r)['night']=='none' and room_phases(r)['night_end']==45
+    del r['setup']['phases'];r['setup']['home']=True
+    assert room_phases(r)['night']=='none'

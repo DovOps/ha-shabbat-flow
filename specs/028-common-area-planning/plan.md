@@ -5,3 +5,5 @@
 4. Restore preview save/export actions; test bilingual UI and preservation of existing drafts and frozen runs.
 
 5. Add configured category metadata, attention classification and grouped native disclosures with a presentation-only attention filter; verify partial timing, legacy fallback, exclusion and bilingual navigation. Package separately from the already deployed 0.30.0.
+
+6. Add matching UI/backend hallway nightlight defaults with explicit-policy precedence, night-only/home-clipped regression coverage and authorized combined 0.30.2 rollout.

@@ -237,3 +237,7 @@ Feature 028 / CA-FR-001–004 and CA-NFR-001 are implemented and locally tested.
 
 ### Grouped common-area review — 0.30.1 (not deployed)
 CA-FR-005 adds Bathrooms, Hallways and Common areas groups, counts and an attention-only filter. Incomplete setup and partially untimed included lighting appear first; intentionally unchanged areas are not flagged for missing timing. Configured room details collapse, and view choices survive draft rerenders without changing schedules. English/Hebrew native controls and legacy bathroom classification are tested. HA remains on 0.30.0; grouping is packaged, not installed.
+
+
+### Hallway night defaults and grouped review — 0.30.2
+CA-FR-005/006 combined release authorized. Selected hallway nightlights default to candle lighting through sunrise while home only when no explicit existing lighting policy exists. Main-light commands are not introduced. Setup UI and backend compilation agree; existing drafts update only through an explicit room-lighting refresh or new-plan creation. Deployment never arms. Final verification is recorded in checkpoint 039.

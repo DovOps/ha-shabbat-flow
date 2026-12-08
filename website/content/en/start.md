@@ -150,5 +150,8 @@ Below **Will someone be home?**, use **Common-area lighting for this plan** to r
 On Preview, **Save draft**, **Export PDF / Print**, **Browser Print** and **Export plan** are available above the schedule. Save draft stores it only in this browser. None of these actions arms anything. Available in version 0.30.0.
 
 
-### Find areas needing attention (0.30.1, next update)
-Lighting areas are grouped into **Bathrooms**, **Hallways** and **Common areas**, with total and attention counts. **Show only areas needing attention** starts selected when any area needs setup or lacks timing for included lights. A room with nightlight timing but no main-light timing is included in that review. Lighting deliberately left unchanged is not flagged for missing timing. Clear the filter to see every area; configured room details start collapsed. Filtering and expanding groups only change the view, never the schedule. This update is tested and packaged but not yet installed.
+### Find areas needing attention (0.30.2)
+Lighting areas are grouped into **Bathrooms**, **Hallways** and **Common areas**, with total and attention counts. **Show only areas needing attention** starts selected when any area needs setup or lacks timing for included lights. A room with nightlight timing but no main-light timing is included in that review. Lighting deliberately left unchanged is not flagged for missing timing. Clear the filter to see every area; configured room details start collapsed. Filtering and expanding groups only change the view, never the schedule. Available in version 0.30.2.
+
+
+**Hallway nightlight default:** when a hallway has selected night/background lights and no existing lighting policy, they default to **Evening-to-morning while home**, from candle lighting to sunrise. Main lights remain separate. Explicit phase choices, including None, and existing whole-home or bathroom-night policies are preserved. Review the offsets in room setup. In an existing weekly draft, use **Apply this room’s saved lighting**, then generate Preview; installation alone does not change that draft or arm it.
