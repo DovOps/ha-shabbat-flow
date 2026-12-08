@@ -11,4 +11,8 @@ Delivery uses the existing private notification outbox with per-recipient dedupl
 Package SHA-256: `689a0036b98a432381f256884a42b93a56cf564d27ad3b36cae8f881802760f3`.
 
 ## Rollout
-Packaged, not installed. The owner's existing armed environment was not accessed or restarted, and no devices, execution state or live notification settings were changed. No real test notification was sent. Deployment and recipient configuration remain pending; this feature is not yet providing live reminders. Public documentation publication does not deploy the Home Assistant package.
+The owner subsequently authorized installation and restart, requiring the existing armed schedule to remain intact. Both GitHub workflows passed for `97c6e1d`, and the downloaded artifact matched the local package. All 90 installed files matched; a rollback component and all five saved stores were backed up. Saved stores were byte-identical immediately after installation.
+
+HA reached RUNNING after one restart. Full execution exports and listing matched their pre-update captures exactly, including armed status, events, approval/revision and dispatch ledger. Household and rehearsal data were unchanged. Existing notification choices and history were preserved; new reminder options remained off with no recipients. The served module matched the package, and browser checks showed the armed state plus app-device and SMS controls in Settings. The settings tab was left open for the owner.
+
+No activation, disarm, actuator command, recipient save or test notification was performed. Actual delivery remains unverified until the owner configures recipients and a reminder becomes due.

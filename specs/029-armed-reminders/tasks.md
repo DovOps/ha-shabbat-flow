@@ -4,4 +4,5 @@
 - [x] Implement English/Hebrew Settings and docs.
 - [x] Run regression and compatibility checks and record evidence.
 - [x] Commit and push.
-- [ ] Deployment and real delivery validation (not part of this checkpoint).
+- [x] Owner-authorized deployment/restart and unchanged armed-plan verification.
+- [ ] Real delivery validation after owner recipient configuration (not performed automatically).
