@@ -218,3 +218,5 @@ CA-FR-005 adds Bathrooms, Hallways and Common areas groups, counts and an attent
 
 ### Hallway night defaults and grouped review — 0.30.2
 CA-FR-005/006 combined release authorized. Selected hallway nightlights default to candle lighting through sunrise while home only when no explicit existing lighting policy exists. Main-light commands are not introduced. Setup UI and backend compilation agree; existing drafts update only through an explicit room-lighting refresh or new-plan creation. Deployment never arms. Final verification is recorded in checkpoint 039.
+
+0.30.2 is now deployed and live-validated after one authorized restart. All 90 installed files match the CI package; backup and saved-data preservation were verified at installation. Grouped category counts/filtering are visible in the saved-plan flow, and no control run was armed. The previously uninstalled 0.30.1 grouping is included in this release. Subsequent household edits were retained. See checkpoint 039.

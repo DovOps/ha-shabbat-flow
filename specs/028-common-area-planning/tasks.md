@@ -9,4 +9,4 @@
 - [x] Verify grouped English/Hebrew UI, native classification and build; record publication/installation separately.
 
 - [x] CA-FR-006: implement and verify conservative hallway nightlight defaults.
-- [ ] Publish and deploy combined 0.30.2 with backup, one restart and read-only acceptance.
+- [x] Publish and deploy combined 0.30.2 with backup, one restart and read-only acceptance.
