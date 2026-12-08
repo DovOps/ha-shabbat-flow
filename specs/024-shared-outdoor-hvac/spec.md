@@ -1,6 +1,6 @@
 # Shared outdoor HVAC systems
 
-Status: implemented and locally verified; owner authorized publication and deployment as 0.27.0. Installation acceptance pending.
+Status: implemented, tested, published and deployed as 0.27.0; live startup, preview and native Activity verified. Physical acceptance remains separate.
 
 ## Requirements
 OP-FR-001: Model a shared outdoor system separately from a shared indoor climate zone. Explicitly assign physical indoor A/Cs to at most one outdoor system in the weekly draft. Never infer refrigerant piping from HA areas, names or integration membership. Lighting and existing room timing remain independent. Unconfigured legacy drafts retain their behavior and show that outdoor compatibility is not configured.

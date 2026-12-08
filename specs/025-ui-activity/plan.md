@@ -5,4 +5,4 @@
 4. Make Disarm prominent and repair status navigation; add EN/HE help.
 5. Test, rebuild generated assets, update documentation and record rollout hold.
 
-All five local implementation steps completed. Verification and remaining installed-Activity acceptance are recorded in verification.md. Publication and deployment remain held.
+All five local implementation steps completed. Verification and remaining installed-Activity acceptance are recorded in verification.md. The hold was subsequently lifted: 0.27.0 is published and installed; see verification.md for live acceptance and remaining owner-run tests.

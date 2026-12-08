@@ -1,6 +1,6 @@
 # User workflow activity and discoverable disarm
 
-Status: implemented and locally verified; owner authorized publication and deployment as 0.27.0. Installation acceptance pending.
+Status: implemented, tested, published and deployed as 0.27.0; live startup, preview and native Activity verified. Physical acceptance remains separate.
 
 UA-FR-001: Use Home Assistant Activity (native Logbook async_log_entry API) for Shabbat Flow workflow entries, with domain shabbat_flow and authenticated HA user context. Record server-confirmed outcomes, never accept arbitrary client log messages or client claims of arming. No external analytics or new database.
 UA-FR-002: Explicit Generate Preview records complete/incomplete generation, event count and plan fingerprint; compiler rejection records preview failure without raw input or exception text. Background validation for saves, edits, imports and copies, forecasts, readiness, status polling and page navigation do not generate preview entries. A bounded optional preview activity ID distinguishes explicit generation; repeated delivery with the same ID is deduplicated for five minutes (maximum 256 retained IDs per integration instance).

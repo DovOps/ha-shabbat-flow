@@ -191,3 +191,6 @@ UA-FR-001–006 / UA-NFR-001–002: native HA Activity entries for explicit prev
 
 ## Release 0.27.0 authorized
 The owner authorized commit, push, installation and restart of Features 024 and 025. Prior deployment holds are superseded. Local verification passed; final release checks, backup, installation and live read-only acceptance are in progress. No household grouping, arming or physical rehearsal is authorized by deployment.
+
+
+0.27.0 is published to main and installed with a rollback backup. All 85 files match the CI artifact and four saved stores were unchanged by installation. GitHub application and bilingual documentation checks passed; the live graphical/executable preview loads. HA is RUNNING and the real preview entry is verified in both the native Activity API and screen with authenticated attribution. Outdoor membership/policy configuration and physical timed acceptance remain owner-run; no schedule was armed or device command sent. See checkpoint-035 and Features 024/025 verification.

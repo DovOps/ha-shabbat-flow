@@ -18,3 +18,11 @@ OP-FR-008 is implemented and locally verified. 100 core and 82 web tests pass; t
 
 ## Release 0.27.0 authorized
 The owner authorized commit, push, installation and restart of Features 024 and 025. Prior deployment holds are superseded. Local verification passed; final release checks, backup, installation and live read-only acceptance are in progress. No household grouping, arming or physical rehearsal is authorized by deployment.
+
+
+## Release 0.27.0 installed — 2026-12-08
+Published to main in signed-off commit `ac6ba7ab7645797d8791bb4130a54820c7f7d96c`. [Application checks](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48050754832) and [bilingual documentation publication](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48050754773) passed. Final checks: 100 core tests, 85 web tests, and 267 integration tests on each supported HA version (2026.8.2 and 2026.11.2); zero dependency audit findings; 254 documentation pages and 14,502 relative links/assets checked.
+
+The installed archive is byte-identical to the CI artifact, SHA-256 `d8201a609aa079e2f365c0a9c0948d663309623ba61d4d1a5e68956f3d7a1a64`. All 85 installed files match. A rollback copy of the previous component and four saved-data stores was retained; those stores were byte-identical across installation. One authorized restart was sent. The live planner loads the new module and generates its graphical/executable preview; household settings, execution records and rehearsal history remain unchanged. Shabbat Flow reports loaded and no schedule is armed.
+
+Home Assistant reached RUNNING after startup. A real explicit preview was verified in the native Recorder-backed Activity API and visible Activity screen, with authenticated user attribution and no arming. No grouping or policy was selected on behalf of the household; no physical rehearsal, arming or device command was performed. The published start guides include a supervised pre-weekend checklist. Physical timed execution, shared-system behavior, thermal thresholds and disarm acceptance remain owner-run checks; immediate room rehearsal does not exercise shared-system or temperature-triggered scheduling.

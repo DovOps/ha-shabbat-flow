@@ -6,4 +6,5 @@
 - [x] Run regression and bilingual UI checks.
 - [x] Record verification and rollout status.
 - [x] Add and test the initial all-A/Cs-on-one-system shortcut in both languages.
-- [ ] Owner supplies actual outdoor-system membership; separately configure/deploy and accept hardware behavior.
+- [x] Publish and install 0.27.0 with rollback backup and verify the loaded planner.
+- [ ] Owner supplies actual outdoor-system membership, configures policy and accepts hardware behavior.

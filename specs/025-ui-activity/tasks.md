@@ -4,4 +4,6 @@
 - [x] Hook persisted lifecycle outcomes without duplicate internal observations.
 - [x] Improve Disarm placement and navigation in both languages.
 - [x] Verify tests, UI, documentation and generated assets.
-- [ ] Future publication/deployment and installed Activity acceptance remain held; no live operation in this checkpoint.
+- [x] Publish 0.27.0, install with rollback backup and verify the loaded planner after restart.
+- [x] Verify RUNNING startup and a real preview entry in native Activity with authenticated attribution.
+- [ ] Owner-run arm/disarm/device-operation acceptance; deployment performs none of these actions.
