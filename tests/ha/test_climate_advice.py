@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from aiohttp import web
 from homeassistant.core import SupportsResponse
+from homeassistant.components.weather import WeatherEntityFeature
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from test_integration import host, fixtures, room, Request, decoded, ROOT
@@ -27,9 +28,10 @@ def setup_targets(hass):
     return ac
 
 @pytest.mark.asyncio
-async def test_forecast_is_admin_read_only_and_never_sets_a_direction(host):
+@pytest.mark.parametrize("features", [2, WeatherEntityFeature.FORECAST_DAILY | WeatherEntityFeature.FORECAST_HOURLY])
+async def test_forecast_is_admin_read_only_and_never_sets_a_direction(host, features):
     hass,_=host;ac=setup_targets(hass);view=ClimateDirectionView(hass);snap=snapshot();calls=[]
-    hass.states.async_set('weather.example','sunny',{'temperature_unit':'°C','supported_features':2})
+    hass.states.async_set('weather.example','sunny',{'temperature_unit':'°C','supported_features':features})
     async def forecasts(call):
         calls.append((call.domain,call.service,dict(call.data)))
         at=datetime.fromisoformat(snap['preparation_start']).replace(minute=0,second=0);rows=[]
@@ -40,7 +42,8 @@ async def test_forecast_is_admin_read_only_and_never_sets_a_direction(host):
     body={'op':'forecast','snapshot':snap,'entity_id':'weather.example','margin_c':3}
     with pytest.raises(web.HTTPForbidden):await view.post(request(body,False))
     with pytest.raises(web.HTTPForbidden):await view.get(Request(admin=False))
-    assert decoded(await view.get(Request()))['choice'] is None
+    listing=decoded(await view.get(Request()))
+    assert listing['choice'] is None and listing['sources'][0]['hourly'] is True
     result=decoded(await view.post(request(body)))
     assert result['direction']=='heat' and result['known_targets']==1 and result['target_low_c']==22
     assert calls==[('weather','get_forecasts',{'entity_id':'weather.example','type':'hourly'})]
@@ -103,3 +106,12 @@ async def test_settings_owns_topology_and_rejects_unknown_members(host):
     invalid=deepcopy(defaults);invalid['systems']['outdoor_1']['members'].append('unmapped')
     assert (await settings.post(request({'op':'save','revision':2,'defaults':invalid}))).status==400
     assert hass.data[DOMAIN]['household']['climate_defaults']==defaults
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("features", [None, True, "2", 2.0, {}, WeatherEntityFeature.FORECAST_DAILY])
+async def test_forecast_capability_rejects_malformed_or_nonhourly_flags(host, features):
+    hass,_=host
+    hass.states.async_set('weather.example','sunny',{'supported_features':features})
+    result=decoded(await ClimateDirectionView(hass).get(Request()))
+    assert result['sources'][0]['hourly'] is False

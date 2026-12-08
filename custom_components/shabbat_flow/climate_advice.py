@@ -9,7 +9,7 @@ from .household import ready
 
 def sources(hass):
     return [{'entity_id': s.entity_id, 'name': s.attributes.get('friendly_name', s.entity_id),
-             'hourly': bool((s.attributes.get('supported_features', 0) if type(s.attributes.get('supported_features')) is int else 0) & WeatherEntityFeature.FORECAST_HOURLY),
+             'hourly': bool((s.attributes.get('supported_features', 0) if isinstance(s.attributes.get('supported_features'), int) and not isinstance(s.attributes.get('supported_features'), bool) else 0) & WeatherEntityFeature.FORECAST_HOURLY),
              'available': s.state not in ('unknown','unavailable')}
             for s in hass.states.async_all('weather')]
 

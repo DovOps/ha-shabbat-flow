@@ -20,3 +20,12 @@ Release package: `shabbat-flow-0.29.0.zip`, SHA-256 `7a22be15dbba3a818ede48f177d
 - Read-only live browser checks confirmed permanent outdoor-system settings, preserved existing defaults, the dated direction card and optional forecast controls. No Settings or period choice was saved. The installed weather source reported no hourly capability, correctly disabling advice; live forecast advice remains unverified until a capable source is available.
 - Saved household, execution and rehearsal records match pre-restart hashes. No control runs exist; rehearsals remain completed. No arming, device service, rehearsal application or automation change was performed.
 - HA reported RUNNING at 12:51 UTC after the single restart. The deployment checkpoint also passed 108 core tests, 90 web tests, generated-asset parity and repository hygiene.
+
+
+## 0.29.1 native weather capability repair
+
+The 0.29.0 live source warning was caused by an overly strict `type(value) is int` check in the application. Native HA weather entities can retain `WeatherEntityFeature` IntFlag values in state attributes; those serialize as integers but failed the in-process check. The provider did support hourly forecasts. The new regression reproduced the failure with the native combined Daily/Hourly flags before the fix. Discovery now accepts integer subclasses while excluding booleans and malformed values. The same request test covers plain integers and native flags and confirms no saved choice, execution run or climate control side effect.
+
+Read-only native forecast retrieval succeeded against the existing provider. Its hourly horizon did not cover the upcoming observance period at inspection time. Coverage remains a separate condition: do not invent a suggestion from current weather or substitute daily extrema for hourly day/night coverage. Earlier deployment notes describe what the UI reported, not the provider’s actual capabilities.
+
+Repair verification: 108 core tests, 90 web tests and 283 HA integration tests on each of HA 2026.8.2 and 2026.11.2 passed. Repository hygiene and generated-asset parity passed. Release package SHA-256: `00917f0c323b1972acb606dee59a43539fd5058f3665bc909a8065ad73810448`. Live rollout pending.

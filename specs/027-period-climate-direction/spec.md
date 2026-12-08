@@ -12,3 +12,5 @@ PC-NFR-001: EN/HE, RTL, keyboard controls, bounded requests and timeouts, authen
 Non-goals: automatic mode choice or reversal; automatic provider installation; weather-based device control; changes to live household settings or armed plans during rollout.
 
 PC-FR-006: Persistent named outdoor groups use mapped physical identifiers, unique membership and validated Settings writes. New plans inherit membership; explicit application updates existing drafts. Missing members prevent application rather than silently reducing protection. Shared membership includes units left unchanged. Permanent group arrangement and per-period direction are stored independently; ordinary room saves preserve both.
+
+PC-FR-007: Forecast discovery accepts native HA WeatherEntityFeature integer flags as well as plain integer capability values, while rejecting booleans and malformed values. Available hourly sources remain selectable even when the requested period lies beyond their forecast horizon; forecast coverage is reported separately and incomplete periods produce no suggestion. No new provider or automatic choice is introduced.

@@ -6,4 +6,7 @@
 - [x] Verify browser flow, supported HA versions, docs and generated assets.
 - [x] Record release package, CI and local verification.
 - [x] Deploy 0.29.0 after explicit owner authorization, with rollback backup, one restart and read-only live verification.
-- [ ] Owner acceptance of physical HVAC behavior and optional live forecast advice with an hourly-capable provider.
+- [ ] Owner acceptance of physical HVAC behavior and full-period live forecast advice once the requested dates enter the provider’s hourly horizon.
+- [x] Reproduce native enum flag rejection and correct capability discovery without adding a weather source.
+- [x] Verify 0.29.1 capability repair: 108 core, 90 web and 283 HA tests on each supported version.
+- [ ] Deploy and live-verify 0.29.1 without saving a direction or activating control.
