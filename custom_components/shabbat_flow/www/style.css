@@ -186,3 +186,5 @@ body[data-household-flow]:not([data-household-flow="plan"]) #plan-operational-st
 .outdoor-climate input[type=number]{width:100%;min-width:0;min-height:44px;padding:10px;border:1px solid #b8cbd2;border-radius:8px;background:#fcfefe;color:#183448}.outdoor-climate fieldset{margin-block:1rem}.outdoor-climate .toggle{min-height:44px}.outdoor-climate .toggle span{unicode-bidi:isolate}
 
 .outdoor-climate>button{margin-inline-end:.5rem;margin-block-end:.5rem;max-width:100%;white-space:normal}
+
+.common-filter{display:flex;align-items:center;gap:.6rem;margin-block:1rem}.common-filter input{width:auto}.common-area-group{border-top:1px solid var(--line);padding-block:.6rem}.common-area-group>summary,.common-area-room>summary{padding:.6rem;min-height:44px;box-sizing:border-box;overflow-wrap:anywhere}.common-area-room{margin-inline:1rem}.common-area-room .room-tile{margin-block:.4rem}

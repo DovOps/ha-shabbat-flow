@@ -1105,8 +1105,8 @@ test('common-area setup preserves the draft, applies explicitly and rejects stal
  const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
  for(const language of ['en','he']){
   const {b,catalog}=commonFixture();let current=b,calls=0,resolve;const t=commonAreaWords[language];
-  const root=renderCommonAreas({bundle:b,catalog,node,lang:()=>language,getBundle:()=>current,onChange:x=>current=x,send:async()=>{calls++;return new Promise(r=>resolve=r);}});
-  assert.equal(calls,0);const link=all(root).find(n=>n.tag==='a');assert.equal(link.target,'_blank');assert.match(link.href,/setup_room=example_hall/);
+  const root=renderCommonAreas({bundle:b,catalog,viewState:{onlyAttention:false},node,lang:()=>language,getBundle:()=>current,onChange:x=>current=x,send:async()=>{calls++;return new Promise(r=>resolve=r);}});
+  assert.equal(calls,0);const link=all(root).find(n=>n.tag==='a'&&n.href.includes('setup_room=example_hall'));assert.equal(link.target,'_blank');assert.match(link.href,/setup_room=example_hall/);
   assert.ok(all(root).some(n=>n.textContent===t.setup_needed));
   const apply=all(root).find(n=>n.tag==='button'),pending=apply.onclick();current=structuredClone(b);resolve({bundle:b});await pending;
   assert.ok(all(root).some(n=>n.textContent===t.stale));assert.notEqual(current,b);
@@ -1124,4 +1124,28 @@ test('authenticated panel opens a requested room without resetting ordinary ifra
  panel._frame.src='https://example.test/shabbat_flow_static/test/period.html';panel.hass={language:'en'};
  assert.equal(panel._frame.src,'https://example.test/shabbat_flow_static/test/period.html');
  context.location.search='';panel.hass={language:'he'};assert.match(panel._frame.src,/household.html$/);
+});
+
+test('grouped common areas prioritize partial timing without changing schedules or hiding intentional exclusions as issues',()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}}
+ const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
+ for(const language of ['en','he']){
+  const {b,id,catalog}=commonFixture();catalog[0].category='hallway';catalog[1].category='bathroom';
+  b.config.loads.extra={...structuredClone(b.config.loads[id]),physical_id:'extra',display:{room:'room_a',area_type:'hallway',role:'night_lights'}};
+  catalog[0].lights.push({id:'extra',name:'Untimed background',role:'night_lights'});
+  catalog.push({room:'common',category:'common',name:'Shared room',ready:true,lights:[]});
+  const before=structuredClone(b),viewState={},t=commonAreaWords[language];let changes=0;
+  const render=()=>renderCommonAreas({bundle:b,catalog,viewState,node,lang:()=>language,getBundle:()=>b,onChange:()=>changes++});
+  let root=render(),areas=commonAreas(b,catalog);
+  assert.equal(areas.find(a=>a.room==='room_a').attention,true);assert.ok(areas.find(a=>a.room==='room_a').timed.includes(id));
+  assert.equal(viewState.onlyAttention,true);assert.ok(all(root).some(n=>n.textContent===t.partial));
+  const groups=all(root).filter(n=>n.tag==='details'&&n.children[0].textContent.includes(t.total));
+  assert.equal(groups.length,3);assert.equal(groups[0].open,true);assert.equal(groups[2].open,false);
+  const filter=all(root).find(n=>n.type==='checkbox');filter.checked=false;filter.onchange();
+  assert.ok(all(root).some(n=>n.tag==='summary'&&n.textContent.startsWith('Shared room')));
+  let common=all(root).find(n=>n.tag==='details'&&n.children[0].textContent.startsWith(t.common));common.open=true;common.ontoggle();
+  root=render();assert.equal(viewState.onlyAttention,false);assert.equal(all(root).find(n=>n.tag==='details'&&n.children[0].textContent.startsWith(t.common)).open,true);
+  const off=setCommonLighting(b,'room_a',false);assert.equal(commonAreas(off,catalog).find(a=>a.room==='room_a').attention,false);
+  assert.deepEqual(b,before);assert.equal(changes,0);
+ }
 });

@@ -88,3 +88,16 @@ async def test_refresh_shared_lighting_preserves_weekly_hvac_and_room_times(host
     assert updated['config']['loads'][hvac_id]==b['config']['loads'][hvac_id]
     old_events=compile_schedule(**b)['events'];new_events=compile_schedule(**updated)['events'];light_id=internal_id('load_',shared.id)
     assert [e for e in old_events if e['physical_id']!=light_id]==[e for e in new_events if e['physical_id']!=light_id]
+
+@pytest.mark.asyncio
+async def test_catalog_groups_use_configured_types_and_legacy_bathroom_semantics(host):
+    hass,_=host;hall,shared,saved,inv,b=setup(hass)
+    assert common_area_catalog(saved,inv)[0]['category']=='hallway'
+    saved['rooms'][hall.id]['setup']['area_type']='bathroom'
+    assert common_area_catalog(saved,inv)[0]['category']=='bathroom'
+    saved['rooms'][hall.id]['setup']['area_type']='common'
+    assert common_area_catalog(saved,inv)[0]['category']=='common'
+    saved['rooms'][hall.id]['setup']['area_type']='legacy'
+    assert common_area_catalog(saved,inv)[0]['category']=='bathroom'
+    saved['rooms'][hall.id]['enabled']=False
+    assert common_area_catalog(saved,inv)[0]['category']=='bathroom'

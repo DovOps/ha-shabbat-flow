@@ -148,3 +148,7 @@ Below **Will someone be home?**, use **Common-area lighting for this plan** to r
 **Needs lighting times** means the draft has mapped lights but no lighting rules. **Finish room setup** identifies disabled or incomplete areas. Use **Open room setup (new tab)**, enable the area if needed, map its lights and configure **Night, morning and meal lighting**, then save. Return to the existing draft and choose **Apply this room’s saved lighting**. This refreshes that area's lighting while preserving meal/bedroom times, A/C choices and other rooms. Generate Preview again to see actual actions; home and meal choices still determine which rules run.
 
 On Preview, **Save draft**, **Export PDF / Print**, **Browser Print** and **Export plan** are available above the schedule. Save draft stores it only in this browser. None of these actions arms anything. Available in version 0.30.0.
+
+
+### Find areas needing attention (0.30.1, next update)
+Lighting areas are grouped into **Bathrooms**, **Hallways** and **Common areas**, with total and attention counts. **Show only areas needing attention** starts selected when any area needs setup or lacks timing for included lights. A room with nightlight timing but no main-light timing is included in that review. Lighting deliberately left unchanged is not flagged for missing timing. Clear the filter to see every area; configured room details start collapsed. Filtering and expanding groups only change the view, never the schedule. This update is tested and packaged but not yet installed.

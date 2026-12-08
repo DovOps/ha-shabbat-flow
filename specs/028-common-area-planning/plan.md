@@ -3,3 +3,5 @@
 2. Add a validated per-light disabled flag to compilation, shared by all sources of scheduled demand.
 3. Render weekly common-area choices and missing-time guidance, authenticated setup links and explicit refresh with stale-response protection.
 4. Restore preview save/export actions; test bilingual UI and preservation of existing drafts and frozen runs.
+
+5. Add configured category metadata, attention classification and grouped native disclosures with a presentation-only attention filter; verify partial timing, legacy fallback, exclusion and bilingual navigation. Package separately from the already deployed 0.30.0.

@@ -18,7 +18,7 @@ import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
 import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
 const householdMode=new URLSearchParams(location.search).get('household')==='1';
-let commonAreaCatalog=[],commonAreasLoaded=false;
+let commonAreaCatalog=[],commonAreasLoaded=false;const commonAreaView={};
 let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,rehearsalUI=null,flowStep='plan';
 let bundle,initial,catalogs,result=null,revision=0,lastMessage=null,activeDay=null,pendingCopy=null,calendarData=null;
 const draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
@@ -167,7 +167,7 @@ function render(){
     review.append(button('apply_copy',()=>{const candidate=pendingCopy.candidate;candidate.plan.language=lang();applyChange(candidate);}),button('cancel_copy',()=>{pendingCopy=null;render();}));main.append(review);
   }
   root.append(main);
-  if(householdMode)root.append(renderCommonAreas({bundle,catalog:commonAreaCatalog,loaded:commonAreasLoaded,node,lang,getBundle:()=>bundle,onChange:(next,catalog)=>{if(catalog)commonAreaCatalog=catalog;applyChange(next);}}));
+  if(householdMode)root.append(renderCommonAreas({bundle,viewState:commonAreaView,catalog:commonAreaCatalog,loaded:commonAreasLoaded,node,lang,getBundle:()=>bundle,onChange:(next,catalog)=>{if(catalog)commonAreaCatalog=catalog;applyChange(next);}}));
   const extra=node('details',undefined,'card optional-activities');extra.append(node('summary',reviewWords[lang()].optional),renderFlexible({bundle,segment,node,lang,changed,render,inventory:flexInventory}));
   for(const purpose of ['sleeping','recreation']){
     const panel=section(purpose),tiles=node('div',undefined,'room-tiles');

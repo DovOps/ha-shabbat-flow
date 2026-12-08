@@ -20,3 +20,10 @@ Implementation commit `204e2024c94d09381bc2f36458f11f8f997780aa` passed applicat
 One authorized restart loaded the new API and exact versioned frontend module. Home Assistant reported RUNNING. Read-only API comparisons confirmed unchanged household, execution and rehearsal records with no control runs. In a separate authenticated browser tab, the existing saved draft opened with common-area inclusion controls, separate main/night timing status and visible missing-time guidance. Preview displayed Save, PDF/Print, Browser print and export above the graphical schedule. No settings refresh, draft save, rehearsal application or arming was performed during live verification. The original working tab remained untouched.
 
 The live installation supersedes the earlier packaged-only state. Physical timing acceptance remains owner-run. See checkpoint 038 for CI links and archive checksum.
+
+
+## Grouped review enhancement — 0.30.1, not deployed
+
+CA-FR-005: 110 core tests, 94 web tests and 288 HA tests on each supported version pass. Native regression covers configured bathroom/hallway/common categories and legacy service bathroom semantics, including disabled rooms. Web regression covers partial lighting timing, attention-first ordering/filtering, category counts, default disclosure state, retained view choices, deliberate exclusion and no schedule mutation. Existing apply/stale-response tests still pass in both languages.
+
+Local Chrome with fictional data verified default attention-only display, configured rooms revealed but collapsed after clearing the filter with the keyboard, and Hebrew translation/RTL without horizontal overflow. House settings and live schedules were untouched. Package and docs verification are recorded in checkpoint 039; 0.30.0 remains installed.

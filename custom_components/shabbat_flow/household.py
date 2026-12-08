@@ -529,6 +529,7 @@ def common_area_catalog(settings, inv):
         lights = [{'id': internal_id('load_', rid), 'name': entities[rid]['name'], 'role': role}
                   for role in ('main_lights', 'night_lights') for rid in room['roles'].get(role, []) if rid in entities]
         result.append({'room': internal_id('room_', aid), 'area': aid, 'name': areas[aid]['name'],
+                       'category': 'bathroom' if is_bathroom(room) else 'hallway' if setup.get('area_type') == 'hallway' else 'common',
                        'enabled': room['enabled'], 'ready': ready(room), 'lights': lights})
     return sorted(result, key=lambda area: area['name'].casefold())
 

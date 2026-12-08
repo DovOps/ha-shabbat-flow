@@ -210,3 +210,7 @@ PC-FR-007 corrects native HA integer-flag discovery. The prior missing-hourly wa
 ## Common-area weekly lighting — 0.30.0 (deployed)
 
 Feature 028 / CA-FR-001–004 and CA-NFR-001 are implemented and locally tested. Common areas, hallways and bathrooms appear beside house-use choices even when disabled or without timing. Whole-plan Include / Leave unchanged affects lighting only, including explicit activities and final Off. Room setup opens separately; explicit targeted refresh preserves the weekly draft's other choices. Preview exposes Save draft, PDF/Print, browser Print and plan export. No automatic timing, settings mutation or activation was added. The owner subsequently authorized deployment and restart. All 90 files match the verified CI package, saved data was preserved, and the new controls and Preview toolbar were verified live after restart. No arming or device commands were issued. Physical timing acceptance remains owner-run. See Feature 028 verification and checkpoint 038.
+
+
+### Grouped common-area review — 0.30.1 (not deployed)
+CA-FR-005 adds Bathrooms, Hallways and Common areas groups, counts and an attention-only filter. Incomplete setup and partially untimed included lighting appear first; intentionally unchanged areas are not flagged for missing timing. Configured room details collapse, and view choices survive draft rerenders without changing schedules. English/Hebrew native controls and legacy bathroom classification are tested. HA remains on 0.30.0; grouping is packaged, not installed.
