@@ -10,7 +10,7 @@ DEFAULT_THERMAL = {'direction': 'cool', 'start_delta': 2.0, 'stop_delta': 0.5,
 def validate_thermal(value):
     if not isinstance(value, dict) or set(value) != set(DEFAULT_THERMAL):
         raise PlanError('climate_policy_invalid')
-    if value['direction'] not in ('cool', 'auto') or value['unit'] not in ('C', 'F') or value['target_source'] not in ('live', 'frozen'):
+    if value['direction'] not in ('cool', 'heat', 'auto') or value['unit'] not in ('C', 'F') or value['target_source'] not in ('live', 'frozen'):
         raise PlanError('climate_policy_invalid')
     for key in ('start_delta', 'stop_delta'):
         n = value[key]
@@ -28,13 +28,15 @@ def desired_mode(policy, current, measured, target, unit):
     delta = measured - target
     if unit != policy['unit']:
         delta *= 5 / 9 if unit == 'F' else 9 / 5
+    if current in ('cool', 'heat') and policy['direction'] not in ('auto', current):
+        return 'off'
     if current == 'cool':
         return 'off' if delta <= policy['stop_delta'] else 'cool'
     if current == 'heat':
         return 'off' if delta >= -policy['stop_delta'] else 'heat'
-    if delta > policy['start_delta']:
+    if policy['direction'] in ('cool', 'auto') and delta > policy['start_delta']:
         return 'cool'
-    if policy['direction'] == 'auto' and delta < -policy['start_delta']:
+    if policy['direction'] in ('heat', 'auto') and delta < -policy['start_delta']:
         return 'heat'
     return 'off'
 
@@ -94,11 +96,41 @@ def platform_desired_mode(device, current, **values):
         return desired_mode(policy, current, **values)
     selected = platform['mode']
     if platform['conflict'] == 'align':
-        # Reflect temperatures for heating, reusing the same hysteresis and units.
-        if selected == 'heat':
-            mirrored = {**values, 'measured':2*values['target']-values['measured']}
-            result = desired_mode({**policy,'direction':'cool'}, 'cool' if current=='heat' else current, **mirrored)
-            return 'heat' if result=='cool' else result
-        return desired_mode({**policy,'direction':'cool'}, current, **values)
+        return desired_mode({**policy, 'direction':selected}, current, **values)
     result = desired_mode(policy, current, **values)
     return result if result in ('off',selected) else 'off'
+
+
+def validate_climate_defaults(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {'scope', 'direction', 'conflict'}:
+        raise PlanError('climate_defaults_invalid')
+    if value['scope'] not in ('one_system', 'per_plan') or value['direction'] not in ('cool', 'heat', 'auto') or value['conflict'] not in ('align', 'suppress'):
+        raise PlanError('climate_defaults_invalid')
+    if value['scope'] == 'one_system' and value['direction'] == 'auto':
+        raise PlanError('climate_defaults_invalid')
+    return value
+
+
+def apply_climate_defaults(config, value):
+    """Return an independent config snapshot. Never alter timing or device intent."""
+    from copy import deepcopy
+    result = deepcopy(config)
+    validate_climate_defaults(value)
+    if value is None:
+        return result
+    result['climate_defaults'] = deepcopy(value)
+    members = set()
+    for load in result['loads'].values():
+        if load['kind'] not in ('hvac', 'hvac_power'):
+            continue
+        members.add(load['physical_id'])
+        if 'thermal' in load:
+            load['thermal']['direction'] = value['direction']
+    if value['scope'] == 'one_system' and members:
+        result['climate_platforms'] = {'whole_home': {
+            'name': 'Whole-home A/C system', 'members': sorted(members),
+            'strategy': value['direction'], 'conflict': value['conflict'],
+            'threshold_c':20, 'fallback':value['direction'], 'weather':None}}
+    return result

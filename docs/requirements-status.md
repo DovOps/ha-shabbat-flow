@@ -194,3 +194,7 @@ The owner authorized commit, push, installation and restart of Features 024 and 
 
 
 0.27.0 is published to main and installed with a rollback backup. All 85 files match the CI artifact and four saved stores were unchanged by installation. GitHub application and bilingual documentation checks passed; the live graphical/executable preview loads. HA is RUNNING and the real preview entry is verified in both the native Activity API and screen with authenticated attribution. Outdoor membership/policy configuration and physical timed acceptance remain owner-run; no schedule was armed or device command sent. See checkpoint-035 and Features 024/025 verification.
+
+
+## Instance A/C direction defaults — 0.28.0
+Feature 026 / IC-FR-001–005 and IC-NFR-001 add persistent Settings defaults, fixed Cooling/Heating for a shared outdoor system, optional Dynamic for independent thermal policies, explicit application to existing weekly drafts and heating-only native contracts. Existing armed plans and physical devices remain unchanged. Implementation and regression checks passed; release/live verification is pending. See specs/026-instance-climate-direction/verification.md.

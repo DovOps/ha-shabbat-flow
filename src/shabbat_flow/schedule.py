@@ -78,7 +78,9 @@ def validate_rest_defaults(value):
 
 
 def validate_configuration(config):
-    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms'}))
+    from .climate_policy import validate_climate_defaults
+    validate_climate_defaults(config.get('climate_defaults'))
+    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms','climate_defaults'}))
     if 'post_shutoff' in config: require(type(config['post_shutoff']) is bool)
     require(type(config['schema_version']) is int and config['schema_version'] == 2)
     for field in ('rooms', 'loads', 'groups', 'profiles'):

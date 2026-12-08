@@ -153,7 +153,7 @@ function drawHvac(card,aid){
  if(intent==='temperature'){
   const policy=h.thermal??thermalDefaults();
   const set=(k,v)=>mutate(aid,()=>h.thermal={...(h.thermal??policy),[k]:v});
-  section.append(el('p',t('thermal_help'),'hint'),select(t('thermal_direction'),policy.direction,['cool','auto'].map(v=>[v,t('thermal_'+v)]),v=>{set('direction',v);renderRooms();}),select(t('thermal_target'),policy.target_source,['live','frozen'].map(v=>[v,t('thermal_'+v)]),v=>{set('target_source',v);renderRooms();}));
+  section.append(el('p',t('thermal_help'),'hint'),select(t('thermal_direction'),policy.direction,['cool','heat','auto'].map(v=>[v,t(v==='heat'?'thermal_heat_only':'thermal_'+v)]),v=>{set('direction',v);renderRooms();}),select(t('thermal_target'),policy.target_source,['live','frozen'].map(v=>[v,t('thermal_'+v)]),v=>{set('target_source',v);renderRooms();}));
   section.append(select(t('thermal_unit'),policy.unit,[['C','°C'],['F','°F']],v=>{mutate(aid,()=>h.thermal=convertThresholdUnit(h.thermal??policy,v));renderRooms();}));
   for(const [key,label] of [['start_delta','thermal_start'],['stop_delta','thermal_stop'],['minimum_on','thermal_min_on'],['minimum_off','thermal_min_off']]){const field=input(t(label),policy[key],'number',v=>set(key,Number(v)));const control=field.querySelector('input');control.min=key.includes('delta')?'0':'1';control.max=key.includes('delta')?(policy.unit==='C'?'10':'18'):'60';control.step=key.includes('delta')?'0.1':'1';section.append(field);}
  }

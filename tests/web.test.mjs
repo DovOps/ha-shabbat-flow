@@ -1021,3 +1021,46 @@ test('Disarm is prominent and preserves its confirmed result when status refresh
   assert.ok(text.includes(executionWords[language].inflight_notice+': 1'));assert.ok(all(root).some(e=>e.tag==='h2'&&e.textContent===executionWords[language].disarmed));assert.ok(!all(root).some(e=>e.tag==='h2'&&e.textContent===executionWords[language].armed));
  }
 });
+
+const {climateSettingsWords,directionOptions,renderApplyClimateSettings,setupClimateSettings}=await import('../src/shabbat_flow/web/climate-settings.mjs');
+test('instance direction options, bilingual labels and heating summaries',()=>{
+ assert.deepEqual(directionOptions('one_system'),['cool','heat']);
+ assert.deepEqual(directionOptions('per_plan'),['cool','heat','auto']);
+ assert.deepEqual(Object.keys(climateSettingsWords.en).sort(),Object.keys(climateSettingsWords.he).sort());
+ assert.match(thermalSummary({...thermalDefaults(),direction:'heat'},'en'),/Heating only.*−2/);
+ let b=structuredClone(period);b.config.climate_defaults={scope:'per_plan',direction:'heat',conflict:'align'};
+ b=setWeeklyClimate(b,'room_a_hvac','temperature');assert.equal(b.config.loads.room_a_hvac.thermal.direction,'heat');
+ b.config.climate_platforms={system:{name:'Example system',members:['room_a_hvac','room_b_hvac'],strategy:'cool',conflict:'align',fallback:'cool',threshold_c:20,weather:null}};
+ b=setWeeklyClimate(b,'room_b_hvac','temperature');assert.equal(b.config.loads.room_b_hvac.thermal.direction,'cool');
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}setAttribute(){}}
+ const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
+ const root=renderWeeklyClimate({bundle:b,node,lang:()=> 'en',getBundle:()=>b,onChange:()=>{}});
+ assert.ok(all(root).some(n=>n.textContent?.includes('Direction governed by shared outdoor system: Cooling only')));
+});
+test('explicit defaults application rejects late responses and preserves newer draft edits',async()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}setAttribute(){}}
+ const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
+ let b=structuredClone(period),resolve,calls=0;
+ const root=renderApplyClimateSettings({node,lang:()=> 'en',getBundle:()=>b,onChange:next=>{calls++;b=next;},send:()=>new Promise(r=>resolve=r)});
+ const button=all(root).find(n=>n.tag==='button');const first=button.onclick();
+ b.plan.meals[0].choice='hosting';resolve({bundle:structuredClone(period)});await first;
+ assert.equal(calls,0);assert.equal(b.plan.meals[0].choice,'hosting');
+ assert.ok(all(root).some(n=>n.textContent===climateSettingsWords.en.changed));
+ const second=button.onclick(),next=structuredClone(b);next.config.climate_platforms={};resolve({bundle:next});await second;
+ assert.equal(calls,1);assert.deepEqual(b,next);
+});
+test('instance Settings saves explicit defaults without applying a plan and handles stale saves',async()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}querySelectorAll(){return all(this).filter(n=>['input','select','button'].includes(n.tag));}}
+ const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text),root=node('section');
+ const writes=[];let stale=false;
+ await setupClimateSettings({root,node,lang:()=> 'en',send:async body=>{if(!body)return {revision:3,defaults:null};writes.push(body);if(stale)throw Error('stale_household');return {revision:4,defaults:body.defaults};}});
+ let enable=all(root).find(n=>n.tag==='input');enable.checked=true;enable.onchange();
+ const select=label=>all(root).find(n=>n.tag==='label'&&n.children[0]?.textContent===label).children[1];
+ let direction=select('Temperature control direction');direction.value='auto';direction.onchange();
+ let scope=select('Outdoor-system arrangement');scope.value='one_system';scope.onchange();
+ direction=select('Temperature control direction');assert.equal(direction.value,'cool');assert.deepEqual(direction.children.map(n=>n.value),['cool','heat']);
+ direction.value='heat';direction.onchange();await all(root).find(n=>n.tag==='button').onclick();
+ assert.deepEqual(writes,[{op:'save',revision:3,defaults:{scope:'one_system',direction:'heat',conflict:'align'}}]);
+ stale=true;await all(root).find(n=>n.tag==='button').onclick();assert.equal(writes[1].revision,4);
+ assert.ok(all(root).some(n=>n.textContent===climateSettingsWords.en.stale));
+});

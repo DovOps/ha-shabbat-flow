@@ -1,4 +1,5 @@
-import {renderPlatforms} from './outdoor-climate.mjs';
+import {climateSettingsWords,renderApplyClimateSettings} from './climate-settings.mjs';
+import {resolvePlatform,renderPlatforms} from './outdoor-climate.mjs';
 import {climateWords,thermalDefaults,thermalSummary,convertThresholdUnit} from './climate-ui.mjs';
 export const weeklyClimateWords={
  en:{title:'A/C behavior for this plan',help:'Applies to this whole weekly plan, across all days. House setup and existing armed schedules stay unchanged. Room-use and meal times determine the allowed windows; choosing a behavior does not add times.',behavior:'A/C behavior',scheduled:'Scheduled On/Off',unchanged:'Leave unchanged',temperature:'Temperature-triggered',profile:'Fixed settings from this draft',shared:'Shared A/C — one behavior for these rooms',none:'No A/C is mapped in this draft.',no_times:'No timing rules in this draft. Select a room use or add an A/C activity window to schedule it.',activity_only:'This A/C still uses only the activity windows selected under optional activities.',sensor:'Temperature source: this A/C’s own thermostat reading.',changed:'Preview again to review the updated behavior.'},
@@ -38,7 +39,7 @@ export function setWeeklyClimate(bundle,physical,mode,policy){
  for(const id of ids){const load=next.config.loads[id];
   if(mode==='unchanged'){load.climate_disabled=true;continue;}
   delete load.climate_disabled;load.kind='hvac_power';load.capabilities={};
-  if(mode==='temperature')load.thermal=structuredClone(policy??load.thermal??thermalDefaults());else delete load.thermal;
+  if(mode==='temperature'){const group=Object.values(next.config.climate_platforms??{}).find(g=>g.members.includes(physical));const direction=group?resolvePlatform(group,next.plan.snapshot).mode:next.config.climate_defaults?.direction??'cool';load.thermal=structuredClone(policy??load.thermal??{...thermalDefaults(),direction});}else delete load.thermal;
  }
  // An explicit weekly behavior replaces an older leave-unchanged selection, but preserves activity-only timing.
  if(next.plan.flex&&mode!=='unchanged')next.plan.flex.overrides=next.plan.flex.overrides.filter(o=>!ids.has(o.load)||o.mode!=='unchanged');
@@ -47,6 +48,7 @@ export function setWeeklyClimate(bundle,physical,mode,policy){
 export function renderWeeklyClimate({bundle,node,lang,onChange,getBundle=()=>bundle}){
  const locale=lang(),t=k=>weeklyClimateWords[locale][k]??climateWords[locale][k],root=node('section',undefined,'card weekly-climate');
  root.append(node('h2',t('title')),node('p',t('help'),'hint'));
+ root.append(renderApplyClimateSettings({node,lang,getBundle,onChange}));
  const zones=weeklyClimateZones(bundle);if(!zones.length){root.append(node('p',t('none')));return root;}
  for(const zone of zones){
   const box=node('fieldset',undefined,'card');const roomNames=zone.rooms.map(r=>bundle.config.rooms[r]?.[locale]??r);
@@ -57,9 +59,11 @@ export function renderWeeklyClimate({bundle,node,lang,onChange,getBundle=()=>bun
   if(!zone.hasRules)box.append(node('p',t('no_times'),'hint'));
   if(bundle.plan.flex?.overrides.some(o=>zone.ids.includes(o.load)&&o.mode==='replace'))box.append(node('p',t('activity_only'),'hint'));
   if(zone.mode==='temperature'){
-   let policy=structuredClone(zone.load.thermal);const summary=node('p',thermalSummary(policy,locale));
-   const change=(k,v,redraw=false)=>{policy={...policy,[k]:v};summary.textContent=thermalSummary(policy,locale);onChange(setWeeklyClimate(getBundle(),zone.physical,'temperature',policy),redraw);};
-   box.append(node('p',t('sensor'),'hint'),choose('thermal_direction',policy.direction,['cool','auto'].map(v=>[v,t('thermal_'+v)]),v=>change('direction',v)),choose('thermal_target',policy.target_source,['live','frozen'].map(v=>[v,t('thermal_'+v)]),v=>change('target_source',v)),choose('thermal_unit',policy.unit,[['C','°C'],['F','°F']],v=>{policy=convertThresholdUnit(policy,v);onChange(setWeeklyClimate(getBundle(),zone.physical,'temperature',policy),true);}));
+   const system=Object.values(bundle.config.climate_platforms??{}).find(g=>g.members.includes(zone.physical));
+   const governed=system?.conflict==='align'?resolvePlatform(system,bundle.plan.snapshot).mode:null;
+   let policy=structuredClone(zone.load.thermal);const summary=node('p',thermalSummary(governed?{...policy,direction:governed}:policy,locale));
+   const change=(k,v,redraw=false)=>{policy={...policy,[k]:v};summary.textContent=thermalSummary(governed?{...policy,direction:governed}:policy,locale);onChange(setWeeklyClimate(getBundle(),zone.physical,'temperature',policy),redraw);};
+   box.append(node('p',t('sensor'),'hint'),governed?node('p',`${climateSettingsWords[locale].effective}: ${climateSettingsWords[locale][governed]} · ${system.name}`):choose('thermal_direction',policy.direction,['cool','heat','auto'].map(v=>[v,t(v==='heat'?'thermal_heat_only':'thermal_'+v)]),v=>change('direction',v)),choose('thermal_target',policy.target_source,['live','frozen'].map(v=>[v,t('thermal_'+v)]),v=>change('target_source',v)),choose('thermal_unit',policy.unit,[['C','°C'],['F','°F']],v=>{policy=convertThresholdUnit(policy,v);onChange(setWeeklyClimate(getBundle(),zone.physical,'temperature',policy),true);}));
    for(const [key,label] of [['start_delta','thermal_start'],['stop_delta','thermal_stop'],['minimum_on','thermal_min_on'],['minimum_off','thermal_min_off']]){
     const field=node('label',undefined,'field'),input=node('input');input.type='number';input.required=true;input.value=policy[key];input.min=key.includes('delta')?'0':'1';input.max=key.includes('delta')?(policy.unit==='C'?'10':'18'):'60';input.step=key.includes('delta')?'any':'1';input.dir='ltr';
     field.append(node('span',t(label)),input);input.oninput=()=>change(key,input.value===''?NaN:Number(input.value));box.append(field);

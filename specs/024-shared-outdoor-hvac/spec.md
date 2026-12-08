@@ -15,3 +15,6 @@ OP-NFR-001: EN/HE parity, keyboard/RTL, fictional tests, no new dependency. Test
 
 ## Clarifications and limits
 Household membership must be supplied by the owner; it cannot be inferred. Suppress is the initial default unless explicitly changed. Align is not authority to preempt an already-running opposite-mode device. All physical members must be mapped for comprehensive protection; unlisted units and controllers can still interfere. This release governs scheduled execution, not immediate supervised rehearsal or external automations. Hardware-specific compressor changeover rules remain the installed controller's responsibility; the planner does not initiate a direct opposite-mode change. Forecast-provider integration and reusable House setup defaults are future increments.
+
+
+OP-FR-009: Feature 026 adds optional persistent instance defaults and one-system membership for mapped units. New workspaces inherit them; existing drafts apply them explicitly. This supersedes the earlier deferral of reusable defaults. Frozen runs and external controllers remain unchanged.

@@ -182,7 +182,7 @@ class HouseholdView(BaseView):
                 filters = validate_label_filters(payload.get("label_filters", previous_filters), inv, previous_filters)
                 post_shutoff = payload.get("post_shutoff", data["household"].get("post_shutoff", False))
                 if type(post_shutoff) is not bool: raise ValueError("invalid_request")
-                saved = {"post_shutoff": post_shutoff, "label_filters": filters, "schema_version": 2, "revision": payload["revision"] + 1, "rooms": payload["rooms"], "bindings": bindings}
+                saved = {**({"climate_defaults": data["household"]["climate_defaults"]} if "climate_defaults" in data["household"] else {}), "post_shutoff": post_shutoff, "label_filters": filters, "schema_version": 2, "revision": payload["revision"] + 1, "rooms": payload["rooms"], "bindings": bindings}
                 await data["household_store"].async_save(saved)
                 data["household"] = saved
         except PlanError as exc:
@@ -191,6 +191,53 @@ class HouseholdView(BaseView):
             return self.response({"error": "invalid_request"}, 400)
         except OSError:
             return self.response({"error": "storage_failed"}, 500)
+        return await self.get(request)
+
+
+class ClimateSettingsView(BaseView):
+    url = '/api/shabbat_flow/climate_settings'
+    name = 'api:shabbat_flow:climate_settings'
+
+    async def get(self, request):
+        self.check(request)
+        saved = self.hass.data[DOMAIN]['household']
+        return self.response({'revision':saved['revision'], 'defaults':saved.get('climate_defaults')})
+
+    async def post(self, request):
+        from copy import deepcopy
+        from .engine.climate_policy import validate_climate_defaults, apply_climate_defaults
+        from .engine.schedule import validate_configuration
+        self.check(request)
+        try:
+            payload = await read_body(request)
+            data = self.hass.data[DOMAIN]
+            if payload.get('op') == 'apply' and set(payload) == {'op', 'bundle'}:
+                bundle = deepcopy(payload['bundle'])
+                if not isinstance(bundle, dict) or set(bundle) != {'config', 'plan'}:
+                    raise ValueError('invalid_request')
+                validate_configuration(bundle['config'])
+                defaults = data['household'].get('climate_defaults')
+                if defaults is None:
+                    return self.response({'error':'climate_defaults_missing'}, 400)
+                bundle['config'] = apply_climate_defaults(bundle['config'], defaults)
+                validate_configuration(bundle['config'])
+                return self.response({'bundle':bundle, 'defaults':defaults})
+            if set(payload) != {'op','revision','defaults'} or payload['op'] != 'save' or type(payload['revision']) is not int:
+                raise ValueError('invalid_request')
+            validate_climate_defaults(payload['defaults'])
+            async with data['household_lock']:
+                if payload['revision'] != data['household']['revision']:
+                    return self.response({'error':'stale_household'}, 409)
+                saved = deepcopy(data['household'])
+                saved.update(revision=saved['revision']+1, climate_defaults=payload['defaults'])
+                await data['household_store'].async_save(saved)
+                data['household'] = saved
+        except PlanError as exc:
+            return self.response({'error':exc.code}, 400)
+        except (ValueError, TypeError, KeyError, UnicodeDecodeError, RecursionError):
+            return self.response({'error':'invalid_request'}, 400)
+        except OSError:
+            return self.response({'error':'storage_failed'}, 500)
         return await self.get(request)
 
 

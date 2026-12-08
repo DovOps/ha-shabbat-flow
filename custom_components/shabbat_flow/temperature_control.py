@@ -22,12 +22,12 @@ def contract(hass, target, policy, platform=None):
     validate_thermal(policy)
     state = hass.states.get(target['entity_id'])
     modes = state.attributes.get('hvac_modes', []) if state else []
-    required={'off',platform['mode']} if platform else {'off','cool'} | ({'heat'} if policy['direction']=='auto' else set())
+    required={'off',platform['mode']} if platform else {'off'} | ({'cool','heat'} if policy['direction']=='auto' else {policy['direction']})
     if not hass.services.has_service('climate', 'set_hvac_mode') or not required <= set(modes):
         return None, 'execute_service'
     unit = unit_of(hass, state)
     if unit not in ('C', 'F'): return None, 'execute_temperature_target'
-    result = {'domain': 'climate', 'mode': platform['mode'] if platform else 'cool', 'mode_source': 'temperature', 'thermal': deepcopy(policy), 'temperature_unit': unit}
+    result = {'domain': 'climate', 'mode': platform['mode'] if platform else ('heat' if policy['direction']=='heat' else 'cool'), 'mode_source': 'temperature', 'thermal': deepcopy(policy), 'temperature_unit': unit}
     if policy['target_source'] == 'frozen':
         target_value = state.attributes.get('temperature') if state else None
         if not finite(target_value): return None, 'execute_temperature_target'
@@ -81,8 +81,8 @@ def prepare(executor, run, physical, now):
             runtime.update(paused=False, expected=mode, transition=now.isoformat(), managed=mode in ('cool','heat'))
             # A previous uncertain dispatch is never retried after a window boundary.
             runtime.pop('attempt', None)
-            allowed = ('off','unknown','unavailable',device['platform']['mode']) if device.get('platform') else ('off','cool','unknown','unavailable', *(['heat'] if policy['direction']=='auto' else []))
-            if device.get('platform',{}).get('conflict')=='suppress' and policy['direction']=='cool' and mode=='heat':allowed=('off','unknown','unavailable','cool')
+            allowed = ('off','unknown','unavailable',device['platform']['mode']) if device.get('platform') else ('off','unknown','unavailable', *(['cool','heat'] if policy['direction']=='auto' else [policy['direction']]))
+            if device.get('platform',{}).get('conflict')=='suppress' and policy['direction']!='auto' and mode in ('cool','heat') and mode!=policy['direction']:allowed=('off','unknown','unavailable',policy['direction'])
             if mode not in allowed:
                 runtime['paused']=True
                 remember(runtime, now, 'thermal_override')

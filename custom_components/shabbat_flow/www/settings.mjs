@@ -1,3 +1,4 @@
+import {setupClimateSettings} from './climate-settings.mjs';
 import {request} from './transport.mjs';
 import {setupSMS} from './notifications.mjs';
 const $=id=>document.getElementById(id),node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -10,6 +11,7 @@ function draw(){
  const root=$('dependencies');root.replaceChildren();
  for(const d of data.dependencies){const card=node('section',undefined,'card dependency-'+d.status);card.append(node('h2',t('dep_'+d.id)),node('p',t('dep_'+d.requirement)),node('strong',(d.ready?'✓ ':d.detected?'⚠ ':'○ ')+t('dep_'+d.status),d.ready?'':'error'),node('p',t('dep_hint_'+d.hint)));root.append(card);}
  setupSMS({root:$('sms'),api,node,t});
+ setupClimateSettings({root:$('climate-settings'),node,lang:()=>language});
 }
 async function refresh(){try{data=await api({op:'dependencies'});$('error').textContent='';draw();}catch{$('error').textContent=catalogs?t('sms_error'):'Open Settings inside Home Assistant. / יש לפתוח הגדרות מתוך Home Assistant.';}}
 $('refresh').onclick=refresh;$('language').onchange=()=>{language=$('language').value;if(data)draw();};

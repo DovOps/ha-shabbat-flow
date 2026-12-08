@@ -228,3 +228,35 @@ async def test_weekly_disabled_preview_cannot_change_frozen_run(host,monkeypatch
     assert load['contract'].get('thermal') is None
     assert ready['events']==compile_schedule(**b)['events'] and not c
     assert x.data['runs'][r['id']]==frozen
+
+
+@pytest.mark.asyncio
+async def test_heating_only_cycle_reload_and_cooling_override(host,monkeypatch):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,direction='heat')
+    assert r['contracts'][p]['mode']=='heat'
+    from custom_components.shabbat_flow.api import ClimateSettingsView
+    from test_integration import Request
+    import json
+    frozen=deepcopy(x.data['runs'][r['id']])
+    await ClimateSettingsView(hass).post(Request(json.dumps({'op':'save','revision':0,'defaults':{'scope':'one_system','direction':'cool','conflict':'align'}}).encode()))
+    assert x.data['runs'][r['id']]==frozen
+    await tick(0,19);await tick(5,19)
+    assert [call.data['hvac_mode'] for call in c]==['heat']
+    await tick(10,22.7)
+    assert [call.data['hvac_mode'] for call in c]==['heat','off']
+    await tick(15,29);assert len(c)==2
+    await x.close();other=Executor(hass);await other.load()
+    assert other.data['runs'][r['id']]['contracts'][p]['thermal']['direction']=='heat'
+    await other.close()
+
+
+@pytest.mark.asyncio
+async def test_heating_only_contract_accepts_heat_without_cool(host):
+    hass,_=host
+    hass.services.async_register('climate','set_hvac_mode',lambda call:None)
+    hass.states.async_set('climate.example_heat','off',{'hvac_modes':['off','heat'],'temperature':22})
+    target={'entity_id':'climate.example_heat'}
+    contract,reason=tc.contract(hass,target,{**DEFAULT_THERMAL,'direction':'heat'})
+    assert reason is None and contract['mode']=='heat'
+    assert tc.contract(hass,target,DEFAULT_THERMAL)[1]=='execute_service'
+    assert tc.contract(hass,target,{**DEFAULT_THERMAL,'direction':'auto'})[1]=='execute_service'

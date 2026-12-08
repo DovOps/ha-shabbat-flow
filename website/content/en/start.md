@@ -117,3 +117,15 @@ Entries carry the authenticated user context and concise run/plan identifiers, w
 6. Return to the actual weekend draft, regenerate Preview after the final changes, and arm only that dated plan when satisfied. Confirm ARMED, included devices and next action. Editing the draft afterward does not change the armed snapshot.
 
 Tests are recommended acceptance checks, not new eligibility gates. No deployment automatically runs a trial or arms the weekend plan.
+
+### One direction for your A/C system
+
+In **Settings → A/C system settings**, enable instance defaults. If every mapped A/C shares one outdoor system, select **All mapped A/Cs share one outdoor system**, then **Cooling only** or **Heating only**. Choose whether opposite scheduled requests use that direction or are skipped. Dynamic is offered when groups are configured per plan; it never overrides a shared group's fixed direction. No device changes when Settings is saved.
+
+New plans inherit these settings. For an existing weekly draft, use **A/C behavior for this plan → Apply A/C settings to this plan**, then generate Preview again. The one-system option replaces the draft's outdoor grouping with all mapped A/Cs, including units left unchanged. Room behavior, lighting, timings, thermostat targets and thresholds are preserved. Saved and armed plans are not changed by saving Settings; armed rules remain frozen.
+
+Heating only starts below target minus the start deviation and stops when temperature returns inside the smaller stop band. It never requests cooling. Dynamic allows either direction only within the plan's outdoor-system restrictions. With alignment enabled, each room shows its governing system direction and retains its own temperature settings. Turning off instance defaults affects future inheritance; it does not strip protection from an existing draft.
+
+### Find an area that is not included yet
+
+**Rooms at a glance** lists included areas. On **Review house setup**, scroll past the room summaries and choose **Choose rooms**. Set **Rooms to show → All rooms**, select the existing area, then choose **Save selection & continue**. Choose Hallway as its type, assign main and night/background lights, and open **Night, morning and meal lighting**. Labels help find devices but do not add them to a schedule by themselves. House setup changes do not automatically refresh an existing weekly draft.
