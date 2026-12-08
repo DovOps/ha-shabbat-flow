@@ -1,6 +1,6 @@
 # Instance A/C direction defaults
 
-Status: implemented and locally verified; release 0.28.0 publication and deployment in progress.
+Status: implemented, tested, published and installed as 0.28.0; live Settings verified. Physical acceptance remains owner-run.
 
 IC-FR-001: Settings stores an optional instance A/C policy: all mapped units share one outdoor system, or outdoor groups are managed per plan; cooling only, heating only or dynamic thermal direction; and suppress/align for the shared system. One shared system permits only fixed Cool or Heat. Dynamic does not arbitrate a shared outdoor platform. Legacy installations retain their existing behavior until explicitly configured.
 IC-FR-002: New household workspaces inherit saved defaults. An existing draft offers Apply A/C settings to this plan, preserving timing, lighting, room behavior, targets, hysteresis, dwell, leave-unchanged and activity overrides. Applying the one-system setting explicitly replaces draft outdoor grouping with all distinct mapped A/Cs, including inactive members. Per-plan grouping retains existing groups. No unmapped units are inferred.
