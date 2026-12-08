@@ -9,4 +9,4 @@
 - [ ] Owner acceptance of physical HVAC behavior and full-period live forecast advice once the requested dates enter the provider’s hourly horizon.
 - [x] Reproduce native enum flag rejection and correct capability discovery without adding a weather source.
 - [x] Verify 0.29.1 capability repair: 108 core, 90 web and 283 HA tests on each supported version.
-- [ ] Deploy and live-verify 0.29.1 without saving a direction or activating control.
+- [x] Deploy and live-verify 0.29.1 source discovery and forecast retrieval without saving a direction or activating control.

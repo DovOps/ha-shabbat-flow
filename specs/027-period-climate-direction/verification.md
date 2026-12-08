@@ -17,7 +17,7 @@ Release package: `shabbat-flow-0.29.0.zip`, SHA-256 `7a22be15dbba3a818ede48f177d
 - [Application CI](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48061704938) and [bilingual website publication](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48061704854) passed.
 - The downloaded CI artifact matches the release archive hash above. All 89 installed files match the archive. An on-host component and four-store rollback backup was created; all saved stores stayed byte-identical during installation.
 - One authorized HA restart loaded the versioned frontend and new direction API. The served direction module matches the packaged bytes.
-- Read-only live browser checks confirmed permanent outdoor-system settings, preserved existing defaults, the dated direction card and optional forecast controls. No Settings or period choice was saved. The installed weather source reported no hourly capability, correctly disabling advice; live forecast advice remains unverified until a capable source is available.
+- Read-only live browser checks confirmed permanent outdoor-system settings, preserved existing defaults, the dated direction card and optional forecast controls. No Settings or period choice was saved. The application reported no hourly capability and disabled advice. This was later traced to the native enum detection bug documented below, not an actual provider limitation.
 - Saved household, execution and rehearsal records match pre-restart hashes. No control runs exist; rehearsals remain completed. No arming, device service, rehearsal application or automation change was performed.
 - HA reported RUNNING at 12:51 UTC after the single restart. The deployment checkpoint also passed 108 core tests, 90 web tests, generated-asset parity and repository hygiene.
 
@@ -28,4 +28,10 @@ The 0.29.0 live source warning was caused by an overly strict `type(value) is in
 
 Read-only native forecast retrieval succeeded against the existing provider. Its hourly horizon did not cover the upcoming observance period at inspection time. Coverage remains a separate condition: do not invent a suggestion from current weather or substitute daily extrema for hourly day/night coverage. Earlier deployment notes describe what the UI reported, not the provider’s actual capabilities.
 
-Repair verification: 108 core tests, 90 web tests and 283 HA integration tests on each of HA 2026.8.2 and 2026.11.2 passed. Repository hygiene and generated-asset parity passed. Release package SHA-256: `00917f0c323b1972acb606dee59a43539fd5058f3665bc909a8065ad73810448`. Live rollout pending.
+Repair verification: 108 core tests, 90 web tests and 283 HA integration tests on each of HA 2026.8.2 and 2026.11.2 passed. Repository hygiene and generated-asset parity passed. Release package SHA-256: `00917f0c323b1972acb606dee59a43539fd5058f3665bc909a8065ad73810448`. Installed with all 89 file bytes verified against the archive and matching downloaded CI artifact; four saved stores stayed byte-identical and a rollback backup was created.
+
+
+- Repair commit: `a0b974aa75715ab1d2bed1d371d4e30339c343d1`; [application CI](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48066490653) and [bilingual docs publication](https://github.com/DovOps/ha-shabbat-flow/actions/runs/48066490595) passed.
+- One restart loaded the repaired API. Live discovery now reports the existing provider as available and hourly-capable. The browser’s enabled forecast button retrieves native data successfully and displays incomplete coverage for dates outside the current hourly horizon, without selecting or saving a direction.
+- The previous no-hourly-source conclusion is superseded by this confirmed repair. No new integration, API key, provider configuration or location transfer was required. Full-period live recommendation acceptance still depends on the requested dates entering the source’s hourly horizon.
+- Post-restart household, execution and rehearsal record hashes match the preflight; there are no control runs. No room timing, saved weekly direction, automation or device state was changed by the repair workflow.
