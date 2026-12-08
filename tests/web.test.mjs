@@ -1,3 +1,4 @@
+import {platformWords,resolvePlatform,updatePlatform,renderPlatforms,groupAllPlatforms} from '../src/shabbat_flow/web/outdoor-climate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -736,7 +737,7 @@ test('executable preview arms its exact displayed events with one click and no c
  };
  const bundle={plan:{snapshot:{timezone:'UTC'}}};
  const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
-  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,thermalSummary,thermalAction,onRehearse:()=>calls.push({op:'navigate_rehearsal'})};
+  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,platformWords,thermalSummary,thermalAction,onRehearse:()=>calls.push({op:'navigate_rehearsal'})};
  runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en',onRehearse});",context);
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
@@ -757,11 +758,70 @@ test('executable preview arms its exact displayed events with one click and no c
  await button('try_now').onclick();assert.equal(calls.at(-1).op,'navigate_rehearsal');
  assert.ok(!calls.some(c=>c.op==='activate'));assert.equal(button('arm').disabled,false);
  calls.pop();
+ report.loads[1].contract.platform={name:'Example system',mode:'cool',conflict:'suppress'};
+ report.loads[1].contract.on_suppressed=true;
+ await button('review').onclick();
+ assert.ok(all(root).some(n=>n.textContent===platformWords.en.platform_suppressed));
+ assert.ok(!all(root).some(n=>n.textContent?.includes('A/C On mode: Heating')));
+ assert.ok(all(root).some(n=>n.textContent===platformWords.en.platform_skipped_count+': 1'));
  await button('arm').onclick();
  const activation=calls.at(-1);
  assert.equal(activation.op,'activate');assert.deepEqual(activation.included,['selected','deselected']);assert.equal(activation.confirmed,true);
  assert.ok(!calls.some(call=>call.op==='approve'||call.op==='arm'));
  assert.ok(all(root).some(node=>node.textContent===executionWords.en.armed));
+});
+
+test('outdoor policy is weekly, dated, bilingual and preserves independent lighting',()=>{
+ const g={name:'Example system',members:['room_a_hvac','room_b_hvac'],strategy:'weather',conflict:'suppress',threshold_c:20,fallback:'cool',weather:null};
+ const b=updatePlatform(period,'system',g),snapshot=b.plan.snapshot;
+ assert.equal(resolvePlatform(g,snapshot).basis,'fallback');
+ g.weather={temperature:68,unit:'F',start:snapshot.preparation_start,end:snapshot.end};
+ assert.deepEqual(resolvePlatform(g,snapshot),{mode:'heat',basis:'weather'});
+ assert.equal(resolvePlatform(g,{...snapshot,end:'different period'}).basis,'fallback');
+ const next=updatePlatform(b,'system',{weather:g.weather});
+ assert.deepEqual(next.plan,period.plan);assert.deepEqual(next.config.loads,period.config.loads);
+ assert.ok(!period.config.climate_platforms);assert.equal(b.config.climate_platforms.system.weather,null);
+ assert.deepEqual(updatePlatform(next,'system',null).config.climate_platforms,{});
+ assert.deepEqual(Object.keys(platformWords.en).sort(),Object.keys(platformWords.he).sort());
+});
+
+test('outdoor controls assign physical units once and retain current weekly edits',()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}}
+ const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text);
+ let b=structuredClone(period);
+ const render=()=>renderPlatforms({bundle:b,zones:weeklyClimateZones(b),node,lang:()=> 'en',getBundle:()=>b,onChange:next=>b=next});
+ let root=render();all(root).find(n=>n.tag==='button'&&n.textContent===platformWords.en.platform_add).onclick();
+ root=render();const input=all(root).find(n=>n.type==='checkbox');input.checked=true;input.onchange();
+ const member=b.config.climate_platforms.system_1.members[0];
+ root=render();all(root).find(n=>n.tag==='button'&&n.textContent===platformWords.en.platform_add).onclick();
+ root=render();const boxes=all(root).filter(n=>n.tag==='fieldset');
+ assert.ok(all(boxes[1]).find(n=>n.type==='checkbox').disabled);
+ assert.equal(b.config.climate_platforms.system_1.members[0],member);
+ const name=all(boxes[0]).find(n=>n.tag==='input'&&n.maxLength===100);b.plan.meals[0].choice='hosting';name.value='Renamed system';name.oninput();
+ assert.equal(b.plan.meals[0].choice,'hosting');assert.equal(b.config.climate_platforms.system_1.name,'Renamed system');
+});
+
+test('one-system shortcut includes unchanged A/Cs once and leaves schedules intact',()=>{
+ const b=structuredClone(period);b.config.loads.alias=structuredClone(b.config.loads.room_a_hvac);
+ b.config.loads.room_b_hvac.climate_disabled=true;
+ const before=structuredClone(b),next=groupAllPlatforms(b,platformWords.en.platform_whole_home);
+ assert.deepEqual(b,before);assert.deepEqual(next.plan,b.plan);assert.deepEqual(next.config.loads,b.config.loads);
+ assert.deepEqual(next.config.climate_platforms.system_1.members,['room_a_hvac','room_b_hvac']);
+ assert.equal(next.config.climate_platforms.system_1.conflict,'suppress');
+ assert.equal(next.config.climate_platforms.system_1.strategy,'cool');
+ assert.throws(()=>groupAllPlatforms(next,'Replacement'),/platform_invalid/);
+ for(const lang of ['en','he']){
+  class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}}
+  let current=structuredClone(b),redrawn=false;
+  const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
+  const root=renderPlatforms({bundle:current,zones:weeklyClimateZones(current),node,lang:()=>lang,getBundle:()=>current,onChange:(next,redraw)=>{current=next;redrawn=redraw;}});
+  const editor=root.children.find(n=>n.hidden);assert.ok(editor);
+  all(root).find(n=>n.textContent===platformWords[lang].platform_separate).onclick();assert.equal(editor.hidden,false);
+  current.plan.meals[0].choice='hosting';
+  all(root).find(n=>n.textContent===platformWords[lang].platform_all).onclick();
+  assert.equal(current.plan.meals[0].choice,'hosting');assert.ok(redrawn);
+  assert.equal(current.config.climate_platforms.system_1.name,platformWords[lang].platform_whole_home);
+ }
 });
 
 const {rehearsalWords}=await import('../src/shabbat_flow/web/rehearsal.mjs');
@@ -906,4 +966,58 @@ test('rehearsal entry loads once, retains scope, clears changed drafts and rejec
  const error=all(root).find(n=>n.className==='error');assert.match(error.textContent,/No devices changed/);assert.ok(error.focused&&error.scrolled);
  assert.equal(calls.at(-1).op,'review');assert.ok(!calls.some(c=>c.op==='apply'||c.op==='activate'));
 
+});
+
+test('only explicit Generate Preview sends Activity intent; validation leaves the bundle unchanged',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/period.mjs',import.meta.url),'utf8');
+ const functions=source.slice(source.indexOf('async function validate('),source.indexOf('async function boot('));
+ const calls=[],bundle={config:{},plan:{language:'he'}},before=JSON.stringify(bundle),els=new Map();
+ const context={bundle,revision:0,result:null,householdMode:true,structuredClone,lang:()=> 'he',crypto:{randomUUID:()=> 'fictional-preview-id'},
+  document:{querySelector:()=>null},$:id=>{if(!els.has(id))els.set(id,{});return els.get(id);},renderTimeline(){},message(){},setFlow(){},error(e){throw e;},executionUI:{showPreview:async()=>{}},
+  fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return {ok:true,json:async()=>({complete:true,events:[]})};}};
+ runInNewContext(functions+'\nglobalThis.actions={validate,preview};',context);
+ await context.actions.validate(bundle);assert.ok(!calls[0].body.activity);
+ calls.length=0;await context.actions.preview();
+ assert.deepEqual(JSON.parse(JSON.stringify(calls[0].body.activity)),{id:'fictional-preview-id',language:'he'});
+ assert.ok(!calls[1].body.bundle.activity);assert.equal(JSON.stringify(bundle),before);
+});
+
+test('Plan control link invokes Armed status navigation instead of a hidden fragment',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/plan-status.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ class Element{constructor(tag){this.tag=tag;this.children=[];this.dataset={};}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(){}}
+ const all=n=>[n,...n.children.flatMap(all)];
+ for(const language of ['en','he']){
+  const root=new Element('section');let opened=0,prevented=false;
+  const context={root,document:{createElement:t=>new Element(t)},window:{addEventListener(){},removeEventListener(){}},setInterval:()=>1,clearInterval(){},
+   request:async()=>({ok:true,json:async()=>({runs:[],execution:{runs:[{id:'fixture',status:'armed',start:'2027-01-08',end:'2027-01-09',timezone:'UTC',included:[],excluded:[]}]}})}),
+   lang:()=>language,onManageControl:()=>opened++};
+  runInNewContext(source+'\nglobalThis.ui=setupPlanStatus({root,lang,onManageControl});',context);
+  await new Promise(resolve=>setImmediate(resolve));
+  const link=all(root).find(e=>e.tag==='a'&&e.href==='#execution-panel');assert.ok(link);
+  link.onclick({preventDefault:()=>prevented=true});assert.equal(opened,1);assert.equal(prevented,true);context.ui.dispose();
+ }
+});
+
+test('Disarm is prominent and preserves its confirmed result when status refresh fails, in both languages',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/execution.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ class Element{constructor(tag){this.tag=tag;this.children=[];}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(){}}
+ const all=n=>[n,...n.children.flatMap(all)];
+ for(const language of ['en','he']){
+  const root=new Element('section'),calls=[];let stopped=false;
+  const r={id:'fictional-run',revision:2,status:'armed',start:'2027-01-08',end:'2027-01-09',timezone:'UTC',included:[],excluded:[],mapping:{},blocked:{}};
+  const context={root,document:{createElement:t=>new Element(t)},climateWords,platformWords,thermalSummary,thermalAction,lang:()=>language,
+   request:async(url,options)=>{if(options){const body=JSON.parse(options.body);calls.push(body);assert.equal(body.op,'disarm');stopped=true;return {ok:true,json:async()=>({status:'disarmed',inflight:1})};}if(stopped)throw Error('fixture refresh failure');return {ok:true,json:async()=>({runs:[r]})};}};
+  runInNewContext(source+'\nsetupExecution({root,getBundle:()=>({}),isReady:()=>false,lang,integrated:true});',context);
+  await new Promise(resolve=>setImmediate(resolve));
+  const buttons=all(root).filter(e=>e.tag==='button'),disarm=buttons.find(e=>e.textContent===executionWords[language].disarm);
+  assert.ok(disarm);assert.ok(buttons.indexOf(disarm)<buttons.findIndex(e=>e.textContent===executionWords[language].view_frozen));
+  assert.ok(all(root).some(e=>e.textContent===executionWords[language].disarm_help));
+  await disarm.onclick();assert.equal(calls.length,1);assert.equal(calls[0].revision,2);
+  const text=all(root).map(e=>e.textContent??'').join(' ');
+  assert.ok(text.includes(executionWords[language].disarmed_notice));assert.ok(text.includes(executionWords[language].status_read_failed));
+  assert.ok(text.includes(executionWords[language].inflight_notice+': 1'));assert.ok(all(root).some(e=>e.tag==='h2'&&e.textContent===executionWords[language].disarmed));assert.ok(!all(root).some(e=>e.tag==='h2'&&e.textContent===executionWords[language].armed));
+ }
 });

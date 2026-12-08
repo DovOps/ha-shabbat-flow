@@ -4,8 +4,9 @@ from copy import deepcopy
 from datetime import timedelta
 from math import isfinite
 from homeassistant.core import Context
-from .engine.climate_policy import validate_thermal, desired_mode
+from .engine.climate_policy import validate_thermal, desired_mode, platform_desired_mode
 from .ownership import instant
+from . import platform_control
 
 
 def finite(value):
@@ -17,15 +18,16 @@ def unit_of(hass, state):
     return str(unit).replace('°', '')
 
 
-def contract(hass, target, policy):
+def contract(hass, target, policy, platform=None):
     validate_thermal(policy)
     state = hass.states.get(target['entity_id'])
     modes = state.attributes.get('hvac_modes', []) if state else []
-    if not hass.services.has_service('climate', 'set_hvac_mode') or not {'off', 'cool'} <= set(modes) or policy['direction'] == 'auto' and 'heat' not in modes:
+    required={'off',platform['mode']} if platform else {'off','cool'} | ({'heat'} if policy['direction']=='auto' else set())
+    if not hass.services.has_service('climate', 'set_hvac_mode') or not required <= set(modes):
         return None, 'execute_service'
     unit = unit_of(hass, state)
     if unit not in ('C', 'F'): return None, 'execute_temperature_target'
-    result = {'domain': 'climate', 'mode': 'cool', 'mode_source': 'temperature', 'thermal': deepcopy(policy), 'temperature_unit': unit}
+    result = {'domain': 'climate', 'mode': platform['mode'] if platform else 'cool', 'mode_source': 'temperature', 'thermal': deepcopy(policy), 'temperature_unit': unit}
     if policy['target_source'] == 'frozen':
         target_value = state.attributes.get('temperature') if state else None
         if not finite(target_value): return None, 'execute_temperature_target'
@@ -79,7 +81,9 @@ def prepare(executor, run, physical, now):
             runtime.update(paused=False, expected=mode, transition=now.isoformat(), managed=mode in ('cool','heat'))
             # A previous uncertain dispatch is never retried after a window boundary.
             runtime.pop('attempt', None)
-            if mode not in ('off','cool','unknown','unavailable') and not (policy['direction']=='auto' and mode=='heat'):
+            allowed = ('off','unknown','unavailable',device['platform']['mode']) if device.get('platform') else ('off','cool','unknown','unavailable', *(['heat'] if policy['direction']=='auto' else []))
+            if device.get('platform',{}).get('conflict')=='suppress' and policy['direction']=='cool' and mode=='heat':allowed=('off','unknown','unavailable','cool')
+            if mode not in allowed:
                 runtime['paused']=True
                 remember(runtime, now, 'thermal_override')
         else:
@@ -112,13 +116,17 @@ def prepare(executor, run, physical, now):
             status='thermal_sensor'; remember(runtime, now, status)
         else:
             runtime['inputs']=values
-            desired=desired_mode(policy,mode,**values)
+            desired=platform_desired_mode(device,mode,**values)
             status='thermal_waiting' if desired=='off' else 'thermal_'+desired
+            if desired=='off' and mode=='off' and device.get('platform',{}).get('conflict')=='suppress' and desired_mode(policy,mode,**values)!='off':status='platform_suppressed'
             remember(runtime, now, status, **values)
         elapsed=(now-instant(runtime.get('transition', now.isoformat()))).total_seconds()
         delay=policy['minimum_off' if mode=='off' else 'minimum_on']*60
         if desired != mode and elapsed < delay:
             remember(runtime, now, 'thermal_delay', until=(instant(runtime['transition'])+timedelta(seconds=delay)).isoformat()); return None
+    reason=platform_control.guard(executor,run,physical,desired,now) if desired in ('cool','heat') else None
+    if reason:
+        remember(runtime,now,reason);return None
     if desired == mode or desired not in ('off','cool','heat'):
         if not opened: remember(runtime, now, status)
         return None
@@ -143,8 +151,11 @@ async def dispatch(executor,rid,physical,window,wanted,before,now):
         if not state or state.state!=before: return
         if wanted not in state.attributes.get('hvac_modes',[]): return
         values=inputs(executor.hass,entity,device,now)
-        if wanted!='off' and (values is None or desired_mode(device['thermal'],before,**values)!=wanted): return
-        if wanted=='off' and due[-1]['action']['state']=='on' and values is not None and desired_mode(device['thermal'],before,**values)!='off': return
+        if wanted!='off' and (values is None or platform_desired_mode(device,before,**values)!=wanted): return
+        if wanted=='off' and due[-1]['action']['state']=='on' and values is not None and platform_desired_mode(device,before,**values)!='off': return
+        reason=platform_control.guard(executor,run,physical,wanted,now)
+        if reason:
+            remember(runtime,now,reason);await executor.commit(data);return
         context=Context()
         attempt={'status':'dispatching','mode':wanted,'at':now.isoformat(),'context_id':context.id}
         runtime.update(attempt=attempt,transition=now.isoformat(),managed=True)
@@ -158,8 +169,12 @@ async def dispatch(executor,rid,physical,window,wanted,before,now):
         if not latest_due or latest_due[-1]['id']!=window or latest_now>instant(run['end'])+timedelta(seconds=120): return
         if not executor.valid_target(run,physical) or executor.dispatch_guard(run,physical) or not latest or latest.state!=before: return
         latest_values=inputs(executor.hass,entity,device,latest_now)
-        if wanted!='off' and (latest_values is None or desired_mode(device['thermal'],before,**latest_values)!=wanted): return
-        if wanted=='off' and latest_due[-1]['action']['state']=='on' and latest_values is not None and desired_mode(device['thermal'],before,**latest_values)!='off': return
+        if wanted!='off' and (latest_values is None or platform_desired_mode(device,before,**latest_values)!=wanted): return
+        if wanted=='off' and latest_due[-1]['action']['state']=='on' and latest_values is not None and platform_desired_mode(device,before,**latest_values)!='off': return
+        reason=platform_control.guard(executor,run,physical,wanted,latest_now)
+        if reason:
+            runtime['attempt']['status']='suppressed';remember(runtime,latest_now,reason)
+            await executor.commit(data);return
         executor.inflight.add((rid,'thermal-'+physical))
         call=executor.hass.services.async_call('climate','set_hvac_mode',{'entity_id':entity,'hvac_mode':wanted},blocking=True,context=context)
     try:

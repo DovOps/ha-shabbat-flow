@@ -1,3 +1,4 @@
+import {renderPlatforms} from './outdoor-climate.mjs';
 import {climateWords,thermalDefaults,thermalSummary,convertThresholdUnit} from './climate-ui.mjs';
 export const weeklyClimateWords={
  en:{title:'A/C behavior for this plan',help:'Applies to this whole weekly plan, across all days. House setup and existing armed schedules stay unchanged. Room-use and meal times determine the allowed windows; choosing a behavior does not add times.',behavior:'A/C behavior',scheduled:'Scheduled On/Off',unchanged:'Leave unchanged',temperature:'Temperature-triggered',profile:'Fixed settings from this draft',shared:'Shared A/C — one behavior for these rooms',none:'No A/C is mapped in this draft.',no_times:'No timing rules in this draft. Select a room use or add an A/C activity window to schedule it.',activity_only:'This A/C still uses only the activity windows selected under optional activities.',sensor:'Temperature source: this A/C’s own thermostat reading.',changed:'Preview again to review the updated behavior.'},
@@ -67,11 +68,13 @@ export function renderWeeklyClimate({bundle,node,lang,onChange,getBundle=()=>bun
   }
   root.append(box);
  }
+ root.append(renderPlatforms({bundle,zones,node,lang,getBundle,onChange}));
  return root;
 }
 
 export function renderWeeklyClimateSummary({bundle,node,lang}){
  const t=k=>weeklyClimateWords[lang()][k],root=node('section');root.append(node('h3',t('title')));
  for(const zone of weeklyClimateZones(bundle))root.append(node('p',`${zone.rooms.map(r=>bundle.config.rooms[r]?.[lang()]??r).join(' + ')||zone.load.label[lang()]} · ${zone.load.label[lang()]}: ${t(zone.mode)}`));
+ root.append(renderPlatforms({bundle,zones:weeklyClimateZones(bundle),node,lang,summary:true}));
  return root;
 }

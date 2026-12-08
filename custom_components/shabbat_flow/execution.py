@@ -13,6 +13,8 @@ from .engine.schedule import compile_schedule, digest
 from .observe import atomic_save, reading, resolve_mapping, DEFAULT_POLICY
 from .ownership import automation_sources, instant
 from .household import internal_id
+from . import platform_control
+from .activity import record as record_activity
 
 CONTRACT = 1
 ACTIVE = {'armed', 'running'}
@@ -153,6 +155,7 @@ def load_store(path):
                 if domain=='climate' and any(e['action']['state']=='on' for e in events) and device.get('mode') not in MODES:raise ValueError('execute_store')
                 policies=[l.get('thermal') for l in r['bundle']['config']['loads'].values() if l['physical_id']==physical]
                 if device.get('thermal') != policies[0] or any(p != policies[0] for p in policies):raise ValueError('execute_store')
+                platform_control.validate_contract(r['bundle'],physical,device,r['mapping'])
                 if device.get('thermal'):
                     from .engine.climate_policy import validate_thermal
                     validate_thermal(device['thermal'])
@@ -287,13 +290,27 @@ class Executor:
             if approved and native and supported and ((role=='hvac' and domain=='climate') or (role=='fan' and domain in ('fan','switch'))):
                 load['reasons']=[r for r in load['reasons'] if r not in ('execute_unsupported','execute_service') and (r!='execute_no_events' or not events)]
             if target and events and not load['reasons']:
+                from .engine.climate_policy import resolve_platform
+                group=next((g for g in bundle['config'].get('climate_platforms',{}).values() if physical in g['members']),None)
+                platform=resolve_platform(group,bundle['plan']['snapshot']) if group else None
                 thermal=next((l['thermal'] for l in aliases if 'thermal' in l),None)
                 if thermal:
                     from .temperature_control import contract as thermal_contract
-                    device,reason=thermal_contract(self.hass,target,thermal)
-                else:device,reason=await contract(self.hass,target,events,now)
+                    device,reason=thermal_contract(self.hass,target,thermal,platform)
+                else:
+                    fallback=platform['mode'] if platform and platform['conflict']=='align' else None
+                    device,reason=await contract(self.hass,target,events,now,fallback_mode=fallback)
                 if reason:load['reasons'].append(reason)
                 else:load['contract']=device
+        platform_control.attach(report,bundle)
+        for row in report['loads']:
+            device=row.get('contract',{}); policy=device.get('platform')
+            state=self.hass.states.get(row['entity_id']) if row.get('entity_id') else None
+            if policy and not device.get('on_suppressed') and policy['mode'] not in (state.attributes.get('hvac_modes',[]) if state else []):
+                row['reasons'].append('platform_unsupported')
+            if policy:
+                reason=platform_control.guard(self,{'contracts':{row['physical_id']:device}},row['physical_id'],policy['mode'],now)
+                if reason:row['information'].append(reason)
         eligible={l['physical_id'] for l in report['loads'] if not l['reasons']}
         report['events']=[e for e in compiled['events'] if e['physical_id'] in eligible and e['intent']!='track_only']
         report['execution_policy']='command_sequence'
@@ -307,7 +324,7 @@ class Executor:
         report['approval_review_digest']=report['review_digest']
         return report
 
-    async def activate(self, bundle, included, review_digest, request_id, actor, confirmed, now=None):
+    async def activate(self, bundle, included, review_digest, request_id, actor, confirmed, now=None, *, activity_context=None):
         now = now or now_utc()
         if confirmed is not True:
             raise ValueError('execute_exclusions')
@@ -328,7 +345,7 @@ class Executor:
             raise ValueError('execute_blocked')
         qualifications = {i: 'Owner confirmed scheduled command sequence; test evidence is informational.' for i in included}
         run = await self.approve(bundle, included, report['approval_review_digest'], qualifications, {}, DEFAULT_RECOVERY, request_id, actor, now, True, activation_review=review_digest)
-        return await self.arm(run['id'], run['revision'], run['approval_digest'], now)
+        return await self.arm(run['id'], run['revision'], run['approval_digest'], now, activity_context=activity_context)
 
     async def approve(self,bundle,included,review_digest,qualifications,attestations,options,request_id,actor,now=None,acknowledge_exclusions=False,activation_review=None):
         now=now or now_utc();options=recovery(options)
@@ -366,7 +383,7 @@ class Executor:
             r['sealed']=sealed_fields(r);r['approval_digest']=digest(r['sealed']);data['runs'][rid]=r
             await self.commit(data);return self.public(r)
 
-    async def arm(self,rid,revision,approval_digest,now=None):
+    async def arm(self,rid,revision,approval_digest,now=None,*,activity_context=None):
         now=now or now_utc()
         async with self.lock:
             if self.error or self.closed:raise ValueError('execute_store')
@@ -379,22 +396,25 @@ class Executor:
             if any(self.source_changed(r,i) for i in r['included']) or any(l['reasons'] for l in report['loads'] if l['physical_id'] in r['included']) or any(report['mapping'].get(i)!=r['mapping'][i] for i in r['included']):raise ValueError('execute_stale')
             if r.get('execution_policy')=='command_sequence' and any({k:v for k,v in l.get('contract',{}).items() if k!='mode_source'}!={k:v for k,v in r['contracts'][l['physical_id']].items() if k!='mode_source'} for l in report['loads'] if l['physical_id'] in r['included']):raise ValueError('execute_stale')
             for old in self.data['runs'].values():
-                if old['status'] in ACTIVE and instant(old['start'])<instant(r['end']) and instant(old['end'])>instant(r['start']) and set(old['included'])&set(r['included']):raise ValueError('execute_overlap')
+                if old['status'] in ACTIVE and instant(old['start'])<instant(r['end']) and instant(old['end'])>instant(r['start']) and platform_control.scope(old)&platform_control.scope(r):raise ValueError('execute_overlap')
             rehearsal=self.hass.data['shabbat_flow'].get('rehearsal')
-            if rehearsal and rehearsal.overlaps(r['included'],instant(r['start']),instant(r['end'])):raise ValueError('execute_overlap')
+            if rehearsal and rehearsal.overlaps(sorted(platform_control.scope(r)),instant(r['start']),instant(r['end'])):raise ValueError('execute_overlap')
             observer=self.hass.data['shabbat_flow']['observer']
             observation=await observer.start(r['bundle'],DEFAULT_POLICY,'execution-'+rid,r['actor'],now)
             data=deepcopy(self.data);r=data['runs'][rid];r.update(status='armed',revision=revision+1,armed_revision=revision,observer_id=observation['id'],armed_at=now.isoformat())
-            await self.commit(data);return self.public(r)
+            await self.commit(data)
+            record_activity(self.hass,'armed',activity_context,run=r)
+            return self.public(r)
 
-    async def disarm(self,rid,revision):
+    async def disarm(self,rid,revision,*,activity_context=None):
         async with self.lock:
             if self.error:raise ValueError('execute_store')
             r=self.data['runs'].get(rid)
             if not r:raise ValueError('execute_missing')
-            if r['status']=='disarmed':return self.public(r)
+            if r['status']=='disarmed':return {**self.public(r),'inflight':sum(k[0]==rid for k in self.inflight)}
             if r['revision']!=revision:raise ValueError('execute_stale')
             data=deepcopy(self.data);r=data['runs'][rid];r.update(status='disarmed',revision=revision+1,disarmed_at=now_utc().isoformat());await self.commit(data)
+            record_activity(self.hass,'rehearsal_stopped' if r.get('kind') in ('rehearsal','restore') else 'disarmed',activity_context,run=r)
             return {**self.public(r),'inflight':sum(k[0]==rid for k in self.inflight)}
 
     async def block(self,rid,physical,reason):
@@ -432,7 +452,7 @@ class Executor:
             domain=r['contracts'][physical]['domain'];state=self.hass.states.get(r['mapping'][physical]['entity_id'])
             if domain=='climate':
                 mode=r['contracts'][physical].get('mode')
-                if r['contracts'][physical].get('thermal',{}).get('direction')=='auto' and (not state or 'heat' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
+                if not r['contracts'][physical].get('platform') and r['contracts'][physical].get('thermal',{}).get('direction')=='auto' and (not state or 'heat' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
                 if not self.hass.services.has_service(domain,'set_hvac_mode') or state and (mode and mode not in state.attributes.get('hvac_modes',[]) or 'off' not in state.attributes.get('hvac_modes',[])):return 'execute_service'
             elif any(not self.hass.services.has_service(domain,s) for s in ('turn_on','turn_off')):return 'execute_service'
         return None
@@ -467,6 +487,10 @@ class Executor:
                 if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'status':'unavailable','at':now.isoformat()}
                 else:r['blocked'][physical]='execute_unavailable'
                 await self.commit(data);return
+            platform_reason=platform_control.guard(self,r,physical,wanted,now)
+            if platform_reason:
+                r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'wanted':wanted,'status':'suppressed','reason':platform_reason,'at':now.isoformat()}
+                await self.commit(data);return
             record={'event_id':event['id'],'physical_id':physical,'wanted':wanted,'scheduled_at':event['utc'],'at':now.isoformat(),'correction':correction,'status':'already_correct' if self.satisfied(r,physical,wanted,state) else 'dispatching'}
             r['ledger'][key]=record
             if correction:
@@ -482,6 +506,10 @@ class Executor:
             guard=self.dispatch_guard(r,physical)
             if guard or not self.valid_target(r,physical) or self.source_changed(r,physical):
                 data=deepcopy(self.data);data['runs'][rid]['ledger'][key]['status']='not_dispatched';data['runs'][rid]['blocked'][physical]=guard or 'execute_source_changed';await self.commit(data);return
+            platform_reason=platform_control.guard(self,r,physical,wanted,max(now,now_utc()))
+            if platform_reason:
+                data=deepcopy(self.data);data['runs'][rid]['ledger'][key].update(status='suppressed',reason=platform_reason)
+                await self.commit(data);return
             latest=reading(self.hass,r['mapping'][physical])
             if latest['state']!=state['state'] or latest.get('mode')!=state.get('mode'):
                 data=deepcopy(self.data)

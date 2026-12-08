@@ -1,10 +1,16 @@
 import {effectiveMealEnd} from './flexible.mjs';
 import {formatOffset} from './time-input.mjs';
+import {platformSummary,platformWords} from './outdoor-climate.mjs';
 export function renderPrintReport({report,bundle,result,t,lang,dayLabel,node,timeline,logo}){
   report.replaceChildren();
   if(!result?.complete){report.append(node('p',t('report_unavailable')));return;}
   report.append(logo.cloneNode(),node('h1',t('report_title')),node('p',t('report_preview'),'report-notice'));
   const snapshot=bundle.plan.snapshot;
+  if(Object.keys(bundle.config.climate_platforms??{}).length){
+    report.append(node('h2',platformWords[lang()].platform_title));
+    for(const group of Object.values(bundle.config.climate_platforms))report.append(node('p',platformSummary(group,snapshot,lang())));
+    report.append(node('p',platformWords[lang()].platform_effect));
+  }
   const date=iso=>new Intl.DateTimeFormat(lang(),{timeZone:snapshot.timezone,year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(iso));
   report.append(node('p',`${snapshot.timezone} · ${t(snapshot.observance)} · ${date(snapshot.segments[0].start)} — ${date(snapshot.segments.at(-1).end)}`));
   for(const [i,segment] of snapshot.segments.entries()){

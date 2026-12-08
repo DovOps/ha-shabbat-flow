@@ -1,4 +1,4 @@
-"""Bounded authenticated preview API; no service/device/recorder operations."""
+"""Bounded authenticated workflow API with native Activity outcomes."""
 from datetime import datetime, timezone
 import json
 from zoneinfo import ZoneInfo
@@ -7,7 +7,8 @@ from homeassistant.helpers.http import HomeAssistantView
 from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN, CALENDAR_FIELDS
 from .engine.compiler import PlanError
-from .engine.schedule import compile_schedule
+from .engine.schedule import compile_schedule, digest
+from .activity import record, request_context, preview_intent
 
 MAX_BODY = 128 * 1024
 
@@ -66,15 +67,21 @@ class PreviewView(BaseView):
             body.extend(chunk)
             if len(body) > MAX_BODY:
                 return self.response({"error": "too_large"}, 413)
+        intent = None
+        context = request_context(request)
         try:
             payload = json.loads(body, parse_constant=invalid_constant)
-            if type(payload) is not dict or set(payload) != {"config", "plan"}:
+            if type(payload) is not dict or set(payload) not in ({"config", "plan"}, {"config", "plan", "activity"}):
                 raise ValueError("invalid_request")
+            if "activity" in payload:intent = preview_intent(payload.pop("activity"))
             result = await self.hass.async_add_executor_job(compile_schedule, payload["config"], payload["plan"])
         except PlanError as exc:
+            if intent:record(self.hass,"preview_failed",context,language=intent["language"],request_id=intent["id"])
             return self.response({"error": exc.code}, 400)
         except (ValueError, TypeError, UnicodeDecodeError, RecursionError, OverflowError):
+            if intent:record(self.hass,"preview_failed",context,language=intent["language"],request_id=intent["id"])
             return self.response({"error": "invalid_request"}, 400)
+        if intent:record(self.hass,"preview_generated" if result["complete"] else "preview_incomplete",context,language=intent["language"],request_id=intent["id"],event_count=len(result["events"]),fingerprint=digest(payload))
         return self.response(result)
 
 
@@ -256,7 +263,7 @@ class ObserveView(BaseView):
             if op=='sms_save' and set(payload)=={'op','settings'}:
                 return self.response(await self.hass.data[DOMAIN]['notifications'].configure(payload['settings']))
             if op=='study_start' and set(payload)=={'op','selection','request_id'}:
-                run=await observer.start_study(payload['selection'],payload['request_id'],getattr(request['hass_user'],'id',None))
+                run=await observer.start_study(payload['selection'],payload['request_id'],getattr(request['hass_user'],'id',None),activity_context=request_context(request))
                 return self.response({'id':run['id'],'status':run['status'],'mode':'observe'})
             if op in ('start','forecast'):
                 allowed = {'op','bundle','policy','request_id'} if op == 'start' else {'op','bundle'}
@@ -264,7 +271,7 @@ class ObserveView(BaseView):
                 bundle = payload['bundle']
                 if not isinstance(bundle,dict) or set(bundle) != {'config','plan'}: raise ValueError('invalid_request')
                 if op == 'start':
-                    run = await observer.start(bundle,payload['policy'],payload['request_id'],getattr(request['hass_user'],'id',None),weather_entity_id=payload.get('weather_entity_id'))
+                    run = await observer.start(bundle,payload['policy'],payload['request_id'],getattr(request['hass_user'],'id',None),weather_entity_id=payload.get('weather_entity_id'),activity_context=request_context(request))
                     return self.response({'id':run['id'],'status':run['status'],'mode':'observe'})
                 preview = await self.hass.async_add_executor_job(compile_schedule,bundle['config'],bundle['plan'])
                 overlay = forecast_ha(self.hass,bundle['plan']['snapshot'])
@@ -273,7 +280,7 @@ class ObserveView(BaseView):
             if op == 'configure' and set(payload)=={'op','id','policy'} and isinstance(payload['id'],str):
                 return self.response(await observer.configure(payload['id'],payload['policy']))
             if op in ('stop','export') and set(payload)=={'op','id'} and isinstance(payload['id'],str):
-                result = await observer.stop(payload['id']) if op=='stop' else observer.export(payload['id'])
+                result = await observer.stop(payload['id'],activity_context=request_context(request)) if op=='stop' else observer.export(payload['id'])
                 return self.response(result)
             raise ValueError('invalid_request')
         except PlanError as exc:
@@ -320,13 +327,13 @@ class ExecutionView(BaseView):
             if op=='review' and set(p)=={'op','bundle'}:return self.response(await ex.review(p['bundle']))
             if op=='readiness' and set(p)=={'op','bundle'}:return self.response(await ex.readiness(p['bundle']))
             if op=='activate' and set(p)=={'op','bundle','included','review_digest','request_id','confirmed'}:
-                return self.response(await ex.activate(p['bundle'],p['included'],p['review_digest'],p['request_id'],getattr(request['hass_user'],'id',None),p['confirmed']))
+                return self.response(await ex.activate(p['bundle'],p['included'],p['review_digest'],p['request_id'],getattr(request['hass_user'],'id',None),p['confirmed'],activity_context=request_context(request)))
             if op=='approve' and set(p)=={'op','bundle','included','review_digest','qualifications','attestations','recovery','request_id','acknowledge_exclusions'}:
                 return self.response(await ex.approve(p['bundle'],p['included'],p['review_digest'],p['qualifications'],p['attestations'],p['recovery'],p['request_id'],getattr(request['hass_user'],'id',None),acknowledge_exclusions=p['acknowledge_exclusions']))
             if op=='arm' and set(p)=={'op','id','revision','approval_digest'} and isinstance(p['id'],str) and type(p['revision']) is int:
-                return self.response(await ex.arm(p['id'],p['revision'],p['approval_digest']))
+                return self.response(await ex.arm(p['id'],p['revision'],p['approval_digest'],activity_context=request_context(request)))
             if op=='disarm' and set(p)=={'op','id','revision'} and isinstance(p['id'],str) and type(p['revision']) is int:
-                return self.response(await ex.disarm(p['id'],p['revision']))
+                return self.response(await ex.disarm(p['id'],p['revision'],activity_context=request_context(request)))
             raise ValueError('execute_invalid')
         except (ValueError,TypeError,KeyError,PlanError) as exc:
             code=str(exc) if str(exc).startswith('execute_') else 'execute_invalid'
@@ -350,10 +357,10 @@ class RehearsalView(BaseView):
                 from .engine.rehearsal import catalog
                 return self.response(await self.hass.async_add_executor_job(catalog,p['bundle']))
             if op=='review' and set(p)=={'op','bundle','selection'}:return self.response(await service.review_test(p['bundle'],p['selection']))
-            if op=='apply' and set(p)=={'op','payload'}:return self.response(await service.apply(p['payload'],getattr(request['hass_user'],'id',None)))
+            if op=='apply' and set(p)=={'op','payload'}:return self.response(await service.apply(p['payload'],getattr(request['hass_user'],'id',None),activity_context=request_context(request)))
             if op in ('export','restore_review') and set(p)=={'op','id'} and isinstance(p['id'],str):
                 return self.response(service.export(p['id']) if op=='export' else await service.restore_review(p['id']))
-            if op=='stop' and set(p)=={'op','id','revision'} and isinstance(p['id'],str) and type(p['revision']) is int:return self.response(await service.disarm(p['id'],p['revision']))
+            if op=='stop' and set(p)=={'op','id','revision'} and isinstance(p['id'],str) and type(p['revision']) is int:return self.response(await service.disarm(p['id'],p['revision'],activity_context=request_context(request)))
             if op=='feedback' and set(p)=={'op','id','value'} and isinstance(p['id'],str):return self.response(await service.feedback(p['id'],p['value']))
             raise ValueError('rehearsal_invalid')
         except (ValueError,TypeError,KeyError,PlanError) as exc:

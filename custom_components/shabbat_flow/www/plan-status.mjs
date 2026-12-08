@@ -13,7 +13,7 @@ export function operationalSummary(data){
  }]));
 }
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-export function setupPlanStatus({root,lang}){
+export function setupPlanStatus({root,lang,onManageControl}){
  let data=null,failed=false,busy=false,last=0,disposed=false;
  const t=k=>planStatusWords[lang()][k]??k;
  const date=(v,zone)=>new Intl.DateTimeFormat(lang(),{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
@@ -36,7 +36,7 @@ export function setupPlanStatus({root,lang}){
      card.append(node('p',`${t('included')}: ${r.included?.length??0} · ${t('excluded')}: ${r.excluded?.length??0}`));
      if(r.blocked&&Object.keys(r.blocked).length)card.append(node('p',t('attention')+': '+Object.keys(r.blocked).length,'error'));
      if(r.next_event)card.append(node('p',t('next')+': '+date(r.next_event.utc,r.timezone)+' · '+r.next_event.entity_id+' · '+r.next_event.state));
-     const link=node('a',t('manage'));link.href='#execution-panel';card.append(link);
+     const link=node('a',t('manage'));link.href='#execution-panel';if(onManageControl)link.onclick=e=>{e.preventDefault();onManageControl();};card.append(link);
     }
     if(r.observer_id||kind!=='control'){const link=node('a',t('report'));link.href='./observation.html?run='+encodeURIComponent(r.observer_id??r.id);card.append(link);}
    }

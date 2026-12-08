@@ -28,7 +28,7 @@ async def historical_mode(hass, target, now):
         return None
 
 
-async def contract(hass, target, events, now):
+async def contract(hass, target, events, now, fallback_mode=None):
     entity = target['entity_id'];domain = entity.split('.')[0]
     state = hass.states.get(entity)
     if domain != 'climate':
@@ -53,6 +53,8 @@ async def contract(hass, target, events, now):
     if mode is None and any(e['action']['state']=='on' for e in events) and 'cool' in modes:
         mode='cool';source='default_cool'
     if any(e['action']['state']=='on' for e in events) and (mode not in MODES or mode not in modes):
+        if fallback_mode in ('heat','cool') and fallback_mode in modes:
+            return {'domain':'climate','mode':fallback_mode,'mode_source':'platform_selected'},None
         return None,'execute_mode_unknown'
     return {'domain':'climate','mode':mode,'mode_source':source},None
 

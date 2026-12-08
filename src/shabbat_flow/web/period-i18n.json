@@ -417,7 +417,13 @@
     "meals_away_auto": "Nobody home: meals are Away and afternoon hosting is off. Set Someone home to plan meals here.",
     "nap_add_error": "Could not add this nap: check the room’s nap start/end defaults and the selected day. The end must follow the start within this day.",
     "nap_clipped": "This duration was shortened to the end of this Shabbat / holiday day. Review or edit the times below; room defaults are unchanged.",
-    "error_climate_policy_invalid": "Check the A/C settings: start deviation must exceed stop deviation, and minimum On/Off times must be 1–60 minutes. Temperature control needs a bounded window ending with Off."
+    "error_climate_policy_invalid": "Check the A/C settings: start deviation must exceed stop deviation, and minimum On/Off times must be 1–60 minutes. Temperature control needs a bounded window ending with Off.",
+    "error_platform_invalid": "Check outdoor-system membership, policy and forecast values. Each A/C can belong to one system.",
+    "platform_busy": "Start skipped — a shared-system member is running an incompatible or undetermined mode.",
+    "platform_mapping": "Start skipped — a shared-system member is missing or its mapping changed.",
+    "platform_unavailable": "Start skipped — a shared-system member is unavailable or its state is stale.",
+    "platform_suppressed": "On skipped — conflicts with the selected outdoor-system mode.",
+    "suppressed": "Skipped by outdoor-system policy"
   },
   "he": {
     "period_notice": "אב־טיפוס רב־יומי · לוח זמנים ובית לדוגמה · ללא שליטה במכשירים.",
@@ -837,6 +843,12 @@
     "meals_away_auto": "אף אחד לא בבית: הארוחות מחוץ לבית ואירוח אחר הצהריים כבוי. בחרו שיש מישהו בבית כדי לתכנן ארוחות.",
     "nap_add_error": "לא ניתן להוסיף מנוחה: בדקו את ברירות המחדל של תחילת וסיום המנוחה ואת היום שנבחר. הסיום חייב להיות אחרי ההתחלה ובתוך היום.",
     "nap_clipped": "משך המנוחה קוצר לסוף יום השבת / החג הזה. בדקו או ערכו את הזמנים להלן; ברירות המחדל של החדר לא השתנו.",
-    "error_climate_policy_invalid": "בדקו את הגדרות המזגן: סף ההפעלה חייב להיות גדול מסף ההפסקה וזמני הפעולה והכיבוי המזעריים חייבים להיות 1–60 דקות. בקרת טמפרטורה דורשת חלון מוגדר שמסתיים בכיבוי."
+    "error_climate_policy_invalid": "בדקו את הגדרות המזגן: סף ההפעלה חייב להיות גדול מסף ההפסקה וזמני הפעולה והכיבוי המזעריים חייבים להיות 1–60 דקות. בקרת טמפרטורה דורשת חלון מוגדר שמסתיים בכיבוי.",
+    "error_platform_invalid": "בדקו שיוך למערכת חיצונית, מדיניות וערכי תחזית. כל מזגן יכול להשתייך למערכת אחת.",
+    "platform_busy": "הפעלה דולגה — יחידה במערכת פועלת במצב שאינו תואם או שאינו ידוע.",
+    "platform_mapping": "הפעלה דולגה — יחידה במערכת חסרה או שהשיוך שלה השתנה.",
+    "platform_unavailable": "הפעלה דולגה — יחידה במערכת אינה זמינה או שהמצב שלה ישן.",
+    "platform_suppressed": "הפעלה דולגה — סותרת את מצב המערכת החיצונית שנבחר.",
+    "suppressed": "דולג לפי מדיניות המערכת החיצונית"
   }
 }

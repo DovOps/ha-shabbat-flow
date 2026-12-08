@@ -304,12 +304,12 @@ function renderTimeline(){
   renderUnmanaged(root,result,bundle,{node,t,lang});
 }
 function printReport(){if(observationPrint){renderObservationPrint({report:$('print-report'),data:observationPrint,node,t,lang,logo:document.querySelector('.brand-logo')});return;}renderPrintReport({report:$('print-report'),bundle,result,t,lang,dayLabel,node,timeline:$('timeline'),logo:document.querySelector('.brand-logo')});}
-async function validate(candidate){
+async function validate(candidate,activity=null){
   const invalid=document.querySelector('input:invalid');if(invalid){invalid.reportValidity();throw new Error(invalid.closest('.weekly-climate')?'climate_policy_invalid':'offset_invalid');}
-  const response=await fetch('/api/v2/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(candidate)});
+  const response=await fetch('/api/v2/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(activity?{...candidate,activity}:candidate)});
   const value=await response.json();if(!response.ok)throw new Error(value.error);if(householdMode){try{const r=await fetch('/api/v2/observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'forecast',bundle:candidate})});const extra=await r.json();if(r.ok)value.unmanaged=extra;else value.unmanaged={error:extra.error};}catch{value.unmanaged={error:'network'};}}return value;
 }
-async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle));if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);if(householdMode&&next.complete){setFlow('preview',true);try{await executionUI.showPreview();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;$('status').className='error';}}}catch(e){if(token===revision)error(e);}}
+async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle),householdMode?{id:crypto.randomUUID(),language:lang()}:null);if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);if(householdMode&&next.complete){setFlow('preview',true);try{await executionUI.showPreview();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;$('status').className='error';}}}catch(e){if(token===revision)error(e);}}
 async function boot(){
   try{
     await loadIcons();
@@ -334,7 +334,7 @@ async function boot(){
     let savedBar=null;try{savedBar=sessionStorage.getItem('sf-command-bar');}catch{}
     drawer.open=commandBarOpen(savedBar,mobile());let explicitBarToggle=false;drawer.querySelector('summary').addEventListener('click',()=>{explicitBarToggle=true;});drawer.addEventListener('toggle',()=>{if(!explicitBarToggle)return;explicitBarToggle=false;try{sessionStorage.setItem('sf-command-bar',drawer.open?'open':'closed');}catch{}});
     $('plan-commands').addEventListener('click',event=>{if(mobile()&&['observe-jump','rehearsal-jump','execution-jump'].includes(event.target.closest('button')?.id)){explicitBarToggle=true;drawer.open=false;}});
-    if(householdMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang});
+    if(householdMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang,onManageControl:async()=>{setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){error(e);}}});
     window.addEventListener('pagehide',()=>operationalStatus?.dispose(),{once:true});
     render();
     if(householdMode){rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:preview});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});

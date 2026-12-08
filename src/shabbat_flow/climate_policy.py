@@ -37,3 +37,68 @@ def desired_mode(policy, current, measured, target, unit):
     if policy['direction'] == 'auto' and delta < -policy['start_delta']:
         return 'heat'
     return 'off'
+
+
+def validate_platforms(config):
+    """Explicit physical membership; never infer outdoor piping from room labels."""
+    groups = config.get('climate_platforms', {})
+    if not isinstance(groups, dict) or len(groups) > 40:
+        raise PlanError('platform_invalid')
+    physical = {l['physical_id']: l for l in config['loads'].values()}
+    used = set()
+    for key, group in groups.items():
+        if not isinstance(key, str) or not key or len(key) > 64 or not isinstance(group, dict):
+            raise PlanError('platform_invalid')
+        if set(group) != {'name','members','strategy','conflict','threshold_c','fallback','weather'}:
+            raise PlanError('platform_invalid')
+        members = group['members']
+        if not isinstance(group['name'], str) or not 1 <= len(group['name'].strip()) <= 100:
+            raise PlanError('platform_invalid')
+        if not isinstance(members, list) or not 1 <= len(members) <= 100 or any(not isinstance(m, str) for m in members):
+            raise PlanError('platform_invalid')
+        if len(set(members)) != len(members) or used.intersection(members) or any(m not in physical or physical[m]['kind'] not in ('hvac','hvac_power') for m in members):
+            raise PlanError('platform_invalid')
+        used.update(members)
+        if group['strategy'] not in ('cool','heat','weather') or group['conflict'] not in ('suppress','align') or group['fallback'] not in ('cool','heat'):
+            raise PlanError('platform_invalid')
+        if type(group['threshold_c']) not in (int,float) or not isfinite(group['threshold_c']) or not -30 <= group['threshold_c'] <= 45:
+            raise PlanError('platform_invalid')
+        weather = group['weather']
+        if weather is not None:
+            if not isinstance(weather, dict) or set(weather) != {'temperature','unit','start','end'}:
+                raise PlanError('platform_invalid')
+            if weather['unit'] not in ('C','F') or type(weather['temperature']) not in (int,float) or not isfinite(weather['temperature']):
+                raise PlanError('platform_invalid')
+            c = weather['temperature'] if weather['unit']=='C' else (weather['temperature']-32)*5/9
+            if not -60 <= c <= 60 or any(not isinstance(weather[k], str) or not 1 <= len(weather[k]) <= 64 for k in ('start','end')):
+                raise PlanError('platform_invalid')
+    return groups
+
+
+def resolve_platform(group, snapshot):
+    mode, basis = group['strategy'], 'fixed'
+    if mode == 'weather':
+        weather = group['weather']
+        if weather is None or weather['start'] != snapshot['preparation_start'] or weather['end'] != snapshot['end']:
+            mode, basis = group['fallback'], 'fallback'
+        else:
+            temperature = weather['temperature'] if weather['unit']=='C' else (weather['temperature']-32)*5/9
+            mode, basis = ('heat' if temperature <= group['threshold_c'] else 'cool'), 'weather'
+    return {'name':group['name'], 'mode':mode, 'basis':basis, 'conflict':group['conflict']}
+
+
+def platform_desired_mode(device, current, **values):
+    """Align changes demand direction, never converts opposite thermal demand to On."""
+    policy = device['thermal']; platform = device.get('platform')
+    if not platform:
+        return desired_mode(policy, current, **values)
+    selected = platform['mode']
+    if platform['conflict'] == 'align':
+        # Reflect temperatures for heating, reusing the same hysteresis and units.
+        if selected == 'heat':
+            mirrored = {**values, 'measured':2*values['target']-values['measured']}
+            result = desired_mode({**policy,'direction':'cool'}, 'cool' if current=='heat' else current, **mirrored)
+            return 'heat' if result=='cool' else result
+        return desired_mode({**policy,'direction':'cool'}, current, **values)
+    result = desired_mode(policy, current, **values)
+    return result if result in ('off',selected) else 'off'

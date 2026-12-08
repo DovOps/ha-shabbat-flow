@@ -1,0 +1,4 @@
+# Analysis
+HA Activity still uses the Logbook integration/API. Both supported runtime versions expose async_log_entry with context and domain parameters; it emits the native event without calling device services. Shared preview validation is also used by save/load/copy, so logging every preview endpoint call would misrepresent user actions. Explicit bounded activity metadata is needed only for Generate Preview. Successful mutation logging belongs immediately after durable commits inside existing locks; HTTP response retries must not duplicate transitions. Disarm exists in the execution card, but the Plan summary's fragment link can point to a hidden panel; route that link through the planner navigation callback.
+
+References: https://www.home-assistant.io/integrations/logbook/ and https://www.home-assistant.io/actions/logbook.log/ . No third-party package or copied source is adopted.

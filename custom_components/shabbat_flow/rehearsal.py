@@ -5,6 +5,7 @@ from datetime import timedelta
 import json
 from pathlib import Path
 from uuid import uuid4
+from .activity import record as record_activity
 from .execution import Executor, ACTIVE, DEFAULT_RECOVERY, now_utc
 from .ownership import instant
 from .engine.schedule import digest
@@ -160,7 +161,7 @@ class Rehearsal(Executor):
         r=self.data['runs'][rid]
         return await self.review_test(r['bundle'],r['selection'],rid)
 
-    async def apply(self,payload,actor):
+    async def apply(self,payload,actor,*,activity_context=None):
         required={'bundle','selection','review_digest','reviewed_at','included','qualifications','attestations','request_id','confirm','restore_of'}
         if not isinstance(payload,dict) or set(payload)!=required or payload['confirm'] is not True:raise ValueError('rehearsal_invalid')
         included=payload['included'];request=payload['request_id'];notes=payload['qualifications'];attest=payload['attestations']
@@ -194,6 +195,7 @@ class Rehearsal(Executor):
             events=[{**deepcopy(by_id[p]['event']),'source_utc':by_id[p]['event']['utc'],'utc':now.isoformat()} for p in included]
             r={'id':rid,'kind':'restore' if payload['restore_of'] else 'rehearsal','restore_of':payload['restore_of'],'status':'running','revision':1,'request_id':request,'identity':identity,'actor':actor,'bundle':deepcopy(payload['bundle']),'snapshot_hash':report['snapshot_hash'],'selection':deepcopy(payload['selection']),'included':sorted(included),'excluded':sorted(set(by_id)-set(included)),'mapping':{p:report['mapping'][p] for p in included},'source_fingerprint':report['source_fingerprint'],'before':{p:by_id[p]['before'] for p in included},'contracts':{p:by_id[p]['contract'] for p in included},'events':events,'start':now.isoformat(),'end':end.isoformat(),'ledger':{},'blocked':{},'changed':{},'recovery':deepcopy(DEFAULT_RECOVERY),'observer_id':None,'feedback':'','automation_warnings':{p:by_id[p]['writers'] for p in included if by_id[p]['writers']},'unresolved_sources':deepcopy(report['unknown_sources']),'qualifications':deepcopy(notes),'attestations':deepcopy(attest)}
             data['runs'][rid]=r;await self.commit(data)
+            record_activity(self.hass,'restore_started' if r['kind']=='restore' else 'rehearsal_started',activity_context,run=r)
             task=self.hass.async_create_background_task(self.run(rid),'shabbat_flow_rehearsal')
             self.tasks.add(task);task.add_done_callback(self.tasks.discard)
             return self.public(r)

@@ -138,10 +138,18 @@ def render_pdf(data,lang,kind):
     start=run['start'] if run else snapshot['preparation_start'];end=run['end'] if run else snapshot['end'];a,b=stamp(start),stamp(end)
     image=Image(str(ROOT/'www/logo.png'),width=210,height=210*100/320,kind='proportional');image.hAlign='RIGHT' if lang=='he' else 'LEFT';story.append(image);story.append(Spacer(1,12));title(t('preview') if not run else t('climate' if run.get('kind')=='climate_study' else 'report'))
     text(f'{fmt(start)} — {fmt(end)} · {snapshot["timezone"]}');text(t('generated')+': '+datetime.now(zone).strftime('%d/%m/%Y %H:%M'));text(('Control and observation — see execution ledger; state agreement is not proof of command success.' if lang=='en' else 'ביצוע ומעקב — עיינו ביומן הביצוע; התאמת מצב אינה הוכחה להצלחת פקודה.') if data.get('execution') else t('notice') if run else t('report_preview'))
+    if config.get('climate_platforms'):
+        from .engine.climate_policy import resolve_platform
+        title('Shared outdoor A/C systems' if lang=='en' else 'מערכות מיזוג עם יחידה חיצונית משותפת')
+        for group in config['climate_platforms'].values():
+            policy=resolve_platform(group,snapshot)
+            names={'cool':'Cool','heat':'Heat','suppress':'Skip conflicting requests','align':'Use selected system mode','fixed':'Weekly choice','weather':'Entered forecast reference','fallback':'Fallback: no matching forecast reference'} if lang=='en' else {'cool':'קירור','heat':'חימום','suppress':'דילוג על בקשות סותרות','align':'שימוש במצב המערכת','fixed':'בחירה שבועית','weather':'תחזית שהוזנה','fallback':'ברירת מחדל: אין תחזית תואמת'}
+            text(' · '.join([group['name'],names[policy['mode']],names[policy['conflict']],names[policy['basis']]]))
+        text('Timings below show demand. Outdoor-system policy constrains actual starts; incompatible or unavailable members prevent starts. Off remains scheduled.' if lang=='en' else 'הזמנים להלן מציגים דרישה. מדיניות המערכת מגבילה הפעלות בפועל; יחידות במצב סותר או לא זמינות מונעות הפעלה. הכיבוי נשאר מתוזמן.')
     if data.get('execution'):
         execution=data['execution'];title('Execution ledger' if lang=='en' else 'יומן ביצוע')
         text(execution['status']+' · '+execution['id'])
-        table([t('device'),t('action'),t('time'),'Outcome' if lang=='en' else 'תוצאה'],[[execution['mapping'].get(v['physical_id'],{}).get('entity_id',v['physical_id']),t(v.get('wanted','unknown')),fmt(v['at']),v['status']] for v in execution['ledger'].values()])
+        table([t('device'),t('action'),t('time'),'Outcome' if lang=='en' else 'תוצאה'],[[execution['mapping'].get(v['physical_id'],{}).get('entity_id',v['physical_id']),t(v.get('wanted','unknown')),fmt(v['at']),t(v['status'])+(' · '+t(v['reason']) if v.get('reason') else '')] for v in execution['ledger'].values()])
         for physical,runtime in execution.get('thermal',{}).items():
             title(t('thermal_history')+' · '+execution['mapping'].get(physical,{}).get('entity_id',physical))
             table([t('time'),t('reason'),t('current')+' / '+t('target'),t('mode')],[[fmt(v['at']),t(v['status']),str(v.get('measured',''))+' / '+str(v.get('target',''))+' '+v.get('unit',''),t(v.get('mode',''))] for v in runtime.get('history',[])])

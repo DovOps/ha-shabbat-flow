@@ -46,7 +46,7 @@ Use the green **Open planner with my rooms** button at the top or bottom of hous
 Selecting rooms in use, naps or meals at home sets the simple day-level **Someone home** choice automatically. Custom partial-day availability is preserved for review. Removing a selection does not automatically mark everyone away.
 
 ## Preview and arm the schedule
-In 0.26.1, use **Plan → Preview → Arm**. Preview starts with room/time graphics and lists the exact supported On/Off actions. **Arm this schedule** is the single confirmation. Automation conflicts and missing test records are informational, in collapsed details; no ownership questionnaire or mandatory rehearsal is needed. Optional tests still help check devices. Devices with no commands appear separately under **Not scheduled in this plan**, with guidance for adding fan windows or room/lighting use; they are not reported as unsupported simply because they have no schedule.
+In 0.27.0, use **Plan → Preview → Arm**. Preview starts with room/time graphics and lists the exact supported On/Off actions. **Arm this schedule** is the single confirmation. Automation conflicts and missing test records are informational, in collapsed details; no ownership questionnaire or mandatory rehearsal is needed. Optional tests still help check devices. Devices with no commands appear separately under **Not scheduled in this plan**, with guidance for adding fan windows or room/lighting use; they are not reported as unsupported simply because they have no schedule.
 
 A/C **On** uses the active mode shown in Preview: the current mode, or the last active mode in retained history (up to 90 days, within the current registered entity lifetime), with a matching captured setting as fallback. **Off** sends an explicit Off command. The mode is frozen with the schedule; no temperature, preset or fan-setting commands are sent. If no previous mode is known and the unit supports Cool, Preview explicitly shows a Cool default. Later observed Heat/Fan modes take precedence in a new preview; an armed schedule stays frozen. A known mode that is no longer supported is still an exclusion. Temperature-setting profiles, external handoffs and unsupported targets remain outside the executable sequence.
 
@@ -87,3 +87,33 @@ Changes affect this draft only. They invalidate Preview, so preview again before
 In Preview, **Try it in a room first?** appears immediately above Arm. **Try this schedule now** opens rehearsal and loads this preview’s actual moments without changing devices. Choose rooms and a moment, simulate, select devices and explicitly confirm Apply only when present. **Set up this moment** includes the last planned state; **Run this transition only** includes only changes at that instant.
 
 **Back to preview and arm** refreshes the visual schedule and readiness without changing your draft or arming anything. Your room/moment choices remain when you reopen the same rehearsal. Testing is optional; restore is separately reviewed, never automatic. Existing automations remain active. A/C power rehearsals do not exercise temperature-triggered control. Review now also handles an already-Off A/C or fan without captured settings; failed simulations bring their explanation into view.
+
+## Shared outdoor A/C systems (0.27.0)
+Version 0.27.0 adds **Shared outdoor A/C systems** under the weekly plan's A/C behavior section. Group indoor units by their actual outdoor connection, including units you leave unchanged. This is different from sharing one indoor A/C between two rooms; lighting remains separate. Existing plans are not grouped automatically.
+
+Choose **Cool**, **Heat**, or **Choose from forecast reference** for the entire period. The forecast option uses a temperature you enter for those dates and an adjustable threshold; it does not fetch weather. Missing or different-date input uses the displayed fallback. The decision is frozen when armed.
+
+**Skip conflicting requests** is the default. **Use the selected system mode** changes scheduled On commands to that direction. Temperature-triggered units still require temperature demand in the selected direction; a cold room will not start cooling merely because it requested heating. Off commands remain scheduled.
+
+Before a start, the executor checks all configured members. An opposite or uncertain mode, unavailable/stale state or changed mapping skips that start without changing another unit. Scheduled skips wait for the next event; temperature control can retry in its window. Preview explains the policy and skipped starts. These rules govern scheduled execution; immediate supervised rehearsals and outside automations remain separate. Membership must be complete for this protection to cover the physical system.
+
+Before creating groups, answer **Do all your A/C units share one outdoor system?** Choose **Yes — all on one outdoor system** to fill one group with every A/C mapped in this plan, including those left unchanged. Then choose the system policy. **No — choose groups** opens manual grouping. Shared-room aliases are counted once; lighting and timing stay unchanged.
+
+
+### Activity history and stopping a schedule
+Open **3 · Armed status**, find the saved schedule, and select **Disarm future actions (leave devices as they are)**. From Plan, **Review control and disarm** also opens this screen. Disarm cancels future commands without turning devices off or restoring earlier states. A command already sent may finish; the confirmation shows how many commands are still in flight when applicable. The linked observation continues independently. Open its report to stop observation separately; stopping observation does not disarm scheduled control.
+
+Version 0.27.0 places Disarm above the schedule diagnostics and records confirmed workflow outcomes in Home Assistant **Activity**, under **Shabbat Flow**: generated previews, armed/disarmed schedules, observation and climate-study starts/stops, and supervised rehearsal/restore starts/stops. A rehearsal start means accepted for execution, not that a device has already changed. Preview remains non-actuating. Validation during saving, navigation and status refresh does not add entries.
+
+Entries carry the authenticated user context and concise run/plan identifiers, without room lists, temperatures or free-form notes. Activity follows Home Assistant Recorder retention and filters. If Activity is unavailable, the workflow can still proceed; the saved run status and execution ledger remain the source of truth.
+
+
+### Before your first armed weekend
+1. Check the upcoming dates, timezone, room use and each important transition in Preview: preparation/candle lighting, meal, night handoff, morning and final Off. Check actual eligible actions and suppressed starts, not just the graphical intentions.
+2. Confirm physical outdoor-system membership. Use the single-system shortcut only when all mapped units really share it, and include units left unchanged. For an initial trial, select an explicit Heat or Cool policy and inspect the suppression/alignment result; forecast reference is manual. Existing external controllers can still change modes.
+3. Reuse successful rehearsals; repeat changed rooms or moments, especially night handoff and required Off commands. Immediate A/C rehearsals do not enforce shared-outdoor policy or exercise temperature-triggered scheduling; avoid requesting opposite modes on a shared system.
+4. Before relying on scheduled control, run a short supervised weekday plan on a noncritical light, then compatible A/Cs if needed. Verify real On/Off times, device state and execution ledger. A thermal trial should demonstrate demand above the configured band, stopping at target, and minimum dwell; leave that mode out of this weekend if not yet proven on the unit.
+5. During that trial, use Armed status to disarm before a later event. Confirm the event never runs, current device states remain unchanged, and observation can be stopped separately. Check Activity for preview/arm/disarm entries. A start entry alone is not command confirmation.
+6. Return to the actual weekend draft, regenerate Preview after the final changes, and arm only that dated plan when satisfied. Confirm ARMED, included devices and next action. Editing the draft afterward does not change the armed snapshot.
+
+Tests are recommended acceptance checks, not new eligibility gates. No deployment automatically runs a trial or arms the weekend plan.

@@ -178,3 +178,16 @@ RH-FR-013–016 / RH-NFR-006: an optional Preview entry beside Arm, automatic cu
 The owner lifted the hold and authorized installation/restart of the optional pre-arm rehearsal flow and already-Off review fix. Local tests: 97 core, 79 web, 238 HA per supported version. Production installation/read-only validation pending. Existing draft and rehearsal history must be preserved; no activation or device call accompanies deployment.
 
 0.26.1 is deployed and read-only live-validated. All 82 files match the release; saved-data stores and rehearsal history were preserved. The original night-review failure is resolved in both test modes without a workaround. The optional rehearsal shortcut loads scenarios from Preview and returns to refreshed Preview. GitHub checks and bilingual site publication passed. No schedule was armed or hardware test applied by deployment.
+
+## Shared outdoor-system governance (Feature 024)
+OP-FR-001–007 / OP-NFR-001 add explicit weekly outdoor-system membership, a frozen Heat/Cool/weather-reference priority, suppression or alignment, and runtime interlocks across all mapped members. Separate indoor climate zones and lighting remain independent. Implemented and locally verified: 100 core, 81 web and 257 integration tests per supported HA version pass; bilingual desktop/mobile checks and documentation builds pass. See Feature 024 verification. Not published or deployed; no household grouping, activation or device command performed. Forecast input is manual and dated; automatic forecast retrieval, House setup defaults and owner hardware acceptance remain pending.
+
+OP-FR-008 adds a first-step Yes/No question: all mapped A/Cs on one outdoor system, or manual grouping. The shortcut includes unchanged units, deduplicates shared indoor units and preserves schedules; no live configuration or deployment is performed.
+
+
+## Workflow Activity and discoverable Disarm (Feature 025)
+UA-FR-001–006 / UA-NFR-001–002: native HA Activity entries for explicit previews and persisted arm/disarm, observation/study and rehearsal/restore transitions, with authenticated attribution and bounded duplicate suppression. Background checks remain silent; logging failure cannot block control cancellation. Disarm is promoted above diagnostics and the Plan status link opens the Armed status panel. English/Hebrew implementation is locally verified: 100 core, 85 web and 267 integration tests per supported HA version; keyboard/navigation and EN/HE browser checks pass. Evidence is in `specs/025-ui-activity/verification.md`. Not published or deployed. Deployment is explicitly held; no production events or device commands are part of this work.
+
+
+## Release 0.27.0 authorized
+The owner authorized commit, push, installation and restart of Features 024 and 025. Prior deployment holds are superseded. Local verification passed; final release checks, backup, installation and live read-only acceptance are in progress. No household grouping, arming or physical rehearsal is authorized by deployment.

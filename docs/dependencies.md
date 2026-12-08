@@ -105,3 +105,10 @@ Owner explicitly requested informational conflicts/evidence and last-used-mode A
 0.24.1 Cool fallback and neutral unscheduled-device guidance add no dependencies or new service APIs. Proposed temperature-band control references HA climate attributes and generic thermostat hysteresis/minimum cycle semantics as research only: https://www.home-assistant.io/integrations/climate/ and https://www.home-assistant.io/integrations/generic_thermostat/ . No thermostat integration or runtime controller is adopted in this checkpoint.
 
 0.25.0 uses the existing climate.set_hvac_mode service and climate state attributes with standard-library hysteresis/timers; no new dependency, provider integration or external source adoption. Local planning areas do not mutate HA registries.
+
+## Feature 024 — shared outdoor-system governance
+Uses existing native climate state/registry reads, sealed execution contracts and standard-library validation. No new dependency, external weather API or vendor adapter. Weather priority uses a manually entered, period-bound forecast reference and explicit fallback; this is not automatic forecast retrieval. No service calls are added to preview or setup.
+
+
+## Feature 025 — workflow Activity
+Reuses native Home Assistant Activity via `homeassistant.components.logbook.async_log_entry`, verified in installed HA 2026.8.2 and 2026.11.2. Emits a `logbook_entry` event with the authenticated `Context`, domain `shabbat_flow` and a fixed localized outcome. No service call, external analytics, new dependency or new database. Activity storage follows HA Recorder retention and include/exclude filters; the workflow stores remain authoritative. References: https://www.home-assistant.io/integrations/logbook/ and https://www.home-assistant.io/actions/logbook.log/ .

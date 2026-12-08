@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import tempfile
 from uuid import uuid4
+from .activity import record as record_activity
 
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
@@ -187,7 +188,7 @@ class Observer:
             try: await notifications.record(previous,candidate)
             except Exception: notifications.error='store'
 
-    async def start(self, bundle, options, request_id, actor, now=None, weather_entity_id=None):
+    async def start(self, bundle, options, request_id, actor, now=None, weather_entity_id=None, *, activity_context=None):
         now = now or datetime.now(timezone.utc)
         if set(bundle) != {'config','plan'}: raise ValueError('invalid_request')
         options = policy(options)
@@ -223,11 +224,12 @@ class Observer:
                    'checks':[],'event_checks':{},'last_check':None,'source_changed':False}
             candidate['runs'][rid] = run
             await self.commit(candidate)
+            record_activity(self.hass,'observation_scheduled' if run['status']=='scheduled' else 'observation_started',activity_context,run=run)
         await self.tick(now)
         if self.error: raise ValueError(self.error)
         return deepcopy(self.data['runs'][rid])
 
-    async def start_study(self, selection, request_id, actor, now=None):
+    async def start_study(self, selection, request_id, actor, now=None, *, activity_context=None):
         from .study import snapshot, validate
         now=now or datetime.now(timezone.utc)
         selection=validate(selection)
@@ -253,6 +255,7 @@ class Observer:
                  'checks':[],'event_checks':{},'last_check':None,'source_changed':False}
             candidate['runs'][rid]=run
             await self.commit(candidate)
+            record_activity(self.hass,'study_started',activity_context,run=run)
         await self.tick(now)
         if self.error: raise ValueError(self.error)
         return deepcopy(self.data['runs'][rid])
@@ -308,7 +311,7 @@ class Observer:
                 except ValueError: return
                 self.resumed -= resumed_done
 
-    async def stop(self, rid, now=None):
+    async def stop(self, rid, now=None, *, activity_context=None):
         now=now or datetime.now(timezone.utc)
         await self.tick(now)
         async with self.lock:
@@ -318,6 +321,8 @@ class Observer:
             if candidate['runs'][rid]['status'] in ACTIVE:
                 candidate['runs'][rid].update(status='stopped',finished_at=now.isoformat())
                 await self.commit(candidate)
+                run=candidate['runs'][rid]
+                record_activity(self.hass,'study_stopped' if run.get('kind')=='climate_study' else 'observation_stopped',activity_context,run=run)
         return self.export(rid)
 
     async def configure(self, rid, value):

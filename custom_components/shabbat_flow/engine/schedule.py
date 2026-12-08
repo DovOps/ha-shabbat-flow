@@ -78,7 +78,7 @@ def validate_rest_defaults(value):
 
 
 def validate_configuration(config):
-    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | ({'post_shutoff'} if 'post_shutoff' in config else set()))
+    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms'}))
     if 'post_shutoff' in config: require(type(config['post_shutoff']) is bool)
     require(type(config['schema_version']) is int and config['schema_version'] == 2)
     for field in ('rooms', 'loads', 'groups', 'profiles'):
@@ -127,6 +127,8 @@ def validate_configuration(config):
         if 'climate_disabled' in load: identity['climate_disabled'] = load['climate_disabled']
         prior = physical.setdefault(load['physical_id'], identity)
         require(prior == identity, 'invalid_mapping')
+    from .climate_policy import validate_platforms
+    validate_platforms(config)
     for group in config['groups'].values():
         keys(group, {'label', 'track_only', 'rules'} | ({'activation'} if 'activation' in group else set()) | ({'include_preparation'} if 'include_preparation' in group else set()))
         if 'include_preparation' in group: require(type(group['include_preparation']) is bool and group.get('activation') == 'home')

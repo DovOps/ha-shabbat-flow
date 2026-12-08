@@ -1,0 +1,20 @@
+# Verification — local implementation
+
+- OP-FR-001/007: core membership validation rejects duplicates, missing or non-climate members and malformed weather; unchanged event timings prove lighting independence. Weekly controls operate on copied drafts, reuse shared physical identities, preserve other edits and require a refreshed preview. Sealed member maps reload correctly and overlapping runs on different units of one system are rejected.
+- OP-FR-002: core and browser tests cover Celsius/Fahrenheit threshold equality, dated reference matching and explicit fallback. Browser conversion preserves the forecast temperature. No weather provider or production state was queried.
+- OP-FR-003/004: synthetic HA tests exercise simultaneous opposite requests with both Heat/Cool priorities, suppression retaining Off, explicit alignment, heating-only capability, unsupported mode explanations, thermal waiting/recovery and unchanged thermostat settings. Pure tests prove alignment does not convert opposite temperature demand into a wrong-direction start.
+- OP-FR-005: unchanged-member heat/auto/unavailable/stale/remapped states and an already-opposite target prevent new starts. Scheduled and thermal write-ahead race tests change a peer immediately before dispatch and assert zero calls. Off remains executable and no other unit is switched.
+- OP-FR-006: executable preview tests label suppressed On requests, remove misleading active-mode wording, show the skipped count and preserve one-click arming. Printable and stored PDF summaries include the policy; both locale PDF renders succeed. Runtime evidence renders suppression reasons.
+- OP-NFR-001: 100 core tests, 81 JavaScript tests, 257 HA integration tests on each of HA 2026.8.2 and 2026.11.2 pass. Repository hygiene, generated-asset consistency and diff whitespace checks pass. Existing HA dependency deprecation warnings remain.
+- Local Chrome walkthrough: weekly group membership and Heat/weather/align controls; 15°C converts to 59°F; Preview retains the resolved policy; keyboard Tab reaches controls. Hebrew at 390px uses RTL with no horizontal overflow (document width 375px). Final styled controls visually inspected. Fixtures are fictional and local; no production browser tab was used.
+- Both documentation locales build; 244 pages and 13,684 project-relative links/assets pass the site checker. Documentation identifies this as the next undeployed update.
+
+## Remaining rollout work
+Actual indoor-to-outdoor membership is unanswered and must not be guessed. The change is local and uncommitted, with no push/deployment/restart. No schedule was armed, no real device call issued and no household defaults edited. Automatic forecast retrieval, reusable House setup defaults, immediate-rehearsal governance, vendor-specific commissioning and hardware acceptance remain out of scope for this increment. Membership completeness is required; external/unlisted controllers can still create conflicts after a command is sent.
+
+## Initial single-system shortcut follow-up
+OP-FR-008 is implemented and locally verified. 100 core and 82 web tests pass; the existing 257-per-version HA evidence remains applicable because the executor/schema are unchanged. New checks cover deduplication, unchanged A/C inclusion, preservation of lighting/timing/latest edits, protection against replacing configured groups and both localized paths. Local Chrome verifies Yes creates one checked group, No reveals manual grouping, Hebrew labels and keyboard focus. At 390px, the RTL document is 375px wide with no overflow. Generated assets, repository hygiene and diff checks pass. No deployment, production draft edit or arming.
+
+
+## Release 0.27.0 authorized
+The owner authorized commit, push, installation and restart of Features 024 and 025. Prior deployment holds are superseded. Local verification passed; final release checks, backup, installation and live read-only acceptance are in progress. No household grouping, arming or physical rehearsal is authorized by deployment.

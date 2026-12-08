@@ -1,6 +1,7 @@
 """Loopback development harness, not a production HA integration."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -14,7 +15,7 @@ STATIC = {'/':('index.html','text/html'),'/app.mjs':('app.mjs','text/javascript'
 
 STATIC['/guide.css']=('guide.css','text/css')
 STATIC['/adoption-guide.json']=('adoption-guide.json','application/json')
-for name in ('weekly-climate.mjs','climate-ui.mjs','guide.html','guide.mjs','rehearsal.mjs','execution.mjs','pdf-download.mjs','reports.html','reports.mjs','review-ui.mjs','navigation.mjs','observation.html','observation.mjs'):
+for name in ('outdoor-climate.mjs','weekly-climate.mjs','climate-ui.mjs','guide.html','guide.mjs','rehearsal.mjs','execution.mjs','pdf-download.mjs','reports.html','reports.mjs','review-ui.mjs','navigation.mjs','observation.html','observation.mjs'):
     STATIC['/'+name]=(name,'text/html' if name.endswith('.html') else 'text/javascript')
 STATIC['/flexible.mjs']=('flexible.mjs','text/javascript')
 STATIC['/ha-icons.mjs']=('ha-icons.mjs','text/javascript')
@@ -88,6 +89,11 @@ class Handler(BaseHTTPRequestHandler):
             if length<0 or self.headers.get('Content-Type')!='application/json' or self.headers.get('Transfer-Encoding'):
                 raise ValueError('invalid_request')
             payload=json.loads(self.rfile.read(length),parse_constant=reject_constant)
+            if self.path=='/api/v2/preview' and isinstance(payload,dict) and 'activity' in payload:
+                activity=payload.pop('activity')
+                if not isinstance(activity,dict) or set(activity)!={'id','language'} or activity['language'] not in ('en','he') or not isinstance(activity['id'],str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,100}',activity['id']):
+                    raise ValueError('invalid_request')
+                # Local preview accepts UI intent but has no HA Activity sink.
             if type(payload) is not dict or set(payload)!={'config','plan'}:
                 raise ValueError('invalid_request')
             compiler=compile_schedule if self.path=='/api/v2/preview' else compile_plan
