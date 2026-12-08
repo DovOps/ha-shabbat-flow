@@ -112,3 +112,6 @@ Uses existing native climate state/registry reads, sealed execution contracts an
 
 ## Feature 025 — workflow Activity
 Reuses native Home Assistant Activity via `homeassistant.components.logbook.async_log_entry`, verified in installed HA 2026.8.2 and 2026.11.2. Emits a `logbook_entry` event with the authenticated `Context`, domain `shabbat_flow` and a fixed localized outcome. No service call, external analytics, new dependency or new database. Activity storage follows HA Recorder retention and include/exclude filters; the workflow stores remain authoritative. References: https://www.home-assistant.io/integrations/logbook/ and https://www.home-assistant.io/actions/logbook.log/ .
+
+## Feature 027 — owner-requested forecast advice
+Uses existing HA weather entities and native `weather.get_forecasts` with `type: hourly` and response data, solely on explicit advice requests. No new package/provider, outbound location transfer to a new service, or runtime forecast loop. Source: https://www.home-assistant.io/integrations/weather/ . Verify response and capability behavior against both supported installed HA versions. Forecasting is an optional decision aid; the owner saves a fixed direction separately.

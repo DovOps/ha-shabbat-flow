@@ -163,13 +163,14 @@ test('household polling preserves the form-bound draft until a redraw is needed'
 test('open household planner shows local actionable errors and handles request lifecycle',async()=>{
   const {runInNewContext}=await import('node:vm');
   const source=fs.readFileSync(new URL('../src/shabbat_flow/web/household.mjs',import.meta.url),'utf8');
-  const code=source.slice(source.indexOf('function planProblems('),source.indexOf('async function boot('));
+  const code=source.slice(source.indexOf('function currentSnapshot('),source.indexOf('function renderClimateChoice('))+source.slice(source.indexOf('function planProblems('),source.indexOf('async function boot('));
   const box={messages:[],replaceChildren(){this.messages=[];},append(p){this.messages.push(p);},focus(){this.focused=true;},scrollIntoView(){this.visible=true;}};
   const button={},topButton={},room={enabled:true,purposes:['sleeping'],roles:{main_lights:['fictional_light'],night_lights:[],hvac:[]},shared_areas:[],hvac:{mode:'none'}};
-  const context={offline:false,plannerFailure:null,plannerAttempted:false,plannerAnchor:"plan-top",manualZone:null,manualCalendar:true,automatic:null,structuredClone,dirty:false,opening:false,observance:'',dateValues:{candles:'2027-01-08T16:00:00+02:00',sunrise:'',end:'2027-01-09T18:00:00+02:00'},kind:'shabbat',language:'en',catalogs:{en:{invalid_mapping:'Mapping issue',workspace_storage_failed:'Storage issue'}},data:{settings:{rooms:{},revision:1},inventory:{timezone:'Asia/Jerusalem',revision:'a'},issues:[]},
+  const context={climateSaving:false,offline:false,plannerFailure:null,plannerAttempted:false,plannerAnchor:"plan-top",manualZone:null,manualCalendar:true,automatic:null,structuredClone,dirty:false,opening:false,observance:'',dateValues:{candles:'2027-01-08T16:00:00+02:00',sunrise:'',end:'2027-01-09T18:00:00+02:00'},kind:'shabbat',language:'en',catalogs:{en:{invalid_mapping:'Mapping issue',workspace_storage_failed:'Storage issue'}},data:{settings:{rooms:{},revision:1},inventory:{timezone:'Asia/Jerusalem',revision:'a'},issues:[]},
     document:{querySelectorAll:()=>[button,topButton]},$:id=>id==='plan'?button:box,t:key=>key,el:(_,text)=>text,zonedISO:d=>d.toISOString(),api:async()=>{throw new Error('unexpected request');},sessionStorage:{setItem(){}},location:{href:''}};
   runInNewContext(code,context);
   context.updatePlannerFeedback=(focus=false)=>{box.messages=Array.from(context.opening?['opening_plan']:context.plannerFailure??context.planProblems());if(focus){box.focus();box.scrollIntoView();}};
+  context.climateSaving=true;await context.openPlan();assert.equal(context.plannerAttempted,false);context.climateSaving=false;
   await context.openPlan();assert.deepEqual(box.messages,['choose_observance','missing_sunrise','needs_roles']);assert.ok(box.focused&&box.visible);assert.equal(context.location.href,'');
   context.dirty=true;await context.openPlan();assert.ok(box.messages.includes('needs_save'));
   context.dirty=false;context.observance='israel';context.dateValues.sunrise='2027-01-09T06:00:00+02:00';context.data.settings.rooms={room_a:room};
@@ -184,10 +185,10 @@ test('open household planner shows local actionable errors and handles request l
 test('automatic calendar passes the whole snapshot and refresh preserves manual dates',async()=>{
  const {runInNewContext}=await import('node:vm');
  const source=fs.readFileSync(new URL('../src/shabbat_flow/web/household.mjs',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('function planProblems('),source.indexOf('async function boot('));
+ const code=source.slice(source.indexOf('function currentSnapshot('),source.indexOf('function renderClimateChoice('))+source.slice(source.indexOf('function planProblems('),source.indexOf('async function boot('));
  const snapshot=structuredClone(period.plan.snapshot);snapshot.start='2099-01-01T16:00:00+02:00';
  const box={replaceChildren(){},append(){},focus(){},scrollIntoView(){}},button={};let received;
- const context={offline:false,plannerFailure:null,plannerAttempted:false,plannerAnchor:"plan-top",manualZone:null,manualCalendar:false,automatic:{status:'ready',snapshot},structuredClone,dirty:false,opening:false,language:'en',catalogs:{en:{}},
+ const context={climateSaving:false,offline:false,plannerFailure:null,plannerAttempted:false,plannerAnchor:"plan-top",manualZone:null,manualCalendar:false,automatic:{status:'ready',snapshot},structuredClone,dirty:false,opening:false,language:'en',catalogs:{en:{}},
  data:{settings:{revision:1,rooms:{a:{enabled:true,purposes:['sleeping'],roles:{main_lights:['load'],night_lights:[],hvac:[]},shared_areas:[],hvac:{mode:'none'}}}},inventory:{revision:'a'},issues:[]},
  document:{querySelectorAll:()=>[button]},$:id=>id==='plan'?button:box,t:v=>v,el:(_,v)=>v,api:async(_,body)=>{received=body;return {plan:{}};},sessionStorage:{setItem(){}},location:{href:''}};
  runInNewContext(code,context);context.updatePlannerFeedback=()=>{};await context.openPlan();assert.deepEqual(received.snapshot,snapshot);assert.notEqual(received.snapshot,snapshot);assert.equal(received.snapshot.segments.length,3);
@@ -785,42 +786,17 @@ test('outdoor policy is weekly, dated, bilingual and preserves independent light
  assert.deepEqual(Object.keys(platformWords.en).sort(),Object.keys(platformWords.he).sort());
 });
 
-test('outdoor controls assign physical units once and retain current weekly edits',()=>{
+test('weekly outdoor controls edit direction while membership belongs to Settings',()=>{
  class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}}
  const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text);
- let b=structuredClone(period);
- const render=()=>renderPlatforms({bundle:b,zones:weeklyClimateZones(b),node,lang:()=> 'en',getBundle:()=>b,onChange:next=>b=next});
- let root=render();all(root).find(n=>n.tag==='button'&&n.textContent===platformWords.en.platform_add).onclick();
- root=render();const input=all(root).find(n=>n.type==='checkbox');input.checked=true;input.onchange();
- const member=b.config.climate_platforms.system_1.members[0];
- root=render();all(root).find(n=>n.tag==='button'&&n.textContent===platformWords.en.platform_add).onclick();
- root=render();const boxes=all(root).filter(n=>n.tag==='fieldset');
- assert.ok(all(boxes[1]).find(n=>n.type==='checkbox').disabled);
- assert.equal(b.config.climate_platforms.system_1.members[0],member);
- const name=all(boxes[0]).find(n=>n.tag==='input'&&n.maxLength===100);b.plan.meals[0].choice='hosting';name.value='Renamed system';name.oninput();
- assert.equal(b.plan.meals[0].choice,'hosting');assert.equal(b.config.climate_platforms.system_1.name,'Renamed system');
-});
-
-test('one-system shortcut includes unchanged A/Cs once and leaves schedules intact',()=>{
- const b=structuredClone(period);b.config.loads.alias=structuredClone(b.config.loads.room_a_hvac);
- b.config.loads.room_b_hvac.climate_disabled=true;
- const before=structuredClone(b),next=groupAllPlatforms(b,platformWords.en.platform_whole_home);
- assert.deepEqual(b,before);assert.deepEqual(next.plan,b.plan);assert.deepEqual(next.config.loads,b.config.loads);
- assert.deepEqual(next.config.climate_platforms.system_1.members,['room_a_hvac','room_b_hvac']);
- assert.equal(next.config.climate_platforms.system_1.conflict,'suppress');
- assert.equal(next.config.climate_platforms.system_1.strategy,'cool');
- assert.throws(()=>groupAllPlatforms(next,'Replacement'),/platform_invalid/);
  for(const lang of ['en','he']){
-  class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}}
-  let current=structuredClone(b),redrawn=false;
-  const node=(tag,text)=>new Element(tag,text),all=n=>[n,...n.children.flatMap(all)];
-  const root=renderPlatforms({bundle:current,zones:weeklyClimateZones(current),node,lang:()=>lang,getBundle:()=>current,onChange:(next,redraw)=>{current=next;redrawn=redraw;}});
-  const editor=root.children.find(n=>n.hidden);assert.ok(editor);
-  all(root).find(n=>n.textContent===platformWords[lang].platform_separate).onclick();assert.equal(editor.hidden,false);
-  current.plan.meals[0].choice='hosting';
-  all(root).find(n=>n.textContent===platformWords[lang].platform_all).onclick();
-  assert.equal(current.plan.meals[0].choice,'hosting');assert.ok(redrawn);
-  assert.equal(current.config.climate_platforms.system_1.name,platformWords[lang].platform_whole_home);
+  let b=groupAllPlatforms(period,'Example system');const before=structuredClone(b.config.climate_platforms.system_1.members);
+  const root=renderPlatforms({bundle:b,zones:weeklyClimateZones(b),node,lang:()=>lang,getBundle:()=>b,onChange:next=>b=next});
+  assert.ok(all(root).some(n=>n.tag==='a'&&n.href==='./settings.html#climate-settings'));
+  assert.ok(!all(root).some(n=>n.tag==='input'||n.tag==='button'));
+  const direction=all(root).find(n=>n.tag==='select');assert.deepEqual(direction.children.map(n=>n.value),['cool','heat']);
+  b.plan.meals[0].choice='hosting';direction.value='heat';direction.onchange();
+  assert.equal(b.config.climate_platforms.system_1.strategy,'heat');assert.deepEqual(b.config.climate_platforms.system_1.members,before);assert.equal(b.plan.meals[0].choice,'hosting');
  }
 });
 
@@ -1063,4 +1039,53 @@ test('instance Settings saves explicit defaults without applying a plan and hand
  assert.deepEqual(writes,[{op:'save',revision:3,defaults:{scope:'one_system',direction:'heat',conflict:'align'}}]);
  stale=true;await all(root).find(n=>n.tag==='button').onclick();assert.equal(writes[1].revision,4);
  assert.ok(all(root).some(n=>n.textContent===climateSettingsWords.en.stale));
+});
+
+const {periodClimateWords,renderPeriodClimate,matchingDirection}=await import('../src/shabbat_flow/web/period-climate.mjs');
+test('period direction advice requires an explicit choice and save, in both languages',async()=>{
+ assert.deepEqual(Object.keys(periodClimateWords.en).sort(),Object.keys(periodClimateWords.he).sort());
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}}
+ const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text);
+ for(const language of ['en','he']){
+  const root=node('section'),t=periodClimateWords[language],snap=period.plan.snapshot,calls=[];let savedCount=0;
+  const source={entity_id:'weather.example',name:'Example forecast',available:true,hourly:true};
+  const initial={revision:4,defaults:{scope:'one_system',direction:'cool',conflict:'align'},choice:null,sources:[source]};
+  const send=async body=>{if(!body)return initial;calls.push(body);
+   if(body.op==='save')return {...initial,revision:5,choice:{start:snap.preparation_start,end:snap.end,direction:body.direction}};
+   return {source,retrieved_at:snap.start,direction:'heat',reason:'cold',day:{low_c:10,high_c:15,coverage_percent:100},night:{low_c:8,high_c:12,coverage_percent:100},target_low_c:22,target_high_c:22,known_targets:2,unknown_targets:0,fallback_targets:false};};
+  await renderPeriodClimate({root,node,lang:()=>language,snapshot:snap,send,onSaved:()=>savedCount++});
+  const button=key=>all(root).find(n=>n.tag==='button'&&n.textContent===t[key]);
+  const direction=all(root).find(n=>n.tag==='select');assert.equal(direction.value,'cool');
+  await button('fetch').onclick();assert.equal(direction.value,'cool');assert.equal(calls.length,1);assert.equal(savedCount,0);
+  button('use').onclick();assert.equal(direction.value,'heat');assert.equal(calls.length,1);
+  await button('save').onclick();assert.equal(savedCount,1);assert.equal(calls[1].direction,'heat');assert.deepEqual(calls[1].snapshot,snap);
+  assert.equal(matchingDirection({start:snap.preparation_start,end:'wrong',direction:'heat'},snap),null);
+  assert.ok(all(root).some(n=>n.textContent===t.not_armed));
+ }
+});
+test('late forecast cannot overwrite a newly rendered period choice; incomplete data has no use button',async()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}}
+ const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text),root=node('section');
+ const state={revision:1,defaults:{scope:'one_system',direction:'cool'},choice:null,sources:[{entity_id:'weather.example',name:'Example',hourly:true,available:true}]};let resolve;
+ const options={root,node,lang:()=> 'en',snapshot:period.plan.snapshot,send:async body=>body?new Promise(r=>resolve=r):state};
+ await renderPeriodClimate(options);const pending=all(root).find(n=>n.textContent===periodClimateWords.en.fetch).onclick();
+ await renderPeriodClimate({...options,snapshot:null});resolve({direction:'heat'});await pending;
+ assert.ok(all(root).some(n=>n.textContent===periodClimateWords.en.dates));assert.ok(!all(root).some(n=>n.textContent===periodClimateWords.en.use));
+ const advice={direction:null,reason:'incomplete',source:state.sources[0],retrieved_at:period.plan.snapshot.start,day:{low_c:null,high_c:null,coverage_percent:0},night:{low_c:10,high_c:14,coverage_percent:30},fallback_targets:true,known_targets:0,unknown_targets:2,target_low_c:21.5,target_high_c:22};
+ await renderPeriodClimate({...options,send:async body=>body?advice:state,canSave:()=>false});
+ await all(root).find(n=>n.textContent===periodClimateWords.en.fetch).onclick();
+ assert.ok(all(root).some(n=>n.textContent===periodClimateWords.en.incomplete));assert.ok(!all(root).some(n=>n.textContent===periodClimateWords.en.use));
+ await all(root).find(n=>n.textContent===periodClimateWords.en.save).onclick();assert.ok(all(root).some(n=>n.textContent===periodClimateWords.en.dirty));
+});
+
+test('Settings stores named physical systems and prevents duplicate membership',async()=>{
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];}append(...c){this.children.push(...c);}replaceChildren(...c){this.children=c;}setAttribute(){}querySelectorAll(){return all(this).filter(n=>['input','select','button'].includes(n.tag));}}
+ const all=n=>[n,...n.children.flatMap(all)],node=(tag,text)=>new Element(tag,text),root=node('section');let written;
+ await setupClimateSettings({root,node,lang:()=> 'en',send:async body=>{if(body){written=body;return {revision:2,defaults:body.defaults};}return {revision:1,defaults:{scope:'groups',direction:'cool',conflict:'align',systems:{}},units:[{id:'a',name:'Indoor A'},{id:'b',name:'Indoor B'}]};}});
+ const add=()=>all(root).find(n=>n.textContent===climateSettingsWords.en.add_system).onclick();add();
+ let box=all(root).find(n=>n.tag==='fieldset');let checkbox=all(box).find(n=>n.type==='checkbox');checkbox.checked=true;checkbox.onchange();
+ add();const boxes=all(root).filter(n=>n.tag==='fieldset');assert.ok(all(boxes[1]).find(n=>n.type==='checkbox').disabled);
+ checkbox=all(boxes[1]).filter(n=>n.type==='checkbox')[1];checkbox.checked=true;checkbox.onchange();
+ await all(root).find(n=>n.tag==='button'&&n.textContent===climateSettingsWords.en.save).onclick();
+ assert.deepEqual(written.defaults.systems.system_1.members,['a']);assert.deepEqual(written.defaults.systems.system_2.members,['b']);assert.equal(written.defaults.scope,'groups');
 });

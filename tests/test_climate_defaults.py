@@ -38,3 +38,14 @@ class ClimateDefaultsTests(unittest.TestCase):
         independent=apply_climate_defaults(result,{'scope':'per_plan','direction':'auto','conflict':'suppress'})
         self.assertEqual(independent['climate_platforms'],result['climate_platforms'])
         self.assertEqual(independent['loads']['room_a_hvac']['thermal']['direction'],'auto')
+
+    def test_persistent_topology_groups_keep_membership_and_validate_duplicates(self):
+        config=json.loads((Path(__file__).parents[1]/'examples/period-preview.json').read_text())['config']
+        value={'scope':'groups','direction':'heat','conflict':'align','systems':{'outdoor_a':{'name':'Example outdoor unit','members':['room_a_hvac','room_b_hvac']}}}
+        result=apply_climate_defaults(config,value);validate_configuration(result)
+        self.assertEqual(result['climate_platforms']['outdoor_a']['members'],['room_a_hvac','room_b_hvac'])
+        self.assertEqual(result['climate_platforms']['outdoor_a']['strategy'],'heat')
+        self.assertEqual(result['loads'],config['loads']);self.assertEqual(result['groups'],config['groups'])
+        for invalid in [{**value,'direction':'auto'},{**value,'systems':{'a':{'name':'Empty','members':[]}}},{**value,'systems':{**value['systems'],'b':{'name':'Duplicate','members':['room_a_hvac']}}}]:
+            with self.assertRaises(PlanError):validate_climate_defaults(invalid)
+        validate_climate_defaults({'scope':'groups','direction':'auto','conflict':'align','systems':{}})

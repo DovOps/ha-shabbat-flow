@@ -182,7 +182,7 @@ class HouseholdView(BaseView):
                 filters = validate_label_filters(payload.get("label_filters", previous_filters), inv, previous_filters)
                 post_shutoff = payload.get("post_shutoff", data["household"].get("post_shutoff", False))
                 if type(post_shutoff) is not bool: raise ValueError("invalid_request")
-                saved = {**({"climate_defaults": data["household"]["climate_defaults"]} if "climate_defaults" in data["household"] else {}), "post_shutoff": post_shutoff, "label_filters": filters, "schema_version": 2, "revision": payload["revision"] + 1, "rooms": payload["rooms"], "bindings": bindings}
+                saved = {**{key: data["household"][key] for key in ("climate_defaults", "climate_period") if key in data["household"]}, "post_shutoff": post_shutoff, "label_filters": filters, "schema_version": 2, "revision": payload["revision"] + 1, "rooms": payload["rooms"], "bindings": bindings}
                 await data["household_store"].async_save(saved)
                 data["household"] = saved
         except PlanError as exc:
@@ -201,7 +201,8 @@ class ClimateSettingsView(BaseView):
     async def get(self, request):
         self.check(request)
         saved = self.hass.data[DOMAIN]['household']
-        return self.response({'revision':saved['revision'], 'defaults':saved.get('climate_defaults')})
+        from .climate_advice import mapped_units
+        return self.response({'revision':saved['revision'], 'defaults':saved.get('climate_defaults'), 'units':mapped_units(self.hass)})
 
     async def post(self, request):
         from copy import deepcopy
@@ -216,7 +217,10 @@ class ClimateSettingsView(BaseView):
                 if not isinstance(bundle, dict) or set(bundle) != {'config', 'plan'}:
                     raise ValueError('invalid_request')
                 validate_configuration(bundle['config'])
-                defaults = data['household'].get('climate_defaults')
+                from .engine.climate_advice import period_defaults
+                from .engine.planning import validate_calendar
+                validate_calendar(bundle['plan']['snapshot'])
+                defaults = period_defaults(data['household'], bundle['plan']['snapshot'])
                 if defaults is None:
                     return self.response({'error':'climate_defaults_missing'}, 400)
                 bundle['config'] = apply_climate_defaults(bundle['config'], defaults)
@@ -225,9 +229,14 @@ class ClimateSettingsView(BaseView):
             if set(payload) != {'op','revision','defaults'} or payload['op'] != 'save' or type(payload['revision']) is not int:
                 raise ValueError('invalid_request')
             validate_climate_defaults(payload['defaults'])
+            from .climate_advice import mapped_units
             async with data['household_lock']:
                 if payload['revision'] != data['household']['revision']:
                     return self.response({'error':'stale_household'}, 409)
+                if payload['defaults'] and payload['defaults']['scope'] == 'groups':
+                    known = {u['id'] for u in mapped_units(self.hass)}
+                    if any(m not in known for group in payload['defaults'].get('systems', {}).values() for m in group['members']):
+                        return self.response({'error':'climate_defaults_invalid'}, 400)
                 saved = deepcopy(data['household'])
                 saved.update(revision=saved['revision']+1, climate_defaults=payload['defaults'])
                 await data['household_store'].async_save(saved)
@@ -238,6 +247,50 @@ class ClimateSettingsView(BaseView):
             return self.response({'error':'invalid_request'}, 400)
         except OSError:
             return self.response({'error':'storage_failed'}, 500)
+        return await self.get(request)
+
+
+class ClimateDirectionView(BaseView):
+    url = '/api/shabbat_flow/climate_direction'
+    name = 'api:shabbat_flow:climate_direction'
+
+    async def get(self, request):
+        from .climate_advice import sources
+        self.check(request)
+        saved = self.hass.data[DOMAIN]['household']
+        return self.response({'revision': saved['revision'], 'defaults': saved.get('climate_defaults'),
+                              'choice': saved.get('climate_period'), 'sources': sources(self.hass)})
+
+    async def post(self, request):
+        from copy import deepcopy
+        from .climate_advice import forecast_advice
+        from .engine.climate_advice import period_choice
+        self.check(request)
+        try:
+            payload = await read_body(request)
+            if payload.get('op') == 'forecast' and set(payload) == {'op', 'snapshot', 'entity_id', 'margin_c'}:
+                if not isinstance(payload['entity_id'], str): raise ValueError('invalid_request')
+                return self.response(await forecast_advice(self.hass, payload['snapshot'], payload['entity_id'], payload['margin_c']))
+            if set(payload) != {'op', 'snapshot', 'direction', 'revision'} or payload['op'] != 'save' or type(payload['revision']) is not int:
+                raise ValueError('invalid_request')
+            choice = period_choice(payload['snapshot'], payload['direction'], datetime.now(timezone.utc))
+            data = self.hass.data[DOMAIN]
+            async with data['household_lock']:
+                if payload['revision'] != data['household']['revision']:
+                    return self.response({'error': 'stale_household'}, 409)
+                defaults = data['household'].get('climate_defaults') or {}
+                if defaults.get('scope') != 'one_system' and not defaults.get('systems'):
+                    return self.response({'error': 'climate_shared_required'}, 400)
+                saved = deepcopy(data['household'])
+                saved.update(revision=saved['revision']+1, climate_period=choice)
+                await data['household_store'].async_save(saved)
+                data['household'] = saved
+        except PlanError as exc:
+            return self.response({'error': exc.code}, 400)
+        except (ValueError, TypeError, KeyError, UnicodeDecodeError, RecursionError, OverflowError):
+            return self.response({'error': 'invalid_request'}, 400)
+        except OSError:
+            return self.response({'error': 'storage_failed'}, 500)
         return await self.get(request)
 
 

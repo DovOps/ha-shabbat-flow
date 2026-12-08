@@ -1,4 +1,6 @@
 const routes=new Map([
+  ['GET /api/v2/climate_direction','shabbat_flow/climate_direction'],
+  ['POST /api/v2/climate_direction','shabbat_flow/climate_direction'],
   ['GET /api/v2/climate_settings','shabbat_flow/climate_settings'],
   ['POST /api/v2/climate_settings','shabbat_flow/climate_settings'],
   ['GET /api/v2/rehearsal','shabbat_flow/rehearsal'],

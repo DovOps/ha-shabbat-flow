@@ -32,47 +32,23 @@ export function platformSummary(group,snapshot,lang){
  const t=k=>platformWords[lang][k],r=resolvePlatform(group,snapshot);
  return `${group.name}: ${t('platform_'+r.mode)} · ${t('platform_'+group.conflict)} · ${t(r.basis==='fixed'?'platform_fixed':'platform_'+r.basis+'_basis')}`;
 }
+Object.assign(platformWords.en,{platform_settings:'Manage outdoor systems in Settings',platform_topology:'Physical membership comes from Settings. For this plan, choose a fixed direction and room participation. Apply saved A/C settings explicitly to update this draft’s membership.',platform_no_groups:'No shared outdoor systems in this draft. Set them up in Settings, then apply A/C settings to this plan.'});
+Object.assign(platformWords.he,{platform_settings:'ניהול מערכות חיצוניות בהגדרות',platform_topology:'השיוך הפיזי מגיע מההגדרות. בתוכנית זו בוחרים כיוון קבוע והשתתפות חדרים. לעדכון השיוך בטיוטה, החילו במפורש את הגדרות המיזוג השמורות.',platform_no_groups:'אין מערכות חיצוניות משותפות בטיוטה. הגדירו אותן בהגדרות, ואז החילו את הגדרות המיזוג על התוכנית.'});
 export function renderPlatforms({bundle,zones,node,lang,getBundle,onChange,summary=false}){
  const locale=lang(),t=k=>platformWords[locale][k],root=node('section',undefined,'card outdoor-climate');
  root.append(node('h3',t('platform_title')));
- const groups=bundle.config.climate_platforms??{},assigned=new Set(Object.values(groups).flatMap(g=>g.members));
- const editor=node('div');
- if(!summary&&!Object.keys(groups).length&&zones.length){
-  root.append(node('p',t('platform_question')),node('p',t('platform_all_help'),'hint'));
-  const all=node('button',t('platform_all')),separate=node('button',t('platform_separate'));
-  all.type=separate.type='button';separate.setAttribute?.('aria-expanded','false');
-  all.onclick=()=>onChange(groupAllPlatforms(getBundle(),t('platform_whole_home')),true);
-  separate.onclick=()=>{editor.hidden=false;separate.setAttribute?.('aria-expanded','true');};
-  root.append(all,separate);editor.hidden=true;
- }
- editor.append(node('p',t('platform_help'),'hint'));root.append(editor);
+ const groups=bundle.config.climate_platforms??{};
+ if(!summary){root.append(node('p',t('platform_topology'),'hint'));const settings=node('a',t('platform_settings'));settings.href='./settings.html#climate-settings';root.append(settings);}
+ if(!Object.keys(groups).length)root.append(node('p',t('platform_no_groups'),'hint'));
  const title=z=>z.rooms.map(r=>bundle.config.rooms[r]?.[locale]??r).join(' + ')||z.load.label[locale];
- const unassigned=zones.filter(z=>!assigned.has(z.physical));
- if(unassigned.length)editor.append(node('p',`${t('platform_unconfigured')} ${unassigned.map(title).join(', ')}`,'hint'));
  for(const [id,group] of Object.entries(groups)){
-  const box=node(summary?'div':'fieldset',undefined,'card');box.append(node(summary?'h4':'legend',group.name||t('platform_name')));
-  box.append(node('p',platformSummary(group,bundle.plan.snapshot,locale)),node('p',t('platform_effect'),'hint'));
-  if(summary){box.append(node('p',zones.filter(z=>group.members.includes(z.physical)).map(title).join(', ')));editor.append(box);continue;}
-  const change=(patch,redraw=false)=>onChange(updatePlatform(getBundle(),id,patch),redraw);
-  const field=(label,input)=>{const f=node('label',undefined,'field');f.append(node('span',t(label)),input);box.append(f);return input;};
-  const select=(label,value,options,fn)=>{const input=node('select');for(const [v,text] of options){const o=node('option',text);o.value=v;input.append(o);}input.value=value;input.onchange=()=>fn(input.value);return field(label,input);};
-  const numeric=(label,value,fn,min,max)=>{const input=node('input');input.type='number';input.step='any';input.min=min;input.max=max;input.value=value;input.dir='ltr';input.oninput=()=>fn(input.value===''?null:Number(input.value));return field(label,input);};
-  const name=node('input');name.type='text';name.value=group.name;name.maxLength=100;name.oninput=()=>change({name:name.value});field('platform_name',name);
-  box.append(node('p',t('platform_members')));
-  for(const z of zones){const label=node('label',undefined,'toggle'),input=node('input');input.type='checkbox';input.checked=group.members.includes(z.physical);input.disabled=assigned.has(z.physical)&&!input.checked;input.onchange=()=>{const members=getBundle().config.climate_platforms[id].members.filter(p=>p!==z.physical);if(input.checked)members.push(z.physical);change({members},true);};label.append(input,node('span',title(z)));box.append(label);}
-  select('platform_strategy',group.strategy,['cool','heat','weather'].map(v=>[v,t('platform_'+v)]),strategy=>change({strategy},true));
-  select('platform_conflict',group.conflict,['suppress','align'].map(v=>[v,t('platform_'+v)]),conflict=>change({conflict},true));
-  if(group.strategy==='weather'){
-   box.append(node('p',t('platform_weather_help'),'hint'));
-   numeric('platform_threshold',group.threshold_c,v=>change({threshold_c:v}),-30,45);
-   select('platform_fallback',group.fallback,['cool','heat'].map(v=>[v,t('platform_'+v)]),fallback=>change({fallback},true));
-   let weatherUnit=group.weather?.unit??'C';
-   const weather=(temperature,unit)=>({temperature,unit,start:getBundle().plan.snapshot.preparation_start,end:getBundle().plan.snapshot.end});
-   numeric('platform_forecast',group.weather?.temperature??'',v=>change({weather:v===null?null:weather(v,getBundle().config.climate_platforms[id].weather?.unit??weatherUnit)}),-76,140);
-   select('platform_unit',group.weather?.unit??'C',[['C','°C'],['F','°F']],unit=>{weatherUnit=unit;const w=getBundle().config.climate_platforms[id].weather;if(w){const temperature=unit===w.unit?w.temperature:unit==='F'?w.temperature*9/5+32:(w.temperature-32)*5/9;change({weather:weather(Number(temperature.toFixed(2)),unit)},true);}});
+  const box=node('div',undefined,'card');box.append(node('h4',group.name),node('p',platformSummary(group,bundle.plan.snapshot,locale)),node('p',zones.filter(z=>group.members.includes(z.physical)).map(title).join(', ')),node('p',t('platform_effect'),'hint'));
+  if(!summary){
+   const select=(key,value,values,fn)=>{const label=node('label',undefined,'field'),input=node('select');for(const v of values){const o=node('option',t('platform_'+v));o.value=v;input.append(o);}input.value=value;input.onchange=()=>fn(input.value);label.append(node('span',t(key)),input);box.append(label);};
+   select('platform_strategy',resolvePlatform(group,bundle.plan.snapshot).mode,['cool','heat'],strategy=>onChange(updatePlatform(getBundle(),id,{strategy,weather:null}),true));
+   select('platform_conflict',group.conflict,['align','suppress'],conflict=>onChange(updatePlatform(getBundle(),id,{conflict}),true));
   }
-  const remove=node('button',t('platform_remove'));remove.type='button';remove.onclick=()=>change(null,true);box.append(remove);editor.append(box);
+  root.append(box);
  }
- if(!summary){const add=node('button',t('platform_add'));add.type='button';add.onclick=()=>{const current=getBundle();let n=1;while(current.config.climate_platforms?.['system_'+n])n++;onChange(updatePlatform(current,'system_'+n,{name:`${t('platform_name')} ${n}`,members:[],strategy:'cool',conflict:'suppress',threshold_c:20,fallback:'cool',weather:null}),true);};editor.append(add);}
  return root;
 }

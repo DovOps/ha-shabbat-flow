@@ -1,3 +1,4 @@
+import {renderPeriodClimate} from './period-climate.mjs';
 import {thermalDefaults,thermalSummary,climateWords,convertThresholdUnit} from './climate-ui.mjs';
 import {executionWords} from './execution.mjs';
 import {activitySummary} from './activity-model.mjs';
@@ -7,6 +8,7 @@ import {plannerIssueDetails,mealHvac,suggestedAreaTypes,areaType,isBathroom,clas
 import {request} from './transport.mjs';
 import {localDateTimeCandidates,localDateTimeValue,zonedISO} from './period-model.mjs';
 let activityData=null,activityError=false,activityLoading=false;
+let climateSaving=false;
 let plannerAttempted=false,plannerFailure=null,plannerAnchor='plan-top';
 let postShutoff=false,saveError=null,staleSettings=false;
 let catalogs,data,draft,calendar,dirty=false,language='en',saving=false,offline=false,needsReview=false,opening=false;
@@ -302,6 +304,22 @@ function renderRooms(){
 }
 let automatic=null,manualCalendar=false,calendarLoading=false,manualZone=null;
 let dateValues={candles:'',sunrise:'',end:''},kind='shabbat',observance='';
+function currentSnapshot(){
+ let snapshot;
+  if(!manualCalendar){if(automatic?.status!=='ready')return null;snapshot=structuredClone(automatic.snapshot);}
+  else{
+  const {candles,sunrise,end}=dateValues;if(!candles||!sunrise||!end||!observance)return null;
+  const zone=manualZone??data.inventory.timezone;
+  const start=candles,preparation=new Date(+new Date(candles)-30*60000);
+  // Retain correct offset in the supplied HA timezone.
+  snapshot={schema_version:2,period_id:'household_period',timezone:zone,observance,source:{id:'manual_override',version:'1'},preparation_start:zonedISO(preparation,zone),start,end,
+   segments:[{id:'day_1',kind,start,end,candle_lighting:candles,sunrise}]};
+  }
+ return snapshot;
+}
+function renderClimateChoice(){
+ renderPeriodClimate({root:$('period-climate'),node:el,lang:()=>language,snapshot:currentSnapshot(),canSave:()=>!dirty&&!saving,onBusy:busy=>{climateSaving=busy;document.querySelectorAll('[data-open-planner]').forEach(b=>b.disabled=busy||opening);},onSaved:()=>refresh(true)});
+}
 function renderCalendar(){
  const root=$('calendar-summary');root.replaceChildren();
  const format=v=>new Date(v).toLocaleString(language==='he'?'he-IL':'en-GB',{timeZone:automatic?.snapshot?.timezone??data.inventory.timezone,dateStyle:'medium',timeStyle:'short'});
@@ -314,6 +332,7 @@ function renderCalendar(){
  }else root.append(el('p',t(automatic?.error??'calendar_loading'),'error'));
  $('dates').hidden=!manualCalendar;$('manual-calendar').checked=manualCalendar;
  $('calendar-refresh').disabled=calendarLoading;
+ renderClimateChoice();
 }
 async function refreshCalendar(){
  if(calendarLoading)return;calendarLoading=true;$('calendar-refresh').disabled=true;
@@ -407,21 +426,12 @@ function updatePlannerFeedback(focus=false){
 function planFeedback(keys){plannerFailure=keys;updatePlannerFeedback(true);}
 function plannerButtons(busy){for(const b of document.querySelectorAll('[data-open-planner]')){b.disabled=busy;b.textContent=t(busy?'opening_plan':'open_plan');}}
 async function openPlan(event){
- if(opening)return;
+ if(opening||climateSaving)return;
  plannerAnchor=event?.currentTarget?.id??'plan-top';plannerAttempted=true;plannerFailure=null;
  const problems=planProblems();if(problems.length){$('weekly-planning').hidden=false;updatePlannerFeedback(true);return;}
  opening=true;plannerButtons(true);updatePlannerFeedback();
  try{
-  let snapshot;
-  if(!manualCalendar)snapshot=structuredClone(automatic.snapshot);
-  else{
-  const {candles,sunrise,end}=dateValues;
-  const zone=manualZone??data.inventory.timezone;
-  const start=candles,preparation=new Date(+new Date(candles)-30*60000);
-  // Retain correct offset in the supplied HA timezone.
-  snapshot={schema_version:2,period_id:'household_period',timezone:zone,observance,source:{id:'manual_override',version:'1'},preparation_start:zonedISO(preparation,zone),start,end,
-   segments:[{id:'day_1',kind,start,end,candle_lighting:candles,sunrise}]};
-  }
+  const snapshot=currentSnapshot();
   const bundle=await api('household_plan',{revision:data.settings.revision,inventory_revision:data.inventory.revision,snapshot});bundle.plan.language=language;
   try{sessionStorage.setItem('shabbat-flow-household-workspace',JSON.stringify(bundle));}catch{throw new Error('workspace_storage_failed');}
   location.href='./period.html?household=1';
@@ -434,7 +444,7 @@ async function boot(){try{
  try{automatic=await api('upcoming');}catch{automatic={status:'unavailable',error:'calendar_unavailable'};}
  dateValues.candles=calendar.values?.candle_lighting?.value??'';dateValues.end=calendar.values?.end?.value??'';
  const rise=calendar.values?.sunrise?.value;if(rise&&new Date(rise)>new Date(dateValues.candles)&&new Date(rise)<new Date(dateValues.end))dateValues.sunrise=rise;
- $('calendar-refresh').onclick=refreshCalendar;$('manual-calendar').onchange=e=>setManualCalendar(e.target.checked);
+ $('dates').onchange=renderClimateChoice;$('calendar-refresh').onclick=refreshCalendar;$('manual-calendar').onchange=e=>setManualCalendar(e.target.checked);
  $('language').onchange=()=>{language=$('language').value;render();};$('refresh').onclick=()=>{refresh(true);refreshActivity();};$('discard').onclick=()=>refresh(true,true);$('save').onclick=save;document.querySelectorAll('[data-open-planner]').forEach(b=>b.onclick=openPlan);render();refreshActivity();
  setInterval(()=>{if(!document.hidden){refresh();refreshActivity();}},15000);window.addEventListener('focus',()=>{refresh();refreshActivity();});
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});

@@ -221,3 +221,7 @@ The owner authorized commit, push, installation and restart of Features 024 and 
 
 ## Instance A/C direction defaults — 0.28.0
 Feature 026 / IC-FR-001–005 and IC-NFR-001 add persistent Settings defaults, fixed Cooling/Heating for a shared outdoor system, optional Dynamic for independent thermal policies, explicit application to existing weekly drafts and heating-only native contracts. Existing armed plans and physical devices remain unchanged. Implemented, tested, published and installed; live Settings and excluded-room navigation verified read-only. Both GitHub checks passed, all 86 files matched the CI artifact and saved data was preserved. Instance policy remains unset; physical acceptance remains owner-run. See specs/026-instance-climate-direction/verification.md.
+
+
+## Dated HVAC direction and permanent outdoor systems — 0.29.0
+Feature 027 / PC-FR-001–006 and PC-NFR-001: physical outdoor membership is persisted in Settings; weekly plans inherit it and retain direction/participation controls. House setup offers a date-specific fixed Heat/Cool choice and optional read-only hourly forecast advice with explicit coverage, target basis and cool bias. No automatic choice or runtime reversal. Implemented and locally verified; not deployed. Existing saved plans and physical devices remain unchanged. See Feature 027 verification and checkpoint 037.

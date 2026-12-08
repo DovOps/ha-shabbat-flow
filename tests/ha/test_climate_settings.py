@@ -16,11 +16,11 @@ def request(body,admin=True):return Request(json.dumps(body).encode(),admin=admi
 @pytest.mark.asyncio
 async def test_defaults_auth_revision_persistence_and_room_save(host):
     hass,entry=host;view=ClimateSettingsView(hass);before=deepcopy(hass.data[DOMAIN]['household'])
-    assert decoded(await view.get(Request()))=={'revision':0,'defaults':None}
+    assert decoded(await view.get(Request()))=={'revision':0,'defaults':None,'units':[]}
     with pytest.raises(web.HTTPForbidden):await view.get(Request(admin=False))
     payload={'op':'save','revision':0,'defaults':DEFAULTS}
     with pytest.raises(web.HTTPForbidden):await view.post(request(payload,False))
-    assert decoded(await view.post(request(payload)))=={'revision':1,'defaults':DEFAULTS}
+    assert decoded(await view.post(request(payload)))=={'revision':1,'defaults':DEFAULTS,'units':[]}
     assert (await view.post(request(payload))).status==409
     assert hass.data[DOMAIN]['household']['rooms']==before['rooms']
     bed,bath,light,shared=fixtures(hass);inv=inventory(hass)

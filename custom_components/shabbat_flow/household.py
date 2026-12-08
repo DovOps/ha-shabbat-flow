@@ -10,6 +10,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from .engine.compiler import PlanError, require
 from .engine.schedule import validate_configuration, validate_rest_defaults
 from .engine.planning import validate_calendar
+from .engine.climate_advice import period_defaults
 from .engine.climate_policy import DEFAULT_THERMAL, validate_thermal, apply_climate_defaults
 
 ROLES = ('main_lights', 'night_lights', 'hvac', 'fans')
@@ -499,7 +500,7 @@ def workspace(settings, inv, snapshot):
         if rooms[aid]['roles']['hvac']: targets(aid,'hvac')
     # Explicit zero-target groups are valid, but compiler requires at least one mapped load.
     require(bool(config['loads']), 'invalid_mapping')
-    config = apply_climate_defaults(config, settings.get('climate_defaults'))
+    config = apply_climate_defaults(config, period_defaults(settings, snapshot))
     validate_configuration(config)
     plan = {'schema_version': 2, 'language': 'en', 'snapshot': deepcopy(snapshot),
             'availability': [{'id': 'home_1', 'start': snapshot['preparation_start'], 'end': snapshot['end'], 'state': 'unset'}],

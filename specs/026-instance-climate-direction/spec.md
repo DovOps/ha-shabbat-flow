@@ -10,3 +10,5 @@ IC-FR-005: Weekly room controls display the effective shared-system direction wh
 IC-NFR-001: English/Hebrew, keyboard/RTL, fictional fixtures, no dependency, no production configuration/arming/device calls. Verify API auth/revision/failure preservation, workspace inheritance, draft application, heating thresholds and reload, shared membership, legacy defaults and both HA versions.
 
 Shared-system dynamic arbitration, automatic weather selection and modifying external automations are out of scope. Settings apply only to A/Cs mapped in a plan, not every climate entity discovered in HA. Household grouping and direction choices remain owner decisions.
+
+Feature 027 extends permanent topology with named Settings groups and a separate dated direction choice. New UI no longer edits physical membership in a weekly plan; legacy per-plan data stays readable until explicitly updated.

@@ -104,11 +104,31 @@ def platform_desired_mode(device, current, **values):
 def validate_climate_defaults(value):
     if value is None:
         return None
-    if not isinstance(value, dict) or set(value) != {'scope', 'direction', 'conflict'}:
+    if not isinstance(value, dict) or set(value) not in ({'scope', 'direction', 'conflict'}, {'scope', 'direction', 'conflict', 'systems'}):
         raise PlanError('climate_defaults_invalid')
-    if value['scope'] not in ('one_system', 'per_plan') or value['direction'] not in ('cool', 'heat', 'auto') or value['conflict'] not in ('align', 'suppress'):
+    if value['scope'] not in ('one_system', 'per_plan', 'groups') or value['direction'] not in ('cool', 'heat', 'auto') or value['conflict'] not in ('align', 'suppress'):
         raise PlanError('climate_defaults_invalid')
     if value['scope'] == 'one_system' and value['direction'] == 'auto':
+        raise PlanError('climate_defaults_invalid')
+    systems = value.get('systems', {})
+    if value['scope'] == 'groups':
+        if not isinstance(systems, dict) or len(systems) > 40:
+            raise PlanError('climate_defaults_invalid')
+        used = set()
+        for key, group in systems.items():
+            if (not isinstance(key, str) or not 1 <= len(key) <= 64 or not isinstance(group, dict)
+                    or set(group) != {'name', 'members'} or not isinstance(group['name'], str)
+                    or not 1 <= len(group['name'].strip()) <= 100 or not isinstance(group['members'], list)
+                    or not 1 <= len(group['members']) <= 100
+                    or any(not isinstance(m, str) or not 1 <= len(m) <= 100 for m in group['members'])):
+                raise PlanError('climate_defaults_invalid')
+            members = set(group['members'])
+            if len(members) != len(group['members']) or used.intersection(members):
+                raise PlanError('climate_defaults_invalid')
+            used.update(members)
+        if systems and value['direction'] == 'auto':
+            raise PlanError('climate_defaults_invalid')
+    elif systems:
         raise PlanError('climate_defaults_invalid')
     return value
 
@@ -133,4 +153,9 @@ def apply_climate_defaults(config, value):
             'name': 'Whole-home A/C system', 'members': sorted(members),
             'strategy': value['direction'], 'conflict': value['conflict'],
             'threshold_c':20, 'fallback':value['direction'], 'weather':None}}
+    if value['scope'] == 'groups':
+        result['climate_platforms'] = {key: {
+            **deepcopy(group), 'strategy': value['direction'], 'conflict': value['conflict'],
+            'threshold_c':20, 'fallback':value['direction'], 'weather':None}
+            for key, group in value.get('systems', {}).items()}
     return result
