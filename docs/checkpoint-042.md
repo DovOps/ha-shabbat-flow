@@ -8,4 +8,4 @@ Existing armed records remain immutable. The owner reviews a replacement preview
 
 Package SHA-256: `16374593b8edffc75187cb886ac76f6c7e723c0dca4bfb50507065a3282274dc`.
 
-The owner authorized installation/restart preserving the current armed plan. Live verification is pending; no current run was modified or device command sent.
+The owner-authorized installation and one restart completed. All 97 installed files match the CI archive; all five saved stores were byte-identical during installation, with a rollback backup. Home Assistant reached RUNNING and the full armed export, rehearsal history, household setup and alert settings/history matched the preflight capture. Read-only review of the same frozen source adds only the two formerly excluded nightlight On events; all original event objects are unchanged. No existing run was replaced, armed or disarmed, and no device command was sent. A subsequent separately authorized household role correction preserves the armed export; it affects future/refreshed drafts, not the frozen run.

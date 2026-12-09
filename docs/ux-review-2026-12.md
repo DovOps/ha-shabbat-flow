@@ -19,6 +19,7 @@ Relevant source: `period.mjs`, `execution.mjs`, `armed-plan.mjs`, `armed-plan.ht
 4. Show unsaved/saved draft status and explicitly say saved in this browser; cross-device drafts require a separate feature. Always state that draft edits leave the armed run unchanged.
 5. Retain common-area grouping and attention filtering, but display totals and Show all. No attention needed does not mean every device is scheduled.
 6. Prefer friendly room/device names and explicit times. Put hashes, entity IDs and machine codes in Details; retire stale lighting-pilot wording from active paths.
+7. Distinguish intended use from device capabilities. A shared power relay for a ceiling light/fan can be assigned to main lighting, while its preview explains that On restores the remote-selected state and may also start the fan. Do not imply the app independently controls those functions. This follow-up reflects owner feedback after the independent review.
 
 Relevant source: `household.html`, `navigation.mjs`, `climate-settings.mjs`, `weekly-climate.mjs`, `period-climate.mjs`, `period.mjs`, `common-areas.mjs`, `plan-status.mjs`, `execution.mjs`.
 

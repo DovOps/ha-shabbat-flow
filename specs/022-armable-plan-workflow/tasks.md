@@ -47,4 +47,4 @@
 - [x] Permit explicit On-only nightlights and explain external Off in EN/HE.
 - [x] Verify dispatch, no correction/extra Off, restart and legacy boundaries.
 - [x] Audit current exclusions; document owner replacement steps.
-- [ ] Commit, push, deploy and verify existing armed run unchanged.
+- [x] Commit, push, deploy and verify existing armed run unchanged.
