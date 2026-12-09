@@ -42,3 +42,9 @@
 - [x] Add Cool fallback and verify observed-mode precedence.
 - [x] Separate unscheduled devices with actionable EN/HE guidance.
 - [x] Test, publish and deploy without arming or live device calls.
+
+## 0.32.1
+- [ ] Permit explicit On-only nightlights and explain external Off in EN/HE.
+- [ ] Verify dispatch, no correction/extra Off, restart and legacy boundaries.
+- [ ] Audit current exclusions; document owner replacement steps.
+- [ ] Commit, push, deploy and verify existing armed run unchanged.

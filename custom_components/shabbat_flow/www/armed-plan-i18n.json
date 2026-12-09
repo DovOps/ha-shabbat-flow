@@ -66,7 +66,8 @@
     "full_pdf": "PDF includes every room, regardless of the screen filter.",
     "date": "Period",
     "candle_lighting": "Candles",
-    "sunrise": "Sunrise"
+    "sunrise": "Sunrise",
+    "external_off": "Morning Off is left to existing HA automation. This schedule does not verify or change its cutoff."
   },
   "he": {
     "title": "התוכנית הדרוכה שלכם",
@@ -135,6 +136,7 @@
     "full_pdf": "ה־PDF כולל את כל החדרים, ללא קשר לסינון במסך.",
     "date": "תקופה",
     "candle_lighting": "הדלקת נרות",
-    "sunrise": "זריחה"
+    "sunrise": "זריחה",
+    "external_off": "כיבוי הבוקר נשאר בידי אוטומציה קיימת. תוכנית זו אינה מאמתת או משנה את שעת הכיבוי שלה."
   }
 }

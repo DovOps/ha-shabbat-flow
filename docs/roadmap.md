@@ -251,3 +251,5 @@ Feature 029 / AR-FR-001–005 and AR-NFR-001 add Friday 09:00 and candle-minus-t
 ## Armed-plan readability and reminder follow-up
 - Feature 030 / 0.32.0: frozen-run visual timelines, chronological actions, private PDF and exact-run Friday reminder links implemented and regression-tested; production rollout and authenticated browser/PDF verification completed; actual Companion App/SMS delivery remains pending.
 - TODO (deferred): define reminders for midweek Yom Tov and continuous/back-to-back observance days. Resolve first and subsequent candle anchors, owner delivery preferences during observance, rollover, deduplication across adjacent periods, timezone/DST, and whether reminders can occur between days. Do not extend the Friday scheduler until this policy is agreed and tested.
+
+0.32.1 corrects the On-only nightlight eligibility mismatch. Existing armed plans remain immutable; an owner-reviewed replacement is required to add formerly excluded lights. Other unscheduled devices are not automatically enrolled. Whole-app UX review requested separately; recommendations do not authorize live setup changes.

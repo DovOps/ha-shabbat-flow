@@ -33,7 +33,8 @@ export function renderPlan(root,data,w,lang='en',filters={}){
   const schedule=node('p',undefined,'armed-sequence');const es=events.filter(e=>e.device===d.id);for(const e of es)schedule.append(node('span',`${fmt(e.utc)}  ${w[e.kind]??e.kind}`,'armed-step '+e.kind));row.append(schedule);
   const policy=thermalText(d,w);if(policy)row.append(node('p',policy,'armed-policy'));if(d.platform?.name)row.append(node('p',`${w.shared}: ${d.platform.name} · ${w[d.platform.mode]??d.platform.mode}`,'armed-policy'));
   if(d.blocked)row.append(node('p',w.blocked_device+' · '+d.blocked,'armed-warning'));
-  if(es.at(-1)?.state==='on'&&!d.suppressed)row.append(node('p',w.no_off,'armed-warning'));timeline.append(row);
+  if(d.external_off)row.append(node('p',w.external_off,'armed-policy'));
+  if(es.at(-1)?.state==='on'&&!d.suppressed&&!d.external_off)row.append(node('p',w.no_off,'armed-warning'));timeline.append(row);
  }
  root.append(timeline);if(devices.some(d=>d.thermal))root.append(node('p',w.thermal_hint,'armed-note'));
  const chronology=node('section');chronology.append(node('h2',w.chronological));const byId=new Map(devices.map(d=>[d.id,d]));let at='',group;

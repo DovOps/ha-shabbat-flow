@@ -1195,7 +1195,7 @@ test('armed view interval bands preserve exact actions and unknown initial state
  assert.match(thermalText(data.devices[1],words.en),/Live thermostat target/);
  class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];this.style={};this.ownerDocument={createElement:tag=>new Element(tag)};}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(k,v){this[k]=v;}}
  const all=e=>[e,...e.children.flatMap(all)],before=JSON.stringify(data);
- for(const lang of ['en','he']){const root=new Element('root');renderPlan(root,data,words[lang],lang);assert.equal(all(root).filter(e=>e.className==='armed-event').length,data.events.length);assert.equal(all(root).filter(e=>e.role==='img').length,2);assert.ok(all(root).some(e=>e.textContent===words[lang].no_off));assert.equal(JSON.stringify(data),before);}
+ for(const lang of ['en','he']){const root=new Element('root');renderPlan(root,data,words[lang],lang);assert.equal(all(root).filter(e=>e.className==='armed-event').length,data.events.length);assert.equal(all(root).filter(e=>e.role==='img').length,2);assert.ok(all(root).some(e=>e.textContent===words[lang].no_off));assert.equal(JSON.stringify(data),before);const external=structuredClone(data);external.devices[0].external_off=true;renderPlan(root,external,words[lang],lang);assert.ok(all(root).some(e=>e.textContent===words[lang].external_off));}
 });
 
 test('armed panel links validate IDs and stay on the selected frozen run',async()=>{

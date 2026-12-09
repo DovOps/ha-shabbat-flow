@@ -64,7 +64,8 @@ def render(data,lang):
             t=d['thermal'];target=w['live_target'] if t['target_source']=='live' else w['target']+': '+str(t.get('target',t.get('target_temperature','—')))+'°'+t['unit']
             rows.extend([text(target+f" | {w['start_delta']}: {t['start_delta']}°{t['unit']} | {w['stop_delta']}: {t['stop_delta']}°{t['unit']}",8),text(f"{w['min_on']}: {t['minimum_on']} {w['minutes']} | {w['min_off']}: {t['minimum_off']} {w['minutes']}",8)])
         if d['blocked']:rows.append(text(w['blocked_device']+': '+d['blocked'],8,True))
-        if es and es[-1]['state']=='on' and not d['suppressed']:rows.append(text(w['no_off'],8,True))
+        if d.get('external_off'):rows.append(text(w['external_off'],8,True))
+        if es and es[-1]['state']=='on' and not d['suppressed'] and not d.get('external_off'):rows.append(text(w['no_off'],8,True))
         rows.append(Spacer(1,9));story.append(KeepTogether(rows))
     if any(d['thermal'] for d in devices):add(w['thermal_hint'])
     platforms={d['platform'].get('name'):d['platform'].get('mode') for d in devices if d['platform']}

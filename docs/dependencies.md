@@ -121,3 +121,5 @@ Reuses the installed Twilio SMS UI send service, registered Companion App notify
 
 ## Feature 030 — Frozen armed-plan view
 Reuses the approved private ReportLab/python-bidi renderer, embedded fonts, HA authentication and notification providers. Native HTML/CSS/JavaScript timelines add no runtime package, external resource or third-party design. Household exports remain outside the repository.
+
+0.32.1 On-only nightlights reuse the existing binary command adapter and frozen-view renderer. No new dependency or automation discovery/control is added.

@@ -173,3 +173,41 @@ async def test_no_fan_window_is_unscheduled_not_unsupported(host,monkeypatch):
     row=report['loads'][0]
     assert row['first_event'] is None and row['reasons']==['execute_no_events']
     assert row['planning_hint']=='schedule_fan' and not report['events'] and not c
+
+@pytest.mark.asyncio
+async def test_external_nightlight_on_only_preserves_off_and_restart(host,monkeypatch):
+    from custom_components.shabbat_flow.execution import Executor
+    from custom_components.shabbat_flow.armed_plan import project
+    hass,x,b,p,e,c,now,_=await prepared(host,monkeypatch)
+    b['config']['loads'][p]['display']['role']='night_lights'
+    for room in hass.data['shabbat_flow']['household']['rooms'].values():
+        room['roles']['night_lights']=room['roles']['main_lights'];room['roles']['main_lights']=[]
+    for group in b['config']['groups'].values():
+        group['activation']='home'
+        group['rules']=[{'id':'night','targets':[p],'start':{'anchor':'candle_lighting','offset_minutes':360},'end':None,'action':{'type':'state','state':'on'},'release':None,'external_release':True}]
+    legacy=await x.review(b,now)
+    assert 'execute_handoff' in legacy['loads'][0]['reasons']
+    ready,r=await activate(x,b,p,now)
+    assert 'execute_external_off' in ready['loads'][0]['information']
+    assert len(r['events'])==1 and r['events'][0]['action']=={'type':'state','state':'on'}
+    assert instant(r['events'][0]['utc'])==instant(b['plan']['snapshot']['segments'][0]['candle_lighting'])+timedelta(hours=6)
+    assert project(x.data['runs'][r['id']])['devices'][0]['external_off'] is True
+    at=instant(r['events'][0]['utc']);hass.states.async_set(e.entity_id,'off')
+    await x.tick(at);await x.tick(at+timedelta(seconds=1));assert [call.service for call in c]==['turn_on']
+    # An existing controller switches it off. No planner correction or extra Off.
+    hass.states.async_set(e.entity_id,'off');await x.tick(at+timedelta(hours=1));assert len(c)==1
+    before=deepcopy(x.data);await x.close();resumed=Executor(hass);await resumed.load()
+    try:
+        assert resumed.data==before
+        resumed.boot=at+timedelta(hours=1)
+        await resumed.tick(at+timedelta(hours=2));await resumed.tick(instant(r['end'])+timedelta(seconds=121))
+        assert len(c)==1 and resumed.data['runs'][r['id']]['events']==r['events']
+    finally:await resumed.close()
+
+@pytest.mark.asyncio
+async def test_non_nightlight_external_release_stays_blocked(host,monkeypatch):
+    hass,x,b,p,e,c,now,_=await prepared(host,monkeypatch)
+    for group in b['config']['groups'].values():
+        group['rules']=[{'id':'external','targets':[p],'start':{'anchor':'candle_lighting','offset_minutes':360},'end':None,'action':{'type':'state','state':'on'},'release':None,'external_release':True}]
+    ready=await x.readiness(b,now)
+    assert 'execute_handoff' in ready['loads'][0]['reasons'] and not ready['events'] and not c

@@ -279,6 +279,11 @@ class Executor:
             aliases=[l for l in bundle['config']['loads'].values() if l['physical_id']==physical]
             roles={l.get('display',{}).get('role') for l in aliases}
             role=next(iter(roles)) if len(roles)==1 else None
+            external=[rule for group in bundle['config']['groups'].values() for rule in group['rules']
+                      if rule.get('external_release') and any(bundle['config']['loads'][t]['physical_id']==physical for t in rule['targets'])]
+            if role=='night_lights' and external and all(rule['action']=={'type':'state','state':'on'} and rule['end'] is None and rule['release'] is None for rule in external):
+                load['reasons']=[r for r in load['reasons'] if r!='execute_handoff']
+                load['information'].append('execute_external_off')
             load['planning_hint']='weekly_unchanged' if any(l.get('climate_disabled') for l in aliases) else 'schedule_fan' if role=='fan' else 'schedule_climate' if role=='hvac' else 'schedule_lighting'
             domain=target['entity_id'].split('.')[0] if target else None
             entry=er.async_get(self.hass).async_get(target['entity_id']) if target else None

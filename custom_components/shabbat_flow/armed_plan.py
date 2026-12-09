@@ -17,6 +17,7 @@ def project(run):
                         'mode':contract.get('platform',{}).get('mode',contract.get('mode')),
                         'thermal':({**deepcopy(contract['thermal']),**({'target':contract['target']} if 'target' in contract else {})} if contract.get('thermal') else None),'suppressed':bool(contract.get('on_suppressed')),
                         'platform':{k:deepcopy(contract['platform'][k]) for k in ('name','mode','conflict') if k in contract.get('platform',{})},
+                        'external_off':any(rule.get('external_release') and any(config['loads'][t]['physical_id']==physical for t in rule['targets']) for group in config['groups'].values() for rule in group['rules']),
                         'blocked':run.get('blocked',{}).get(physical)})
     by_id={d['id']:d for d in devices};events=[]
     for event in sorted(run['events'],key=lambda e:(e['utc'],e['physical_id'],e['id'])):
