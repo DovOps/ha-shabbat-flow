@@ -425,6 +425,9 @@ class ExecutionView(BaseView):
         self.check(request)
         try:
             p=await read_body(request);ex=self.hass.data[DOMAIN]['executor'];op=p.get('op')
+            if op=='visual' and set(p)=={'op','id'}:
+                from .armed_plan import read
+                return self.response(read(self.hass,p['id']))
             if op=='export' and set(p)=={'op','id'} and isinstance(p['id'],str):
                 if p['id'] not in ex.data['runs']:raise ValueError('execute_missing')
                 return self.response(ex.public(ex.data['runs'][p['id']]))

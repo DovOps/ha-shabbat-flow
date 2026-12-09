@@ -1184,3 +1184,42 @@ test('armed reminder Settings selects multiple devices and SMS numbers without s
   assert.equal(data.settings.armed_reminder_enabled,true);assert.equal(data.settings.enabled,false);assert.equal(data.settings.push_enabled,false);
  }
 });
+
+test('armed view interval bands preserve exact actions and unknown initial state',async()=>{
+ const {intervals,model,thermalText,renderPlan}=await import('../src/shabbat_flow/web/armed-plan.mjs');
+ const words=JSON.parse(fs.readFileSync(new URL('../src/shabbat_flow/web/armed-plan-i18n.json',import.meta.url)));
+ assert.deepEqual(Object.keys(words.en),Object.keys(words.he));
+ const data={id:'a'.repeat(32),revision:2,snapshot_hash:'b'.repeat(64),status:'armed',start:'2027-01-08T12:00:00Z',end:'2027-01-09T12:00:00Z',timezone:'Asia/Jerusalem',excluded_count:3,devices:[{id:'lamp',label:{en:'Lamp',he:'מנורה'},room:{en:'Hall',he:'מסדרון'},category:'lighting'},{id:'ac',label:{en:'A/C',he:'מזגן'},room:{en:'Room',he:'חדר'},category:'climate',mode:'heat',thermal:{target_source:'live',unit:'C',start_delta:2,stop_delta:0.5,minimum_on:30,minimum_off:15}}],events:[{id:'1',device:'lamp',utc:'2027-01-08T14:00:00Z',state:'on',kind:'on'},{id:'2',device:'lamp',utc:'2027-01-08T21:00:00Z',state:'off',kind:'off'},{id:'3',device:'ac',utc:'2027-01-08T15:00:00Z',state:'on',kind:'window_on'}]};
+ assert.deepEqual(intervals(data,'lamp').map(s=>s.kind),['unchanged','on','off']);
+ assert.equal(intervals(data,'ac').at(-1).kind,'window_on');assert.equal(model(data,'en','Hall').events.length,2);assert.equal(model(data,'he','','climate').events.length,1);
+ assert.match(thermalText(data.devices[1],words.en),/Live thermostat target/);
+ class Element{constructor(tag,text){this.tag=tag;this.textContent=text;this.children=[];this.style={};this.ownerDocument={createElement:tag=>new Element(tag)};}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(k,v){this[k]=v;}}
+ const all=e=>[e,...e.children.flatMap(all)],before=JSON.stringify(data);
+ for(const lang of ['en','he']){const root=new Element('root');renderPlan(root,data,words[lang],lang);assert.equal(all(root).filter(e=>e.className==='armed-event').length,data.events.length);assert.equal(all(root).filter(e=>e.role==='img').length,2);assert.ok(all(root).some(e=>e.textContent===words[lang].no_off));assert.equal(JSON.stringify(data),before);}
+});
+
+test('armed panel links validate IDs and stay on the selected frozen run',async()=>{
+ const {runInNewContext}=await import('node:vm');let Panel;
+ class Element{constructor(tag){this.tag=tag;this.children=[];this.isConnected=true;}attachShadow(){this.shadowRoot={append(){},replaceChildren(){}};}append(...v){this.children.push(...v);}setAttribute(){}}
+ const context={HTMLElement:Element,URL,URLSearchParams,location:{search:'?armed='+'a'.repeat(32)},document:{createElement:tag=>new Element(tag)},customElements:{get:()=>false,define:(name,c)=>Panel=c},window:{}};
+ const code=fs.readFileSync(new URL('../src/shabbat_flow/ha_panel.js',import.meta.url),'utf8').replaceAll('import.meta.url',JSON.stringify('https://example.test/static/panel.js'));
+ runInNewContext(code,context);const panel=new Panel();panel.hass={language:'en'};assert.match(panel._frame.src,/armed-plan.html\?id=a{32}$/);
+ context.location.search='?armed='+'b'.repeat(32);panel.hass={language:'he'};assert.match(panel._frame.src,/id=b{32}$/);
+ context.location.search='?armed=../secret';panel.hass={language:'en'};assert.match(panel._frame.src,/household.html$/);
+});
+
+test('armed page refresh reflects disarm and clears stale armed state after read failure',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const words=JSON.parse(fs.readFileSync(new URL('../src/shabbat_flow/web/armed-plan-i18n.json',import.meta.url)));
+ const elements=new Map();
+ class E{constructor(){this.value='';this.children=[];this.disabled=true;}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}get options(){return this.children;}}
+ const get=id=>{if(!elements.has(id))elements.set(id,new E());return elements.get(id);};
+ const calls=[],draws=[];let status='armed',fail=false,tick;
+ const context={URLSearchParams,location:{search:'?id='+'a'.repeat(32)},document:{documentElement:{},hidden:false,getElementById:get,createElement:()=>new E()},fetch:async()=>({json:async()=>words}),request:async(path,options)=>{calls.push([path,JSON.parse(options.body)]);if(fail)throw Error('offline');return {ok:true,json:async()=>({status,devices:[]})};},label:()=>'',renderPlan:(root,data)=>{draws.push(data.status);root.children=[data.status];},savedPdf:()=>{},window:{print(){}},setInterval:f=>tick=f,Date,console};
+ const code=fs.readFileSync(new URL('../src/shabbat_flow/web/armed-plan-page.mjs',import.meta.url),'utf8').replace(/^import .*\n/gm,'');
+ runInNewContext(code,context);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(draws.at(-1),'armed');assert.equal(get('pdf').disabled,false);
+ status='disarmed';tick();await new Promise(resolve=>setImmediate(resolve));assert.equal(draws.at(-1),'disarmed');
+ fail=true;tick();await new Promise(resolve=>setImmediate(resolve));assert.equal(get('plan').children.length,0);assert.equal(get('pdf').disabled,true);assert.equal(get('print').disabled,true);assert.equal(get('status').textContent,words.en.error);
+ assert.ok(calls.every(([path,p])=>path==='/api/v2/execution'&&p.op==='visual'&&p.id==='a'.repeat(32)));
+});

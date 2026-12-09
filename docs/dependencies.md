@@ -118,3 +118,6 @@ Uses existing HA weather entities and native `weather.get_forecasts` with `type:
 
 ## Feature 029 — armed reminders
 Reuses the installed Twilio SMS UI send service, registered Companion App notify services, HA minute timer, frozen execution calendar and existing private atomic notification store. No new package or provider. Device display names use mobile_app config entries and HA's existing target-service slug convention, with registered-service fallback. Development uses synthetic providers only; no SMS or push tests are sent to a household.
+
+## Feature 030 — Frozen armed-plan view
+Reuses the approved private ReportLab/python-bidi renderer, embedded fonts, HA authentication and notification providers. Native HTML/CSS/JavaScript timelines add no runtime package, external resource or third-party design. Household exports remain outside the repository.

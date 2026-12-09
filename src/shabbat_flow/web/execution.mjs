@@ -87,6 +87,7 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
    if(r.next_event)card.append(element('p',`${t('next_action')}: ${date(r.next_event.utc,r.timezone)} · ${r.next_event.entity_id} · ${r.next_event.conditional?thermalAction(r.next_event.state,lang()):t(r.next_event.state)}`,'next-action'));
    for(const [id,reason]of Object.entries(r.blocked??{}))card.append(element('p',`${r.mapping[id]?.entity_id??id}: ${t(reason)}`,'error'));
    for(const id of Object.keys(r.deviations??{}))card.append(element('p',`${r.mapping[id]?.entity_id??id}: ${t('drift_notice')}`,'hint'));
+   const visual=element('a',lang()==='he'?'תצוגת התוכנית הדרוכה ו־PDF':'View armed plan / PDF');visual.href='./armed-plan.html?id='+encodeURIComponent(r.id);visual.className='command-link';card.append(visual);
    const frozen=element('div');card.append(button('view_frozen',async()=>{const value=await api({op:'export',id:r.id});frozen.replaceChildren(timeline(value.events,value.mapping,value.timezone,value.contracts),renderExecutionEvidence({execution:value},lang()));status.textContent=t('frozen_notice');}),frozen);
    if(r.observer_id){const a=element('a',t('report'));a.href='./observation.html?run='+r.observer_id;card.append(a);}
    card.append(button('export',async()=>saveJSON(await api({op:'export',id:r.id}))));runs.append(card);

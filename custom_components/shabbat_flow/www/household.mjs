@@ -106,7 +106,7 @@ function renderActivity(){
  if(execution?.error)control.append(el('p',words[execution.error]??execution.error,'error'));
  const active=execution?.runs?.filter(r=>['approved','armed','running','blocked'].includes(r.status))??[];
  if(!active.length)control.append(el('p',words.none));
- for(const r of active){control.append(el('p',words[r.status]),el('p',date(r.start,r.timezone)+' — '+date(r.end,r.timezone)));const link=el('a',words.status);link.href='./period.html?household=1&saved=1#execution-panel';control.append(link);}
+ for(const r of active){control.append(el('p',words[r.status]),el('p',date(r.start,r.timezone)+' — '+date(r.end,r.timezone)));const link=el('a',language==='he'?'תצוגת התוכנית הדרוכה ו־PDF':'View armed plan / PDF');link.href='./armed-plan.html?id='+encodeURIComponent(r.id);control.append(link);}
  root.append(control);
 }
 async function refreshActivity(){

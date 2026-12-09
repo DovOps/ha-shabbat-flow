@@ -120,6 +120,9 @@ def intervals(points,start,end,gaps=(),last=None,truncated=False):
     return out
 
 def render_pdf(data,lang,kind):
+    if kind=='armed':
+        from .armed_pdf import render
+        return render(data,lang)
     for name,file in [('SF','DejaVuSans.ttf'),('SFBold','DejaVuSans-Bold.ttf')]:
         if name not in pdfmetrics.getRegisteredFontNames():pdfmetrics.registerFont(TTFont(name,str(ROOT/'fonts'/file)))
     words=WORDS[lang];catalogs={}

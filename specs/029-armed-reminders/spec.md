@@ -10,3 +10,6 @@
 
 ## Acceptance
 Test both due times and timezone/DST behavior, Friday candle vs preparation/start distinction, non-Friday omission, disarm before dispatch, stale reminders, multiple channels/recipients, per-recipient failure, restart dedup, store migration, invalid targets, bilingual Settings selection and saving. Keep deployment/live delivery explicitly pending.
+
+## Frozen view link follow-up (feature 030)
+- AR-FR-006: Armed reminders link to the exact execution run, using an authenticated relative Companion App link and a configured secure external URL for SMS. A disarmed/missing run must not silently resolve to another plan. Existing reminder eligibility, recipients and timing remain unchanged. Verified by reminder payload and panel-routing tests; live link delivery awaits rollout and a configured due reminder.

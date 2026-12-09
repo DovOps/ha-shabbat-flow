@@ -194,6 +194,8 @@ class Notifications:
                 kind='מחקר אקלים' if event['kind']=='climate' else 'מעקב שבת / חג'
                 message='ShabbatFlow: '+kind+' '+{'started':'התחיל','stopped':'הופסק','completed':'הושלם'}[event['event']]+'.'
             else:message='ShabbatFlow: '+('Climate study' if event['kind']=='climate' else 'Shabbat / Yom Tov observation')+' '+event['event']+'.'
+            if event['kind']=='armed' and event['channel']=='sms' and cap['external_url']:
+                message+=' '+cap['external_url']+'/shabbat-flow?armed='+event['run_id']
             if event['channel']=='sms' and cfg['report_link'] and event['event'] in ('stopped','completed') and cap['external_url']:
                 message+=' '+cap['external_url']+'/shabbat-flow?report='+event['run_id']
             outcome='submitted_unconfirmed'
@@ -201,7 +203,9 @@ class Notifications:
                 domain,service,payload='twilio_sms_ui','send_message',{'target':[target],'from_number':cfg['sender'],'message':message}
                 if event['channel']=='push':
                     domain,service,payload='notify',target,{'title':'ShabbatFlow','message':message}
-                    if event['kind'] in ('reminder','armed'):payload['data']={'url':'/shabbat-flow','clickAction':'/shabbat-flow'}
+                    if event['kind'] in ('reminder','armed'):
+                        path='/shabbat-flow'+('?armed='+event['run_id'] if event['kind']=='armed' else '')
+                        payload['data']={'url':path,'clickAction':path}
                     if cfg['report_link'] and event['event'] in ('stopped','completed'):
                         path='/shabbat-flow?report='+event['run_id']
                         payload['data']={'url':path,'clickAction':path}

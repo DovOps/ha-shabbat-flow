@@ -72,8 +72,11 @@ class PdfStore:
     async def start(self,payload):
         if self.closed:raise ValueError('pdf_unavailable')
         lang=payload.get('language');kind=payload.get('kind')
-        if lang not in ('en','he') or kind not in ('report','preview'):raise ValueError('pdf_invalid')
+        if lang not in ('en','he') or kind not in ('report','preview','armed'):raise ValueError('pdf_invalid')
         if kind=='report' and set(payload)=={'op','kind','language','id'}:data=self.report(payload['id']);rid=payload['id']
+        elif kind=='armed' and set(payload)=={'op','kind','language','id'}:
+            from .armed_plan import read
+            data=read(self.hass,payload['id']);rid=payload['id']
         elif kind=='preview' and set(payload)=={'op','kind','language','bundle'}:
             from .engine.schedule import compile_schedule
             data={'bundle':deepcopy(payload['bundle'])};rid=None
@@ -117,6 +120,11 @@ class PdfStore:
             try:meta=json.loads(await self.hass.async_add_executor_job((self.root/(key+'.json')).read_text))
             except (OSError,ValueError):raise ValueError('pdf_missing') from None
             if meta['kind']=='report' and source_hash(self.report(meta['run_id']))!=meta['source']:raise ValueError('pdf_stale')
+            if meta['kind']=='armed':
+                from .armed_plan import read
+                try:current=read(self.hass,meta['run_id'])
+                except ValueError:raise ValueError('pdf_stale') from None
+                if source_hash(current)!=meta['source']:raise ValueError('pdf_stale')
             result={'key':key,'status':'ready','filename':meta['filename']}
             if download:
                 raw=await self.hass.async_add_executor_job((self.root/(key+'.pdf')).read_bytes)

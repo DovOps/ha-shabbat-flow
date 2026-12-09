@@ -42,6 +42,9 @@ async def test_both_times_all_recipients_restart_and_no_actuation(host,monkeypat
     await n.reminder_tick(clock[0]);await hass.async_block_till_done();assert call.await_count==4
     assert {c.args[0] for c in call.call_args_list}=={'notify','twilio_sms_ui'}
     assert all('16:40' in c.args[2]['message'] for c in call.call_args_list)
+    for c in call.call_args_list:
+        if c.args[0]=='notify':assert c.args[2]['data']['url']=='/shabbat-flow?armed='+RID
+        else:assert c.args[2]['message'].endswith('https://ha.example.test/shabbat-flow?armed='+RID)
     assert [c.args[2]['target'] for c in call.call_args_list if c.args[0]=='twilio_sms_ui']==[['+12025550101'],['+12025550102']]
     await n.reminder_tick(clock[0]+timedelta(minutes=1));await hass.async_block_till_done();assert call.await_count==4
     restored=Notifications(hass);await restored.load();assert not restored.error

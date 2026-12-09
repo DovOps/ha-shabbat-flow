@@ -1,0 +1,13 @@
+import {request} from './transport.mjs';
+import {savedPdf} from './pdf-download.mjs';
+import {label,renderPlan} from './armed-plan.mjs';
+const $=id=>document.getElementById(id),id=new URLSearchParams(location.search).get('id');let language='en',words,data,revision=0;
+function draw(){const w=words[language];document.documentElement.lang=language;document.documentElement.dir=language==='he'?'rtl':'ltr';for(const key of ['home','pdf','print','refresh','manage'])$(key).textContent=w[key];$('pdf-hint').textContent=w.full_pdf;$('room-label').textContent=w.room;$('category-label').textContent=w.devices;
+ const selected=$('room').value;$('room').replaceChildren();for(const value of ['',...new Set(data.devices.map(d=>label(d.room,language)))].sort()){const o=document.createElement('option');o.value=value;o.textContent=value||w.all_rooms;$('room').append(o);}if([...$('room').options].some(o=>o.value===selected))$('room').value=selected;
+ const category=$('category').value;$('category').replaceChildren();for(const key of ['','lighting','climate','fan']){const o=document.createElement('option');o.value=key;o.textContent=key?w[key]:w.all_categories;$('category').append(o);}$('category').value=category;
+ renderPlan($('plan'),data,w,language,{room:$('room').value,category:$('category').value});
+}
+async function refresh(){const w=words[language];for(const key of ['home','pdf','print','refresh','manage'])$(key).textContent=w[key];$('pdf-hint').textContent=w.full_pdf;$('room-label').textContent=w.room;$('category-label').textContent=w.devices;const n=++revision;$('status').textContent=words[language].loading;try{if(!/^[a-f0-9]{32}$/.test(id??''))throw Error();const response=await request('/api/v2/execution',{method:'POST',body:JSON.stringify({op:'visual',id})});const result=await response.json();if(!response.ok||result.error)throw Error();if(n!==revision)return;data=result;draw();$('status').textContent=words[language].updated+': '+new Date().toLocaleString(language);$('pdf').disabled=false;$('print').disabled=false;}catch{if(n!==revision)return;data=null;$('plan').replaceChildren();$('status').textContent=words[language].error;$('pdf').disabled=true;$('print').disabled=true;}}
+$('language').onchange=()=>{language=$('language').value;if(data)draw();refresh();};$('room').onchange=$('category').onchange=()=>{if(data)draw();};$('refresh').onclick=refresh;$('print').onclick=()=>window.print();$('pdf').onclick=()=>savedPdf({kind:'armed',id},language);
+async function init(){try{words=await (await fetch('./armed-plan-i18n.json')).json();await refresh();setInterval(()=>{if(!document.hidden)refresh();},60000);}catch{$('status').textContent='Unable to load / לא ניתן לטעון';}}
+init();

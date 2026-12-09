@@ -1,0 +1,2 @@
+# Analysis
+The existing preview can reflect a browser draft while execution stores the approved events separately. Observation PDFs emphasize outcomes and can include intent beyond the eligible execution subset. A dedicated projection of execution storage avoids both ambiguities. Conditional HVAC On is a control window, not guaranteed compressor operation. Labels and rooms come from the frozen bundle, not changing HA inventory. The existing private ReportLab service and HA panel bridge can serve the new view and secure notification links without a new dependency.
