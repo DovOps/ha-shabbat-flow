@@ -1183,11 +1183,12 @@ test('armed reminder Settings selects multiple devices and SMS numbers without s
  for(const language of ['en','he']){
   const root=node('root'),calls=[];
   const settings={enabled:false,push_enabled:false,reminder_enabled:false,reminder_offsets:[60],push_service:'',sender:'+12025550100',recipient:'',language,climate:true,plan:true,started:true,stopped:true,completed:true,report_link:true,armed_reminder_enabled:false,armed_push_services:[],armed_sms_recipients:[]};
-  const data={settings,events:[],capability:{available:true,push_available:true,reminder_available:false,report_url_available:true,senders:['+12025550100'],push_services:['mobile_app_phone','mobile_app_tablet'],push_devices:[{service:'mobile_app_phone',name:'Example phone'},{service:'mobile_app_tablet',name:'Example tablet'}]}};
+  const data={settings,events:[],capability:{available:true,push_available:true,reminder_available:false,report_url_available:true,senders:['+12025550100','notify.house_sms'],push_services:['mobile_app_phone','mobile_app_tablet'],push_devices:[{service:'mobile_app_phone',name:'Example phone'},{service:'mobile_app_tablet',name:'Example tablet'}]}};
   const api=async request=>{calls.push(structuredClone(request));if(request.op==='sms_save')data.settings=structuredClone(request.settings);return structuredClone(data);};
   const t=key=>{assert.ok(extra[language][key],key);return extra[language][key];};
   setupSMS({root,api,node,t});await new Promise(resolve=>setImmediate(resolve));
   const field=key=>all(root).find(e=>e.tag==='label'&&e.children.some(c=>c.textContent===t(key))).children.find(c=>['input','textarea','select'].includes(c.tag));
+  const sender=field('sms_sender');assert.equal(sender.value,'+12025550100');assert.ok(sender.children.some(o=>o.value==='notify.house_sms'));sender.value='notify.house_sms';sender.onchange();
   const enable=field('sms_armed_reminder_enabled');enable.checked=true;enable.onchange();
   const devices=all(root).find(e=>e.tag==='fieldset');
   for(const input of all(devices).filter(e=>e.tag==='input')){input.checked=true;input.onchange();}
@@ -1195,6 +1196,7 @@ test('armed reminder Settings selects multiple devices and SMS numbers without s
   await all(root).find(e=>e.tag==='button'&&e.textContent===t('sms_save')).onclick();
   assert.deepEqual(calls.map(c=>c.op),['sms_get','sms_save','sms_get']);
   assert.deepEqual(data.settings.armed_push_services,['mobile_app_phone','mobile_app_tablet']);assert.deepEqual(data.settings.armed_sms_recipients,['+12025550101','+12025550102']);
+  assert.equal(data.settings.sender,'notify.house_sms');
   assert.equal(data.settings.armed_reminder_enabled,true);assert.equal(data.settings.enabled,false);assert.equal(data.settings.push_enabled,false);
  }
 });

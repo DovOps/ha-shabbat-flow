@@ -10,7 +10,7 @@ TARGET = ROOT / 'custom_components/shabbat_flow'
 
 
 def generated():
-    files = {}
+    files = {name: (ROOT/name).read_bytes() for name in ("LICENSE", "NOTICE")}
     for name in ('temporary_usage.py', 'climate_advice.py', 'climate_policy.py', 'rehearsal.py', 'compiler.py', 'planning.py', 'schedule.py', 'flexible.py'):
         files['engine/'+name] = (ROOT/'src/shabbat_flow'/name).read_bytes()
     files['engine/__init__.py'] = b'"""Generated pure planner engine; edit src/shabbat_flow instead."""\n'
@@ -49,6 +49,7 @@ def build(check=False):
             path.write_bytes(data)
     actual = {str(p.relative_to(TARGET)) for directory in ('engine','www','fixtures')
               for p in (TARGET/directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts}
+    actual |= {name for name in ('LICENSE', 'NOTICE') if (TARGET/name).is_file()}
     if actual != set(expected):
         raise SystemExit('Unexpected generated HA assets: '+str(sorted(actual-set(expected))))
 
@@ -58,7 +59,7 @@ def archive():
     output = ROOT/'dist'/f'shabbat-flow-{version}.zip'
     output.parent.mkdir(exist_ok=True)
     # Exact source allowlist plus generated assets: no logs/private/temp files.
-    names = set(generated()) | {'platform_clearance.py','replacement.py','armed_plan.py','armed_pdf.py','climate_advice.py','activity.py','platform_control.py','temperature_control.py','sequence_devices.py','rehearsal_devices.py','rehearsal.py','execution.py','pdf_render.py','pdf_store.py','fonts/DejaVuSans.ttf','fonts/DejaVuSans-Bold.ttf','fonts/LICENSE','reports.py','comfort.py','__init__.py','api.py','observe.py','notifications.py','reminders.py','dependencies.py','study.py','thermal.py','ownership.py','upcoming.py','household.py','const.py','config_flow.py','manifest.json','strings.json','translations/en.json','translations/he.json'}
+    names = set(generated()) | {'brand/icon.png','brand/logo.png','platform_clearance.py','replacement.py','armed_plan.py','armed_pdf.py','climate_advice.py','activity.py','platform_control.py','temperature_control.py','sequence_devices.py','rehearsal_devices.py','rehearsal.py','execution.py','pdf_render.py','pdf_store.py','fonts/DejaVuSans.ttf','fonts/DejaVuSans-Bold.ttf','fonts/LICENSE','reports.py','comfort.py','__init__.py','api.py','observe.py','notifications.py','reminders.py','dependencies.py','study.py','thermal.py','ownership.py','upcoming.py','household.py','const.py','config_flow.py','manifest.json','strings.json','translations/en.json','translations/he.json'}
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(names):
             info = zipfile.ZipInfo('custom_components/shabbat_flow/'+name, date_time=(2026,1,1,0,0,0))

@@ -1,5 +1,8 @@
 # Installable release 0.39.0
 
+For the newcomer walkthrough, see [Install and update — English](../website/content/en/install.md) or [עברית](../website/content/he/install.md). The historical details below describe earlier rollout stages; native Twilio support is added in candidate 0.40.0, not the deployed 0.39.0.
+
+
 This experimental custom integration adds an **admin-only** ShabbatFlow sidebar panel. It previews schedules and optionally reads calendar entities. Preview and observation do not control devices. One explicit Arm confirmation schedules the previewed supported power commands for mapped lights/switches, fans and A/C. A/C uses the displayed last active mode. Conflicts and test records are informational; unknown modes use a supported Cool fallback; unsupported actions/modes and changed mappings remain explicit exclusions. The installed entry point reads your HA areas and devices. The separate demo remains fictional. It is not yet a family-access or production scheduling release.
 
 ## Current journey

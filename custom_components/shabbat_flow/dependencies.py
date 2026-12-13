@@ -25,7 +25,7 @@ def discover(hass):
     rows=[row('core','required',True,True,'core'),
           row('areas','required_for_rooms',bool(ar.async_get(hass).areas),bool(ar.async_get(hass).areas),'areas'),
           row('calendar','preferred',bool(entries),good,'calendar_manual' if manual else 'calendar'),
-          row('twilio','optional',bool(hass.data.get('twilio_sms_ui')),cap['available'],'twilio'),
+          row('twilio','optional',bool(hass.data.get('twilio_sms_ui') or hass.data.get('twilio') or cap['native_services']),cap['available'],'twilio'),
           row('push','optional',bool(hass.data.get('mobile_app')),cap['push_available'],'push'),
           row('external_url','optional',cap['report_url_available'],cap['report_url_available'],'external_url'),
           row('climate','required_for_climate',bool(climate),any(usable(e) for e in climate),'climate'),

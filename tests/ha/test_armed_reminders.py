@@ -137,3 +137,19 @@ async def test_sms_only_hebrew_and_legacy_settings_client(host,monkeypatch):
     assert n.data['settings']['armed_sms_recipients']==cfg['armed_sms_recipients']
     await n.reminder_tick(clock[0]);await hass.async_block_till_done()
     assert call.await_count==2 and all('התוכנית דרוכה' in c.args[2]['message'] for c in call.call_args_list)
+
+
+@pytest.mark.asyncio
+async def test_native_twilio_armed_recipients_and_frozen_schedule_preserved(host,monkeypatch):
+    from test_notifications import native_provider
+    hass,n,cfg,executor,clock,call=setup(host,monkeypatch)
+    before=deepcopy(executor.data)
+    cfg['sender']=native_provider(hass)['sender'];cfg['armed_push_services']=[]
+    await n.configure(cfg);call.assert_not_called()
+    await n.reminder_tick(clock[0]);await hass.async_block_till_done()
+    assert call.await_count==2
+    assert all(c.args[:2]==('notify','house_sms') for c in call.call_args_list)
+    assert [c.args[2]['target'] for c in call.call_args_list]==[['+12025550101'],['+12025550102']]
+    assert all(set(c.args[2])=={'target','message'} for c in call.call_args_list)
+    assert executor.data==before
+    await n.reminder_tick(clock[0]);await hass.async_block_till_done();assert call.await_count==2

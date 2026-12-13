@@ -206,3 +206,64 @@ async def test_product_name_and_only_legacy_default_title_migration(host):
     hass.config_entries.async_update_entry.reset_mock();entry.title='Custom title'
     await async_setup_entry(hass,entry)
     hass.config_entries.async_update_entry.assert_not_called()
+
+
+def native_provider(hass, name='house_sms'):
+    # Real HA legacy base lifecycle; no Twilio client/network dependency.
+    from homeassistant.components.notify.legacy import BaseNotificationService, NOTIFY_SERVICES
+    service=BaseNotificationService()
+    service._service_name=name
+    hass.data.setdefault(NOTIFY_SERVICES,{}).setdefault('twilio_sms',[]).append(service)
+    hass.services.async_register('notify',name,lambda call:None)
+    return dict(DEFAULT,enabled=True,sender='notify.'+name,recipient='+12025550101')
+
+
+@pytest.mark.asyncio
+async def test_native_twilio_provenance_and_explicit_selection(host):
+    hass,_=host
+    hass.services.async_register('notify','twilio_sms',lambda call:None)
+    assert not capability(hass)['available']  # A suggestive name is insufficient.
+    cfg=native_provider(hass)
+    assert capability(hass)['native_services']==['notify.house_sms']
+    assert validate(cfg,hass)==cfg
+    with pytest.raises(ValueError):validate(dict(cfg,sender='notify.twilio_sms'),hass)
+    assert validate(dict(cfg,enabled=False),hass,check_capability=False)['sender']=='notify.house_sms'
+    with pytest.raises(ValueError):validate(dict(cfg,sender='notify.house_sms/other'),hass)
+
+
+@pytest.mark.asyncio
+async def test_native_twilio_payload_restart_dedup_and_no_fallback(host,monkeypatch):
+    hass,_=host;n=hass.data['shabbat_flow']['notifications']
+    legacy=provider(hass);cfg=native_provider(hass)
+    call=AsyncMock();monkeypatch.setattr(ServiceRegistry,'async_call',call)
+    await n.configure(cfg);call.assert_not_called()
+    await n.record({'runs':{}},runs('observing'));await hass.async_block_till_done()
+    assert call.await_count==1
+    assert call.call_args.args[:2]==('notify','house_sms')
+    payload=call.call_args.args[2]
+    assert payload['target']==['+12025550101'] and set(payload)=={'target','message'}
+    restored=Notifications(hass);await restored.load();await hass.async_block_till_done()
+    assert restored.data['settings']==cfg
+    await restored.record({'runs':{}},runs('observing'));await hass.async_block_till_done()
+    assert call.await_count==1;restored.close()
+    monkeypatch.setattr(n,'kick',lambda:None)
+    await n.record(runs('observing'),runs('completed'))
+    hass.services.async_remove('notify','house_sms')
+    await n.flush()
+    assert n.data['events'][-1]['status']=='unavailable' and call.await_count==1
+    assert capability(hass)['available']  # UI provider exists; it must not be used.
+    assert validate(legacy,hass)==legacy
+
+
+@pytest.mark.asyncio
+async def test_native_and_ui_sender_choices_do_not_migrate_existing_settings(host,monkeypatch):
+    hass,_=host;n=hass.data['shabbat_flow']['notifications']
+    cfg=provider(hass);await n.configure(cfg)
+    before=deepcopy(n.data)
+    native_provider(hass)
+    assert capability(hass)['senders']==['+12025550100','notify.house_sms']
+    assert n.data==before
+    call=AsyncMock();monkeypatch.setattr(ServiceRegistry,'async_call',call)
+    await n.record({'runs':{}},runs('observing'));await hass.async_block_till_done()
+    assert call.call_args.args[:2]==('twilio_sms_ui','send_message')
+    assert call.call_args.args[2]['from_number']==cfg['sender']

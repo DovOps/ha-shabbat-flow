@@ -4,7 +4,7 @@ const config = {
   url: 'https://dovops.io',
   baseUrl: '/ha-shabbat-flow/',
   organizationName: 'DovOps', projectName: 'ha-shabbat-flow', trailingSlash: true,
-  favicon: 'img/favicon.svg',
+  favicon: 'img/favicon.png',
   onBrokenLinks: 'throw',
   markdown: {format: 'md', hooks: {onBrokenMarkdownLinks: 'throw'}},
   i18n: {defaultLocale: 'en', locales: ['en','he'], localeConfigs: {en: {label:'English'}, he: {label:'עברית',direction:'rtl',htmlLang:'he'}}},

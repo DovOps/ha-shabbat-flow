@@ -14,10 +14,27 @@ ARMED_DEFAULT = {'armed_reminder_enabled':False,'armed_push_services':[],'armed_
 DEFAULT = {**ARMED_DEFAULT,'enabled':False,'reminder_enabled':False,'reminder_offsets':[180,60,30],'push_enabled':False,'push_service':'','sender':'','recipient':'','language':'en','climate':True,'plan':True,'started':True,'stopped':True,'completed':True,'report_link':True}
 
 
+NATIVE_SENDER = re.compile(r'notify\.[a-z0-9_]+\Z')
+
+
+def native_sms_services(hass):
+    """Use platform provenance, never a service-name guess or arbitrary notify action."""
+    from homeassistant.components.notify.legacy import NOTIFY_SERVICES
+    platforms = hass.data.get(NOTIFY_SERVICES, {})
+    services = platforms.get('twilio_sms', []) if isinstance(platforms, dict) else []
+    return sorted({f'notify.{name}' for provider in services
+                   if isinstance(name := getattr(provider, '_service_name', None), str)
+                   and re.fullmatch(r'[a-z0-9_]+', name)
+                   and hass.services.has_service('notify', name)})
+
+
 def capability(hass):
     providers=hass.data.get('twilio_sms_ui',{})
     senders=sorted({n for data in providers.values() if isinstance(data,dict) for n in data.get('phone_numbers',[]) if isinstance(n,str) and PHONE.fullmatch(n)}) if isinstance(providers,dict) else []
-    available=bool(senders and hass.services.has_service('twilio_sms_ui','send_message'))
+    ui_available=bool(senders and hass.services.has_service('twilio_sms_ui','send_message'))
+    native=native_sms_services(hass)
+    senders=(senders if ui_available else [])+native
+    available=bool(senders)
     raw=getattr(hass.config,'external_url',None)
     if not raw and isinstance(providers,dict):
         urls={d.get('external_url') for d in providers.values() if isinstance(d,dict) and isinstance(d.get('external_url'),str) and d['external_url']}
@@ -37,7 +54,7 @@ def capability(hass):
     devices=[{'service':service,'name':names.get(service,service.removeprefix('mobile_app_').replace('_',' '))} for service in push]
     from .reminders import status
     reminder=status(hass)
-    return {'reminder_available':bool(push and reminder['available']),'issur_off':reminder['issur_off'],'push_available':bool(push),'push_services':push,'push_devices':devices,'available':available,'senders':senders,'report_url_available':bool(url),'external_url':url,
+    return {'reminder_available':bool(push and reminder['available']),'issur_off':reminder['issur_off'],'push_available':bool(push),'push_services':push,'push_devices':devices,'available':available,'native_services':native,'senders':senders,'report_url_available':bool(url),'external_url':url,
             'reason':'available' if available else 'unavailable'}
 
 
@@ -48,7 +65,7 @@ def validate(value,hass,check_capability=True):
         if type(value[key]) is not bool: raise ValueError('observe_sms_settings')
     if value['language'] not in ('en','he') or not isinstance(value['sender'],str) or not isinstance(value['recipient'],str): raise ValueError('observe_sms_settings')
     if value['recipient'] and not PHONE.fullmatch(value['recipient']): raise ValueError('observe_sms_settings')
-    if value['sender'] and not PHONE.fullmatch(value['sender']): raise ValueError('observe_sms_settings')
+    if value['sender'] and not (PHONE.fullmatch(value['sender']) or NATIVE_SENDER.fullmatch(value['sender'])): raise ValueError('observe_sms_settings')
     offsets=value['reminder_offsets']
     if not isinstance(offsets,list) or not 1<=len(offsets)<=8 or any(type(v) is not int or not 5<=v<=720 for v in offsets) or len(set(offsets))!=len(offsets): raise ValueError('observe_sms_settings')
     cap=capability(hass) if check_capability else {'available':False,'senders':[],'push_services':[],'reminder_available':False}
@@ -204,6 +221,8 @@ class Notifications:
             outcome='submitted_unconfirmed'
             try:
                 domain,service,payload='twilio_sms_ui','send_message',{'target':[target],'from_number':cfg['sender'],'message':message}
+                if event['channel']=='sms' and NATIVE_SENDER.fullmatch(cfg['sender']):
+                    domain,service,payload='notify',cfg['sender'].removeprefix('notify.'),{'target':[target],'message':message}
                 if event['channel']=='push':
                     domain,service,payload='notify',target,{'title':'ShabbatFlow','message':message}
                     if event['kind'] in ('reminder','armed'):

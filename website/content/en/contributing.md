@@ -60,3 +60,7 @@ Pull requests build both locales. Once Pages is enabled, pushes to `main` publis
 
 ## Current UX contracts
 Feature 038 shares read-only lighting presentation between compiled drafts and frozen schedules. Test event identity, unknown/excluded states, source-bound rehearsal handoff and temporary-use boundaries. Keep both brochure languages and the fictional gallery synchronized with behavior; the website build checks both locales and reference links. Never turn a presentation change into a saved-plan migration.
+
+## Every change includes its specification
+
+All contributions—including fixes, tests, documentation, assets, dependencies, CI and governance—must include a meaningful update under `specs/` in the same PR/change set. Update requirements before implementation and keep the plan/tasks/verification synchronized. For documentation-only changes, record scope, rationale and actual checks in the relevant feature. Link requirement IDs in the PR. CI rejects missing spec updates; reviewers must check the substance. Generated docs, roadmap-only changes or spec deletion do not satisfy this rule. Original contributions are Apache-2.0; retain third-party notices.

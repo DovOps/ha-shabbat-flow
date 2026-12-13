@@ -9,6 +9,26 @@ Multilingual by design, with **English and Hebrew supported by default**, includ
 
 **Current release: Shabbat Flow 0.39.0 — review lighting room by room.** Use the same lighting review for a draft or frozen saved schedule: filter bedrooms/common areas, select a dated time window, inspect a moment and carry rooms/time into an explicitly confirmed rehearsal. Temporary sleeping use changes this dated plan only; review the lighting commands at its end. Includes safe pre-execution replacement, climate summaries and the current bilingual navigation. Browser drafts remain local; viewing and upgrading never arm a schedule. [Current workflow](website/content/en/start.md) · [Verification](specs/038-lighting-review/verification.md) · [Installation](docs/installation.md).
 
+## Plan how you’ll use your home. Let Shabbat Flow build the schedule.
+
+Shabbat Flow is **intent-based Shabbat and Yom Tov planning** for Home Assistant. Start with life in the house: who will be home, which rooms will be used for sleeping, when meals happen and whether guests need a temporary sleeping area. The planner turns those choices into a lighting and climate schedule for you to review before explicitly arming it.
+
+You do not have to build the week device by device. Keep detailed room/device choices, independent lighting and climate timing, and exceptions where you need them. House defaults provide the starting point; each dated plan captures this week’s arrangements. It is a deterministic planner—not AI control or inferred occupancy.
+
+## Install in Home Assistant
+
+[Installation and update guide](website/content/en/install.md) · [Published downloads and release notes](https://github.com/DovOps/ha-shabbat-flow/releases)
+
+[![Marketplace / HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DovOps&repository=ha-shabbat-flow&category=integration)
+
+Candidate 0.40.0 prepares Marketplace/HACS installation; publication and hosted qualification are pending. Follow the guide for the current manual route.
+
+**Install the packaged files and restart HA first**, then open setup:
+
+[![Add Shabbat Flow to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=shabbat_flow)
+
+This opens integration setup on your own HA instance; it does not install files. Do not copy the whole repository. See the guide for the current Actions-artifact fallback if no release is published yet.
+
 ## Try the preview
 
 Python 3.11+:
@@ -74,3 +94,7 @@ The brochure, EN/HE guides and generated specification reference live in `websit
 Temporary sleeping areas for one dated plan are deployed in 0.39.0: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
 
 Deployed lighting-review release: shared draft/frozen room timelines, temporary sleeping outcomes and read-only time inspection with an explicit rehearsal handoff. Deployment and public website publication are verified; saved plans and settings are unchanged.
+
+## License
+
+Original project code and documentation are licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party exceptions; existing font/vendor licenses are retained.

@@ -12,9 +12,23 @@
     "gate": "Before moving on",
     "sections": [
       {
+        "id": "integrations",
+        "title": "Check integrations in Settings",
+        "body": [
+          "Open Settings → Connection health to see detected/ready/missing capabilities; this does not install or activate anything. Prefer built-in Jewish Calendar with daily/yearly calendars, sunrise, candle lighting and Havdalah; review location, timezone and Israel/diaspora. Met.no is an optional built-in weather provider, often already present. Ready weather does not guarantee full hourly forecast coverage. Companion App push is optional.",
+          "For SMS, use built-in HA Twilio plus its Twilio SMS notify platform, or the separately installed Twilio SMS UI extension. Select the native notify service or UI sender number explicitly in Notifications. Native sender credentials/configuration stay in HA. Existing selections are not migrated and there is no provider fallback. Saving sends nothing. Optional integrations can be added later; start with a small lighting scope."
+        ],
+        "gate": "Capabilities are understood; optional features stay off until explicitly configured."
+      },
+      {
         "id": "setup",
         "title": "1. Map the house and choose a small starting area",
         "body": [
+          "Organize HA first: in Home Assistant Settings → Areas, labels & zones, use recognizable rooms and optional floors; in Devices & services, check each control’s area and display name. Optional Main lights, Night lights and Fans labels describe roles. For example, Guest bedroom ceiling light is a main light; its separate low lamp is a night light. These are fictional examples. Label individual entities when controls on one device have different roles.",
+          "In Shabbat Flow House setup → Use HA labels to simplify setup, select your labels as filters, review room types and explicitly select each device. Names need not match these examples. Show all reveals filtered-out choices. Labels neither enroll nor arm devices; a combined light/fan relay remains one physical control.",
+          "Labels are additive: keep labels you already use and add another only when useful, or select an existing label in Shabbat Flow. Saved device mappings use HA registry identities rather than label/display-name text. Renaming or relabeling does not discard those selections. Deleting and recreating a label may require selecting the replacement filter; replacing a physical device or moving it needs review. New matching entities remain candidates, not automatic selections. Refresh House setup after HA changes; existing drafts and armed schedules keep their snapshots.",
+          "For one thermostat serving several rooms or a floor, map its climate entity once in its owner area and link the served rooms to that shared climate source. Lighting stays independent; linked planned demand windows combine. HA floor membership does not create these links and planned room use is not sensed occupancy. Separate room units sharing an outdoor system instead use A/C system settings for shared direction.",
+          "Choose scheduled power, temperature-dependent power within allowed windows, or leave unchanged. The temperature policy reads the climate entity’s temperature and reviewed target; it does not set thermostat temperatures or create independent room zones. Keep a central thermostat outside app control if its own program should remain responsible. Review any explicit shared-system conflict-clearance Off authority as well. Existing automations continue; changing setup does not update an armed plan.",
           "In House setup, verify areas, main/background lights, HVAC and fans. Use labels to narrow device lists, then review the actual selections. Link shared bathrooms explicitly; they are separate areas in rehearsal.",
           "Start with one familiar room. Configure separate lighting and HVAC timings, bedroom wake-up and nap windows, and fan activity windows. Assigning a fan alone does not schedule it. Leave unsupported appliances outside the control pilot.",
           "In Settings, check Jewish Calendar and the mapped active-observance signal. Review local timezone, candle lighting and the full continuous observance period. Other automations remain active and may change devices between scheduled actions; conflicts are informational."
@@ -110,9 +124,23 @@
     "gate": "לפני שממשיכים",
     "sections": [
       {
+        "id": "integrations",
+        "title": "בודקים אינטגרציות בהגדרות",
+        "body": [
+          "פותחים הגדרות → תקינות החיבור כדי לראות מה זוהה, מוכן או חסר; זו אינה התקנה או הפעלה. מומלץ Jewish Calendar המובנה עם לוחות יומיים ושנתיים, זריחה, הדלקת נרות והבדלה; בודקים מיקום, אזור זמן וישראל או חו״ל. Met.no הוא ספק מזג אוויר מובנה לבחירה, שלרוב כבר קיים. מצב מוכן אינו מבטיח תחזית שעתית מלאה. התראות אפליקציה הן לבחירה.",
+          "ל־SMS משתמשים ב־Twilio המובנה עם פלטפורמת Twilio SMS, או בהרחבת Twilio SMS UI הנפרדת. בוחרים שירות notify מובנה או מספר שולח של הרחבת UI במפורש בהתראות. פרטי הגישה והשולח המובנה נשארים ב־HA. בחירות קיימות אינן מועברות ואין מעבר אוטומטי בין ספקים. שמירה אינה שולחת הודעה. אפשר להוסיף אינטגרציות בהמשך ולהתחיל בתאורה בהיקף קטן."
+        ],
+        "gate": "מבינים את היכולות; אפשרויות נשארות כבויות עד שמגדירים אותן במפורש."
+      },
+      {
         "id": "setup",
         "title": "1. מיפוי הבית ובחירת אזור קטן להתחלה",
         "body": [
+          "מארגנים תחילה את HA: בהגדרות → אזורים ותוויות מגדירים חדרים ברורים וקומות לבחירה; במכשירים ושירותים בודקים את האזור ושם התצוגה של כל פקד. תוויות לבחירה כגון תאורה ראשית, תאורת לילה ומאווררים מתארות תפקיד. לדוגמה בדיונית, תאורת התקרה בחדר אורחים היא ראשית ומנורה חלשה נפרדת היא תאורת לילה. כאשר לפקדים באותו מכשיר תפקידים שונים, מתייגים את הישויות בנפרד.",
+          "ב־Shabbat Flow, בהגדרת הבית → שימוש בתוויות HA לפישוט ההגדרה, בוחרים תוויות כמסננים, בודקים סוגי חדרים ובוחרים כל מכשיר במפורש. אין צורך בשמות זהים לדוגמאות. הצגת הכול חושפת אפשרויות שסוננו. תוויות אינן כוללות מכשירים בתוכנית או דורכות אותם; ממסר משולב לאור ומאוורר נשאר פקד פיזי אחד.",
+          "תוויות הן תוספת: אפשר לשמור על הקיימות ולהוסיף תווית רק כשמועיל, או לבחור תווית קיימת ב־Shabbat Flow. מיפויי המכשירים השמורים משתמשים בזהויות הרישום של HA ולא בטקסט של התווית או שם התצוגה. שינוי שם או תיוג אינו מוחק בחירות קיימות. מחיקה ויצירה מחדש של תווית עשויות לדרוש בחירה מחדש של המסנן; החלפת מכשיר פיזי או העברתו דורשות בדיקה. ישויות חדשות שמתאימות הן מועמדות בלבד ולא נבחרות אוטומטית. לאחר שינוי ב־HA מרעננים את הגדרת הבית; טיוטות ותוכניות דרוכות שומרות על התמונה שנשמרה בהן.",
+          "כאשר תרמוסטט אחד משרת כמה חדרים או קומה, משייכים את ישות המיזוג פעם אחת לאזור הבעלים ומקשרים את החדרים למקור המיזוג המשותף שלו. התאורה נשארת עצמאית וחלונות הדרישה המתוכננים מתאחדים. קיבוץ לקומה ב־HA אינו יוצר קישורים אלה ושימוש מתוכנן אינו זיהוי נוכחות. לעומת זאת, ליחידות חדר נפרדות החולקות יחידה חיצונית משתמשים בהגדרות מערכת המיזוג לקביעת כיוון משותף.",
+          "בוחרים הפעלה וכיבוי מתוזמנים, בקרה לפי טמפרטורה בחלונות מותרים, או ללא שינוי. הבקרה קוראת טמפרטורה ויעד שנבדק מישות המיזוג; היא אינה משנה יעד תרמוסטט או יוצרת אזורי חדר עצמאיים. אם התוכנית של תרמוסטט מרכזי צריכה להישאר אחראית, משאירים אותו מחוץ לשליטת היישום. בודקים גם סמכות כיבוי מפורשת לפינוי התנגשויות במערכת משותפת. אוטומציות קיימות ממשיכות ושינוי הגדרות אינו מעדכן תוכנית דרוכה.",
           "בהגדרת הבית בדקו אזורים, תאורה ראשית ורקע, מיזוג ומאווררים. תוויות מצמצמות את הרשימות; בדקו את הבחירות בפועל. קשרו חדרי רחצה משותפים במפורש; בחזרה הם אזורים נפרדים.",
           "התחילו בחדר מוכר אחד. הגדירו זמני תאורה ומיזוג נפרדים, זמני יקיצה ומנוחה וחלונות פעילות למאוורר. שיוך מאוורר לבדו אינו מתזמן אותו. השאירו מכשירים שאינם נתמכים מחוץ לניסוי השליטה.",
           "בהגדרות בדקו את Jewish Calendar ואת אות איסור המלאכה שנבחר. בדקו אזור זמן, הדלקת נרות וכל תקופת החג הרצופה. אוטומציות אחרות נשארות פעילות ועשויות לשנות מכשירים בין פעולות מתוזמנות; התנגשויות הן מידע בלבד."

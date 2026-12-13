@@ -14,6 +14,8 @@ This is the entry point for coding agents working from the repository root. Read
 - Document actual verification and remaining limitations; do not mark HA deployment or future roadmap features complete.
 
 ## Required specification maintenance at every checkpoint
-- Before completing any behavior change, add/update functional and nonfunctional requirements, acceptance/verification evidence, implementation plan and task status in the same checkpoint.
+- **Every change MUST be backed by a meaningful change under `specs/` in the same pull request or contributor change set.** This includes implementation, bug fixes, tests, documentation, UI/assets, build/release/CI, dependency and governance changes. Update the relevant specification before implementation and keep its plan, task status and verification evidence synchronized with the final change.
+- For behavior changes, update functional/nonfunctional requirements and acceptance cases. For nonbehavioral changes, record the scope and rationale in the relevant spec/plan and the actual verification in that feature's verification record; do not invent a behavior requirement. Link affected requirement IDs in the PR description.
+- A roadmap entry, generated website copy, spec deletion or cosmetic/no-op spec edit does not satisfy this rule. CI checks for a spec delta; contributors and reviewers remain responsible for its substance. Do not waive this requirement for small or documentation-only changes.
 - Update `docs/requirements-status.md` and the roadmap when feature scope or rollout state changes. Distinguish specified, implemented/tested, deployed and live-validated; none implies the next.
 - Keep household-only observations out of reusable specs. Sample reports must use explicitly fictional data. Do not mark an entire feature complete while known acceptance or deployment checks remain pending.

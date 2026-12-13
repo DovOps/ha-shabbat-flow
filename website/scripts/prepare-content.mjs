@@ -7,7 +7,9 @@ const adoption=JSON.parse(await fs.readFile(path.join(repo,'src/shabbat_flow/web
 const specs=await list(path.join(repo,'specs'));
 const maintained=['requirements-status.md','roadmap.md','dependencies.md','setup-tips.md','dry-run-to-live.md'].map(n=>path.join(repo,'docs',n));
 const version=JSON.parse(await fs.readFile(path.join(repo,'custom_components/shabbat_flow/manifest.json'),'utf8')).version;
-await fs.mkdir(path.join(site,'generated'),{recursive:true});await fs.writeFile(path.join(site,'generated/version.json'),JSON.stringify({version}));
+let latestRelease=null;
+try{latestRelease=JSON.parse(await fs.readFile(path.join(site,'generated/published-release.json'),'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+await fs.mkdir(path.join(site,'generated'),{recursive:true});await fs.writeFile(path.join(site,'generated/version.json'),JSON.stringify({version,latestRelease}));
 await fs.mkdir(path.join(site,'static/img'),{recursive:true});await fs.copyFile(path.join(repo,'assets/logo.png'),path.join(site,'static/img/logo.png'));
 for(const lang of ['en','he']){
  const dest=path.join(site,lang==='en'?'generated/docs':'i18n/he/docusaurus-plugin-content-docs/current');

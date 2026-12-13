@@ -26,3 +26,7 @@ Safe replacement is available only before execution begins and only while its ch
 Uses Home Assistant frontend, HTTP, custom panels and explicitly mapped entities. Jewish Calendar supplies preferred dates with manual fallback. Weather, independent reference temperatures and notification channels are optional. Settings shows detected capability and setup needs. No official Home Assistant endorsement or certification is claimed.
 
 See the [start guide](start.md), [adoption guide](adoption.md), [roadmap](reference/docs/roadmap.md) and [verification status](reference/docs/requirements-status.md). Documentation describes the matching release; publishing the website does not upgrade an installed integration.
+
+## Future ideas — not implemented
+
+Our [functional parking lot](https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/functional-parking-lot.md) tracks optional boiler On/Off windows for hot-water preparation on Yom Tov and shutter/trisim behavior linked to planned sleeping, room use or sunrise/sundown. Boilers are not configured and automatic shutter control is not available. These require separate specifications and explicit device review before implementation.

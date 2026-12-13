@@ -1,0 +1,80 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-publication
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository == 'DovOps/ha-shabbat-flow'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require matching tag and curated notes
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$RELEASE_REF" == refs/tags/* ]]
+          python3 scripts/release.py --tag "$RELEASE_TAG"
+  site-check:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm --prefix website ci --no-fund
+      - run: npm --prefix website audit --audit-level=high
+      - run: npm --prefix website run build
+      - run: npm --prefix website run check
+  marketplace-validation:
+    needs: validate
+    uses: ./.github/workflows/marketplace.yml
+  checks:
+    needs: validate
+    uses: ./.github/workflows/checks.yml
+  publish:
+    needs: [validate, checks, site-check, marketplace-validation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: shabbat-flow-preview
+          path: dist
+      - name: Verify and publish tested assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python3 scripts/release.py --tag "$RELEASE_TAG" --artifacts dist --check-latest)
+          if gh release view "$RELEASE_TAG" --json isDraft > /tmp/release-state.json; then
+            python3 -c 'import json; assert json.load(open("/tmp/release-state.json"))["isDraft"], "Published releases are immutable; use a new version"'
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Shabbat Flow $version" --notes-file "docs/releases/$version.md"
+          fi
+          gh release upload "$RELEASE_TAG" "dist/shabbat-flow-$version.zip" "dist/shabbat-flow-$version.zip.sha256" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+  website:
+    needs: publish
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/website.yml
