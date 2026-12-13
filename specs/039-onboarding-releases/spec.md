@@ -19,3 +19,9 @@ ON-FR-009: Lead README/brochure with intent-based planning: household use, meals
 ON-NFR-003: Qualify the published 0.40.0 release with checksum verification, actual repository/archive installation into a fresh isolated HA config, integration setup and served panel checks. Record hosted run/release evidence and distinguish isolated acceptance from production deployment.
 
 ON-NFR-004: Hosted validation must pass without ignored errors/warnings: declare optional logbook/recorder ordering and local-push classification, size own-brand Marketplace artwork to the validator contract, and set relevant public repository topics. Use the owner-requested Node.js 24 checkout action across workflows. These metadata/tooling changes do not activate optional integrations or alter scheduling.
+
+ON-FR-010: README release navigation uses GitHub releases/latest rather than a manually maintained current-version announcement. Keep EN/HE overview evergreen; version-specific changes belong in curated release notes.
+
+ON-FR-011: Put the public brochure, installation guide and latest release links near the top of both READMEs, using the corresponding locale.
+
+ON-NFR-005: Provide a reusable/manual Linux qualification workflow that downloads a published release and repository tag, verifies checksum/file identity, installs with the actual HA Marketplace archive writer into a temporary config, completes fresh integration setup and checks authenticated read-only APIs and served assets. Bind HTTP to loopback, use no household credentials/devices, upload only a nonsecret verification report, and close HA on failure. Future release workflows gate website publication on this isolated acceptance job.

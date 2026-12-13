@@ -2,12 +2,16 @@
 
 ![ShabbatFlow logo](assets/logo.png)
 
+[**Website & getting started**](https://dovops.io/ha-shabbat-flow/) · [**Installation**](https://dovops.io/ha-shabbat-flow/docs/install/) · [**Latest release**](https://github.com/DovOps/ha-shabbat-flow/releases/latest)
+
 Configurable Shabbat and Yom Tov household planning for Home Assistant.
 Multilingual by design, with **English and Hebrew supported by default**, including right-to-left layout.
 
 [מדריך התחלה בעברית](README.he.md) · [Checkpoint review](docs/checkpoint-001.md) · [Verification evidence](specs/001-preview-planner/verification.md)
 
-**Current release: Shabbat Flow 0.39.0 — review lighting room by room.** Use the same lighting review for a draft or frozen saved schedule: filter bedrooms/common areas, select a dated time window, inspect a moment and carry rooms/time into an explicitly confirmed rehearsal. Temporary sleeping use changes this dated plan only; review the lighting commands at its end. Includes safe pre-execution replacement, climate summaries and the current bilingual navigation. Browser drafts remain local; viewing and upgrading never arm a schedule. [Current workflow](website/content/en/start.md) · [Verification](specs/038-lighting-review/verification.md) · [Installation](docs/installation.md).
+[**Latest release and downloads**](https://github.com/DovOps/ha-shabbat-flow/releases/latest) · [Release history](https://github.com/DovOps/ha-shabbat-flow/releases)
+
+**Review lighting room by room.** Use the same lighting review for a draft or frozen saved schedule: filter bedrooms/common areas, select a dated time window, inspect a moment and carry rooms/time into an explicitly confirmed rehearsal. Temporary sleeping use changes this dated plan only; review the lighting commands at its end. Includes safe pre-execution replacement, climate summaries and the current bilingual navigation. Browser drafts remain local; viewing and upgrading never arm a schedule. [Current workflow](website/content/en/start.md) · [Verification](specs/038-lighting-review/verification.md) · [Installation](docs/installation.md).
 
 ## Plan how you’ll use your home. Let Shabbat Flow build the schedule.
 
@@ -91,7 +95,7 @@ The brochure, EN/HE guides and generated specification reference live in `websit
 
 0.25.0 adds optional temperature-triggered A/C windows and shared climate zones with independent lighting. Existing drafts retain their behavior; no automatic activation.
 
-Temporary sleeping areas for one dated plan are deployed in 0.39.0: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
+Temporary sleeping areas for one dated plan: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
 
 Deployed lighting-review release: shared draft/frozen room timelines, temporary sleeping outcomes and read-only time inspection with an explicit rehearsal handoff. Deployment and public website publication are verified; saved plans and settings are unchanged.
 

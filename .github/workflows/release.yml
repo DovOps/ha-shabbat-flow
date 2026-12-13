@@ -71,8 +71,13 @@ jobs:
           fi
           gh release upload "$RELEASE_TAG" "dist/shabbat-flow-$version.zip" "dist/shabbat-flow-$version.zip.sha256" --clobber
           gh release edit "$RELEASE_TAG" --draft=false --latest
-  website:
+  installation:
     needs: publish
+    uses: ./.github/workflows/install-qualification.yml
+    with:
+      release_tag: ${{ github.ref_name }}
+  website:
+    needs: [publish, installation]
     permissions:
       contents: read
       pages: write
