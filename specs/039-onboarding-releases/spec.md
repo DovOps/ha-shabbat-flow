@@ -17,3 +17,5 @@ ON-NFR-002: Exercise Marketplace install/update using the actual HA installer wi
 ON-FR-009: Lead README/brochure with intent-based planning: household use, meals, sleeping and time at home produce a reviewed schedule, retaining detailed room/device choices. Do not imply AI control, inferred occupancy or automatic arming. Reuse existing candle mark as brochure favicon and Marketplace icon; no logo/imagery redesign.
 
 ON-NFR-003: Qualify the published 0.40.0 release with checksum verification, actual repository/archive installation into a fresh isolated HA config, integration setup and served panel checks. Record hosted run/release evidence and distinguish isolated acceptance from production deployment.
+
+ON-NFR-004: Hosted validation must pass without ignored errors/warnings: declare optional logbook/recorder ordering and local-push classification, size own-brand Marketplace artwork to the validator contract, and set relevant public repository topics. Use the owner-requested Node.js 24 checkout action across workflows. These metadata/tooling changes do not activate optional integrations or alter scheduling.
