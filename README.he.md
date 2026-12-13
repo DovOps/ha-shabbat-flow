@@ -16,7 +16,7 @@ Shabbat Flow מציע **תכנון שבת וחג לפי כוונת השימוש 
 
 [![Marketplace / HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DovOps&repository=ha-shabbat-flow&category=integration)
 
-גרסה מועמדת 0.40.0 מכינה התקנה דרך Marketplace/HACS; הפרסום והאימות ב־GitHub עדיין ממתינים. כפתור המאגר יהיה שימושי לאחר הפרסום. בינתיים פועלים לפי המסלול הידני במדריך ההתקנה.
+משתמשים בכפתור המאגר כדי להוסיף את Shabbat Flow ל־Marketplace/HACS, ואז מתקינים את הגרסה האחרונה שפורסמה. מדריך ההתקנה כולל גם מסלול התקנה ידני מחבילה.
 
 **מתקינים תחילה את קובצי החבילה ומפעילים מחדש את HA**, ואז פותחים הגדרה:
 

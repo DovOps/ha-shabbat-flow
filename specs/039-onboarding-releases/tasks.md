@@ -3,7 +3,7 @@
 - [x] Native Twilio compatibility and regression tests.
 - [x] Guarded release workflow and website published-release metadata.
 - [x] Full local verification and evidence.
-- [ ] First authorized public tag/release and workflow verification.
+- [x] First authorized public tag/release and workflow verification.
 - [ ] Separately authorized HA upgrade/physical delivery acceptance.
 
 ## Qualification extension
@@ -13,4 +13,6 @@
 - [x] Isolated installation/upgrade and current HA tests.
 - [x] Document exact qualification evidence and publication prerequisites.
 
-- [ ] Hosted hassfest/HACS qualification and published-repository install walkthrough (requires publication).
+- [x] Hosted hassfest/HACS qualification and automated published-repository installation/setup acceptance.
+
+- [x] Evergreen EN/HE README links, brochure entry points and release qualification report.

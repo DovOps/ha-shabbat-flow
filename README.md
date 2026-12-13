@@ -25,7 +25,7 @@ You do not have to build the week device by device. Keep detailed room/device ch
 
 [![Marketplace / HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DovOps&repository=ha-shabbat-flow&category=integration)
 
-Candidate 0.40.0 prepares Marketplace/HACS installation; publication and hosted qualification are pending. Follow the guide for the current manual route.
+Use the repository button to add Shabbat Flow to Marketplace/HACS, then install the latest published release. The installation guide also provides a manual package route.
 
 **Install the packaged files and restart HA first**, then open setup:
 
@@ -87,13 +87,13 @@ The project license is pending owner selection before public release. No blanket
 
 Optional HA label filters simplify room setup; see [Setup tips](docs/setup-tips.md).
 
-Preview 0.7.1 adds bathroom daylight/night policies, room night/morning presets, meal lighting/HVAC groups, and optional final-observance shutoff (off by default). Existing workspace exports remain snapshots; create a new workspace after changing house setup.
+The planner includes bathroom daylight/night policies, room night/morning presets, meal lighting/HVAC groups, and optional final-observance shutoff (off by default). Existing workspace exports remain snapshots; create a new workspace after changing house setup.
 
 ## Website and documentation
 
 The brochure, EN/HE guides and generated specification reference live in `website/`. Run `npm ci`, `npm run build`, `npm run check` and `npm run serve` there to preview at `http://localhost:3000/ha-shabbat-flow/`. See [website maintenance and Pages setup](docs/website.md). Public publication is owner-enabled; the integration's current device-control and validation boundaries remain explicit.
 
-0.25.0 adds optional temperature-triggered A/C windows and shared climate zones with independent lighting. Existing drafts retain their behavior; no automatic activation.
+The planner supports optional temperature-triggered A/C windows and shared climate zones with independent lighting. Existing drafts retain their behavior; no automatic activation.
 
 Temporary sleeping areas for one dated plan: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
 

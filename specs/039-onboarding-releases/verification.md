@@ -1,30 +1,41 @@
-# Local verification — candidate 0.40.0
+# Verification — published 0.40.0
 
-- ON-FR-001/002: English/Hebrew start/install guides and shared adoption catalog cover additive labels, stable registry mappings, provider setup, Settings discovery, installation/update and My HA setup-only links. Provider identities were checked read-only on the authorized installation; no private names, credentials, IDs or location imported into examples. Official documentation supports the provider and redirect instructions.
-- ON-FR-005: 426 integration tests pass on HA 2026.8.2 and 2026.11.2 (five existing dependency deprecation warnings). Native Twilio tests cover platform attribution, arbitrary notify rejection, explicit selection, exact target/message payload, no save-time send, missing service without fallback, restart/deduplication, unchanged existing UI sender and frozen armed schedule during multi-recipient alerts. All sends use spies; no real messages or configuration changes.
-- Core: 145 tests pass, including release guards for wrong version/tag, missing notes, corrupt checksum, unsafe archive paths, mismatched manifest, draft/prerelease/missing assets, no-release versus network failure, and preventing latest-version downgrade.
-- Web: 131 tests pass, including EN/HE explicit native service selection alongside the existing sender and save-only API calls. Generated assets match canonical sources; package builds with matching version/static path. Workflow actionlint passes.
-- Website build/check passes in both locales. Latest-release fetch returns no public release currently; site correctly uses the releases-list fallback rather than advertising the branch version as published. Updated final documentation build/render checks recorded below.
+## Publication and hosted checks
 
-No commit, push, tag, public release, website publication, HA deployment or test notification performed. Native delivery, phone acceptance, hosted workflow execution and Marketplace/HACS install qualification remain unverified. Existing live installation remains 0.39.0. No automatic migration or fallback is introduced. Apache-2.0 and local Marketplace preparation were subsequently authorized; extension evidence follows.
+Owner authorized commit/push, release publication and isolated installation qualification on 2026-12-13, explicitly excluding live HA deployment. All new commits use the configured contributor DCO sign-off.
 
-Rendered checks: English install guide shows a loaded official My HA setup badge next to the file-install prerequisite; Hebrew install guide inspected at 390px with RTL and no page-level horizontal overflow. Hebrew start guide exposes provider/organization sections and tables. Landing page shows documented app version 0.40.0, Install & update and the releases-list fallback. No setup button was submitted to a live HA instance. Bilingual site build/check passed after the guide changes. Browser preview was closed.
+- [Published v0.40.0](https://github.com/DovOps/ha-shabbat-flow/releases/tag/v0.40.0), tagged at b7222a2. ZIP and SHA-256 assets are immutable and match the tested package.
+- [Release workflow](https://github.com/DovOps/ha-shabbat-flow/actions/runs/49099608821) passes: core/web, HA matrix, hassfest, HACS, bilingual website and publication. Pages initially rejected tag deployment; its environment now permits main and v* tags. Retrying only the failed deployment succeeded without rebuilding/replacing release assets.
+- Core: 145 passing tests, including release/version/checksum/metadata guards and spec-delta enforcement. Browser: 131 passing tests including EN/HE native sender selection.
+- HA 2026.8.2: 426 passing tests; the Marketplace-only test is skipped because that core version lacks Marketplace. HA 2026.11.2 and 2026.12.2: 427 passing tests each, including actual installer upgrade/rollback and saved-store byte preservation. Existing dependency deprecation warnings remain.
+- Local hygiene, generated-asset drift, package checks, actionlint and whitespace checks pass. Both locale website builds pass, including canonical specification coverage and internal links.
 
+## Published fresh installation (ON-NFR-003/005)
 
-## Qualification and branding extension
-- ON-FR-006/007: root Apache-2.0 LICENSE/NOTICE are copied into the integration package; third-party font/vendor notices remain. Contributor policy covers all change types. Core suite now passes 145 tests including spec-delta enforcement cases; 131 browser tests still pass. Repository hygiene, generated-asset drift, whitespace and actionlint checks pass.
-- ON-NFR-002: 427 HA tests pass on 2026.12.2 (five existing dependency deprecation warnings). Earlier full suites passed 426 tests on both 2026.8.2 and 2026.11.2 before the installer-test addition. The actual Marketplace installer regression also passes on 2026.11.2. It uses synthetic archives and a temporary HA directory; it verifies fresh installation, upgrade, obsolete-file removal, failed-update rollback, minimum-version rejection and byte-identical saved stores. Marketplace is unavailable on 2026.8.2, so this one test is skipped there; standalone HACS installation remains a separate acceptance check.
-- ON-FR-008: hacs.json and official pinned validation workflows are prepared. Hosted HACS/hassfest checks have NOT run for these unpublished changes. Local Docker was unavailable; no passing hosted qualification or catalog listing is claimed. A real published repository download/setup walkthrough is pending.
-- ON-FR-009: EN/HE README and landing page now explain intent-based planning while retaining detailed choices. The existing candle SVG mark was rendered as the brochure PNG favicon and Marketplace icon; the existing main logo is reused unchanged. Icon visually inspected. Both locale production builds pass: 380 pages, 27,539 project-relative links/assets. Built favicon assets match the source icon.
-- Feature 040: future boiler/hot-water and shutter/trisim ideas are documented and linked from the roadmap/capabilities; no new actuator mapping, service, compiler or schedule behavior.
-- Package 0.40.0 SHA-256: `dea3c4658cd4c633d3b277c151806d126d89dbf9bd9c2759ab9142f4f64b4751`. Includes LICENSE, NOTICE and brand assets.
+[Successful Linux qualification run](https://github.com/DovOps/ha-shabbat-flow/actions/runs/49101287201) uses a fresh Python virtual environment and temporary HA 2026.12.2 configuration on a GitHub-hosted runner. It downloads the public release assets and tagged repository archive, exercises the actual Marketplace archive download/write code and completes the actual integration config flow. No household credentials, files, mappings or devices are supplied; HTTP binds to loopback only.
 
-All changes remain local. No commit/push/tag/publication, HA upgrade, saved-plan mutation or notification send. Live HA remains on the previously deployed release; physical installation and native SMS delivery remain unverified.
+Results, also retained in published-install.json and the workflow report artifact:
+- SHA-256: `7eb46dc85324e5d79b8a325080100191233cc54a2b6ff3aa09c81f23ce635e14`.
+- All 123 Marketplace-installed integration files match the public ZIP byte for byte, including LICENSE, NOTICE and branding. Imported integration code is confirmed to come from the temporary installed directory, not the checkout.
+- Fresh setup creates a loaded 0.40.0 entry. Duplicate setup is rejected.
+- Authenticated catalog, sample, household, calendar, execution and rehearsal reads return HTTP 200; unauthenticated catalog access returns 401.
+- Served panel.js, period.html and EN/HE catalog bytes match installed assets. Integration unload and HA shutdown succeed.
+- Future release workflows call this reusable qualification after package publication and before website deployment; it can also be dispatched manually for a published tag.
 
-Hosted first pass: checks and website passed on 8170d10; Marketplace validation identified missing optional logbook/recorder declarations, IoT class, category metadata, repository topics and oversized logo. Corrected metadata/brand dimensions and added repository topics. Owner requested checkout runtime update; all checkout steps now use verified Node.js 24 actions/checkout v7.0.1. Local core/web/hygiene/build/actionlint checks pass; hosted revalidation pending.
+The first hosted attempt hit GitHub's unauthenticated metadata rate limit. Metadata now uses the workflow's read-only token only for the exact release endpoint; public downloads remain unauthenticated. A subsequent global-Python attempt could not import HA's newly installed user-site dependencies; using a real virtual environment fixed the harness. Local macOS testing verified public archive/file identity and isolated HA startup, but unrelated optional voice-library compilation failed. The successful Linux run above is the installation acceptance baseline. The generic runner lacks optional FFmpeg/libturbojpeg media support; HA logs related camera/media warnings, outside the tested Shabbat Flow paths. Checkout no longer targets Node.js 20; existing setup-python/upload-artifact actions still emit separate upstream runtime warnings. No release integration code changed during these harness corrections.
 
-Second hosted validation: HACS passed all checks with the metadata fixes. Hassfest additionally required canonical manifest key ordering; corrected without changing values.
+## Functional and presentation checks
 
-Published Linux qualification first attempt was rate-limited by the unauthenticated GitHub metadata API before installation. The workflow now supplies its read-only GitHub token only to the exact release-metadata endpoint; public package/source downloads remain unauthenticated. No HA credentials are used.
+ON-FR-001/002: English/Hebrew guides explain additive labels, stable registry mappings, provider setup, Settings discovery, Marketplace/HACS repository installation, manual fallback and upgrades. Actual provider identities were checked read-only earlier; no private names, IDs, credentials or locations were imported. Original work is Apache-2.0; third-party notices remain separate.
 
-The Linux qualification runtime now uses a real Python virtual environment. HA dynamically installs frontend/core dependencies; using the runner global interpreter installed them into a newly created user-site directory outside the running interpreter search path. The earlier failed qualification was a test-runtime setup failure, not a component regression. No dependencies are skipped or mocked.
+ON-FR-005: Synthetic native Twilio tests cover platform attribution, rejection of arbitrary notify services, explicit selection, target/message payload, no save-time send, missing service without fallback, restart/deduplication and unchanged frozen schedules. No real SMS or push notification was sent.
+
+ON-FR-008/009: Hosted validators pass after declaring optional logbook/recorder ordering, local-push classification, categories and repository topics, canonical manifest ordering and correctly sized own-brand assets. Checkout uses v7.0.1 with Node.js 24. EN/HE README/brochure explain intent-based planning and reuse the candle favicon without redesigning the main logo.
+
+ON-FR-010/011: Both READMEs prominently link the locale's brochure/install guide and GitHub releases/latest. No manually maintained current-release announcement is needed. The live EN/HE brochure exposes the published 0.40.0 download and notes links from GitHub metadata. Earlier local rendered checks covered the English install badge and Hebrew mobile RTL at 390px without horizontal overflow.
+
+Feature 040 remains a documentation-only parking lot for boilers/hot water and shutters/trisim. No actuator implementation is included.
+
+## Boundaries
+
+Live HA remains on its previously deployed version; no live HA access or change occurred during this publication/qualification. No plan was armed, replaced, disarmed or rehearsed. Native SMS delivery, physical-device behavior and phone acceptance remain installation-specific. Catalog submission and a manual click-through of older standalone HACS are not claimed. Fresh installation acceptance is automated through HA's real installer/config-flow/API machinery, not a mouse-driven Marketplace UI test.

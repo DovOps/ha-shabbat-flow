@@ -344,3 +344,6 @@ Feature 039 adds bilingual installation/provider guidance, additive label explan
 
 ## Functional parking lot
 [Future actuator ideas](functional-parking-lot.md) tracks opt-in hot water/boiler planning for Yom Tov and shutters/trisim tied to room use, sleeping or solar times. These are discovery items only: no boiler or shutter control is implemented or enabled. See [the scope specification](../specs/040-future-actuators/spec.md).
+
+## Published 0.40.0 and installation qualification — 2026-12-13
+Feature 039 is published at v0.40.0. Core/web, all three HA compatibility jobs, hassfest and HACS pass. Fresh installation of the public release passes on isolated Linux HA 2026.12.2: 123 files match the public checksum/package, config flow loads, authenticated APIs/static assets work, and duplicate setup is rejected. README release links are evergreen and the EN/HE brochure reflects published metadata. See [verification](../specs/039-onboarding-releases/verification.md). Live HA deployment remains explicitly held; no existing household setup or saved schedule was changed. Catalog listing and physical delivery/phone acceptance remain separate.

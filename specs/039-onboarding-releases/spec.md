@@ -1,6 +1,6 @@
 # Installation, release distribution and native Twilio
 
-Status: owner authorized commit/push, 0.40.0 publication, hosted qualification and isolated fresh installation. Live HA deployment remains excluded.
+Status: 0.40.0 published with passing hosted release/Marketplace checks. Published-install acceptance is recorded in verification.md. Live HA deployment remains excluded.
 
 ON-FR-001: EN/HE onboarding explains additive/reusable labels, stable registry mappings and review after removed/recreated labels or physical replacements. Document built-in Jewish Calendar, Met.no, Companion App and optional native/custom Twilio, Settings capability discovery and its limitations. No private instance data in examples.
 ON-FR-002: Provide newcomer installation/update instructions for the built ZIP, correct config directory, backups, restart, setup and read-only verification. My Home Assistant setup link must explicitly require installed custom-component files; no claim of HACS/one-click file installation.

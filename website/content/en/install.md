@@ -4,11 +4,11 @@ Shabbat Flow is an experimental custom integration for Home Assistant administra
 
 ## Marketplace / HACS
 
-**Candidate 0.40.0:** repository metadata and validation are prepared locally. Publication, hosted checks and a walkthrough from the published download are still pending. Until they pass, use the manual route below for a reviewed published version.
+Use the repository button below to install a published release. This is a custom-repository installation; Shabbat Flow is not yet listed in the default catalog.
 
 [![Open the Shabbat Flow repository in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DovOps&repository=ha-shabbat-flow&category=integration)
 
-After publication: open the repository link → confirm adding the custom repository → install the reviewed version → follow any restart prompt → add Shabbat Flow using step 3 below → check Settings. On HA 2026.11+ use the built-in Marketplace; on earlier supported versions install HACS first using [its official guide](https://www.hacs.xyz/docs/use/). If the link cannot open your instance, add `https://github.com/DovOps/ha-shabbat-flow` as a custom Integration repository manually. This does not imply catalog listing or HA certification.
+Open the repository link → confirm adding the custom repository → install the reviewed version → follow any restart prompt → add Shabbat Flow using step 3 below → check Settings. On HA 2026.11+ use the built-in Marketplace; on earlier supported versions install HACS first using [its official guide](https://www.hacs.xyz/docs/use/). If the link cannot open your instance, add `https://github.com/DovOps/ha-shabbat-flow` as a custom Integration repository manually. This does not imply catalog listing or HA certification.
 
 Minimum supported HA: **2026.8.2**. The compatibility matrix also covers **2026.11.2 and 2026.12.2**. Earlier versions are unqualified, not proven incompatible. HA manages Python. For Marketplace/HACS updates, read the release notes, back up, select the reviewed update and follow restart prompts; then perform the saved-plan verification in step 4.
 

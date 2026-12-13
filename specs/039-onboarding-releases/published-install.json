@@ -1,0 +1,14 @@
+{
+  "release": "https://github.com/DovOps/ha-shabbat-flow/releases/tag/v0.40.0",
+  "version": "0.40.0",
+  "ha": "2026.12.2",
+  "checksum": "7eb46dc85324e5d79b8a325080100191233cc54a2b6ff3aa09c81f23ce635e14",
+  "files": 123,
+  "fresh_config_flow": "passed",
+  "state": "loaded",
+  "authenticated_apis": "passed",
+  "unauthenticated_denied": true,
+  "served_assets": "byte-identical",
+  "duplicate_setup": "rejected",
+  "live_ha_accessed": false
+}
