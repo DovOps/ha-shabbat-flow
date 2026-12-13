@@ -22,3 +22,5 @@ Rendered checks: English install guide shows a loaded official My HA setup badge
 All changes remain local. No commit/push/tag/publication, HA upgrade, saved-plan mutation or notification send. Live HA remains on the previously deployed release; physical installation and native SMS delivery remain unverified.
 
 Hosted first pass: checks and website passed on 8170d10; Marketplace validation identified missing optional logbook/recorder declarations, IoT class, category metadata, repository topics and oversized logo. Corrected metadata/brand dimensions and added repository topics. Owner requested checkout runtime update; all checkout steps now use verified Node.js 24 actions/checkout v7.0.1. Local core/web/hygiene/build/actionlint checks pass; hosted revalidation pending.
+
+Second hosted validation: HACS passed all checks with the metadata fixes. Hassfest additionally required canonical manifest key ordering; corrected without changing values.

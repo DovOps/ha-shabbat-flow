@@ -1,31 +1,31 @@
 {
   "domain": "shabbat_flow",
   "name": "Shabbat Flow",
-  "version": "0.40.0",
-  "config_flow": true,
-  "integration_type": "service",
-  "documentation": "https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/installation.md",
-  "issue_tracker": "https://github.com/DovOps/ha-shabbat-flow/issues",
-  "codeowners": [
-    "@DovOps"
-  ],
-  "dependencies": [
-    "frontend",
-    "http",
-    "panel_custom"
-  ],
-  "requirements": [
-    "reportlab==5.1.0",
-    "python-bidi==0.6.12"
-  ],
   "after_dependencies": [
     "jewish_calendar",
     "logbook",
     "recorder"
   ],
-  "iot_class": "local_push",
   "categories": [
     "lighting",
     "climate"
-  ]
+  ],
+  "codeowners": [
+    "@DovOps"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom"
+  ],
+  "documentation": "https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/installation.md",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/DovOps/ha-shabbat-flow/issues",
+  "requirements": [
+    "reportlab==5.1.0",
+    "python-bidi==0.6.12"
+  ],
+  "version": "0.40.0"
 }
