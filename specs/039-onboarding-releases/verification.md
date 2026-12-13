@@ -24,3 +24,5 @@ All changes remain local. No commit/push/tag/publication, HA upgrade, saved-plan
 Hosted first pass: checks and website passed on 8170d10; Marketplace validation identified missing optional logbook/recorder declarations, IoT class, category metadata, repository topics and oversized logo. Corrected metadata/brand dimensions and added repository topics. Owner requested checkout runtime update; all checkout steps now use verified Node.js 24 actions/checkout v7.0.1. Local core/web/hygiene/build/actionlint checks pass; hosted revalidation pending.
 
 Second hosted validation: HACS passed all checks with the metadata fixes. Hassfest additionally required canonical manifest key ordering; corrected without changing values.
+
+Published Linux qualification first attempt was rate-limited by the unauthenticated GitHub metadata API before installation. The workflow now supplies its read-only GitHub token only to the exact release-metadata endpoint; public package/source downloads remain unauthenticated. No HA credentials are used.

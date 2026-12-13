@@ -1,5 +1,5 @@
 """Qualify a public release in a fresh, loopback-only HA instance; no live HA access."""
-import argparse, asyncio, hashlib, io, json, logging, re, sys, tempfile, urllib.request, zipfile
+import argparse, asyncio, hashlib, io, json, logging, os, re, sys, tempfile, urllib.request, zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -21,7 +21,10 @@ TAG=args.tag
 VERSION_EXPECTED=TAG[1:]
 WORK=Path(tempfile.mkdtemp(prefix='shabbat-flow-public-install-'))
 def fetch(url):
-    with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'ShabbatFlow-install-qualification'}),timeout=60) as r:return r.read()
+    headers={'User-Agent':'ShabbatFlow-install-qualification'}
+    if url.startswith('https://api.github.com/repos/DovOps/ha-shabbat-flow/releases/tags/') and os.environ.get('GH_TOKEN'):
+        headers['Authorization']='Bearer '+os.environ['GH_TOKEN']
+    with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60) as r:return r.read()
 async def main():
     release=json.loads(await asyncio.to_thread(fetch,f'https://api.github.com/repos/DovOps/ha-shabbat-flow/releases/tags/{TAG}'))
     assert not release['draft'] and not release['prerelease']
@@ -29,7 +32,7 @@ async def main():
     package=await asyncio.to_thread(fetch,assets[f'shabbat-flow-{VERSION_EXPECTED}.zip'])
     checksum=(await asyncio.to_thread(fetch,assets[f'shabbat-flow-{VERSION_EXPECTED}.zip.sha256'])).decode().split()[0]
     assert hashlib.sha256(package).hexdigest()==checksum
-    source=await asyncio.to_thread(fetch,release['zipball_url'])
+    source=await asyncio.to_thread(fetch,f'https://github.com/DovOps/ha-shabbat-flow/archive/refs/tags/{TAG}.zip')
     source_zip=zipfile.ZipFile(io.BytesIO(source));prefix=source_zip.namelist()[0].split('/')[0]+'/'
     manifest=json.loads(source_zip.read(prefix+'hacs.json'))
     archive=RepositoryArchive(source)
