@@ -87,6 +87,25 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(self.hvac_events(result)[1]['local'],'2027-01-08T11:00:00+02:00')
         self.assertEqual(self.hvac_events(result)[1]['reasons'][0]['kind'],'overnight_hvac')
 
+    def test_nap_nightlights_are_opt_in_scoped_and_merge(self):
+        self.plan['room_uses']=[]
+        self.plan['naps']=[self.nap(),{**self.nap(start='2027-01-08T15:00:00+02:00',end='2027-01-08T16:30:00+02:00'),'id':'nap_2'}]
+        self.config['loads']['bedside']={'label':{'en':'Bedside','he':'ליד המיטה'},'physical_id':'bedside','kind':'binary','owner':'planner','capabilities':{},'display':{'room':'room_a','area_type':'room','role':'night_lights'}}
+        rule={'id':'bedside','targets':['bedside'],'start':{'anchor':'use_start','offset_minutes':0},'end':{'anchor':'use_end','offset_minutes':0},'action':{'type':'state','state':'on'},'release':{'type':'state','state':'off'}}
+        self.config['groups']['room_a_sleep_standard']['rules'].append(rule)
+        baseline=self.compile()
+        self.assertFalse(any(e['physical_id']=='bedside' for e in baseline['events']))
+        self.config['nap_nightlights']=True
+        result=self.compile()
+        lights=[e for e in result['events'] if e['physical_id']=='bedside']
+        self.assertEqual([(e['local'],e['action']['state']) for e in lights],[('2027-01-08T14:00:00+02:00','on'),('2027-01-08T16:30:00+02:00','off')])
+        self.assertEqual([e for e in result['events'] if e not in lights],baseline['events'])
+        self.config['loads']['bedside']['lighting_disabled']=True
+        self.assertFalse(any(e['physical_id']=='bedside' for e in self.compile()['events']))
+        self.config['nap_nightlights']=False
+        del self.config['loads']['bedside']['lighting_disabled']
+        self.assertEqual(self.compile()['events'],baseline['events'])
+
     def test_wake_and_nap_union_has_no_intermediate_off(self):
         self.plan['room_uses'][0]['hvac_end']='2027-01-08T14:00:00+02:00'
         self.plan['naps']=[self.nap()]

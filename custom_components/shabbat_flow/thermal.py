@@ -19,17 +19,22 @@ def identity(hass, entry):
     area_id = entry.area_id or (device.area_id if device else None)
     area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return {'entity_id':entry.entity_id, 'registry_id':entry.id, 'platform':entry.platform,
+            'name':(hass.states.get(entry.entity_id).name if hass.states.get(entry.entity_id) else entry.original_name) or entry.entity_id,
             'area_id':area_id, 'planner_room_id':internal_id('room_',area_id) if area_id else None, 'area_name':area.name if area else None}
 
 
 def initialize(hass, now, weather_entity_id=None):
     registry = er.async_get(hass)
     climates = sorted((e for e in registry.entities.values() if e.domain=='climate' and e.disabled_by is None), key=lambda e:e.entity_id)
+    sensors = sorted((e for e in registry.entities.values() if e.domain=='sensor' and e.disabled_by is None and
+                      (state := hass.states.get(e.entity_id)) and state.attributes.get('device_class')=='temperature' and identity(hass,e)['area_id']), key=lambda e:e.entity_id)
     candidates = weather_sources(hass)
     if weather_entity_id is not None and (not isinstance(weather_entity_id,str) or weather_entity_id not in {c['entity_id'] for c in candidates}):
         raise ValueError('observe_weather')
     selected = weather_entity_id or (candidates[0]['entity_id'] if len(candidates)==1 else None)
     return {'schema_version':1, 'interval_seconds':3600, 'collection_added_at':now.isoformat(),
+            'areas':[{'planner_room_id':internal_id('room_',a.id),'name':a.name} for a in ar.async_get(hass).areas.values()],
+            'temperature_sensors':[identity(hass,e) for e in sensors[:200]], 'temperature_sensors_truncated':len(sensors)>200,
             'climates':[identity(hass,e) for e in climates[:100]], 'climates_truncated':len(climates)>100,
             'outdoor':identity(hass,registry.async_get(selected)) if selected else None,
             'outdoor_status':'selected' if selected else 'multiple_sources_choose_one' if candidates else 'no_weather_source',
@@ -100,6 +105,7 @@ def collect(hass, run, now, resumed=False):
                   'reason':None if timely else 'late_start_upgrade_or_collection_gap'}
         if timely:
             record['climates'] = {t['entity_id']:sample_entity(hass,t,now,True) for t in thermal['climates']}
+            record['temperature_sensors'] = {t['entity_id']:sample_entity(hass,t,now) for t in thermal.get('temperature_sensors',[])}
             record['references'] = {t['entity_id']:sample_entity(hass,t['reference'],now) for t in thermal['climates'] if t.get('reference')}
             record['outdoor'] = sample_entity(hass,thermal['outdoor'],now) if thermal['outdoor'] else {'status':thermal['outdoor_status']}
         thermal['samples'].append(record)

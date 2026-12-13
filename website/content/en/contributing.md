@@ -57,3 +57,6 @@ npm run serve
 The preview is at `http://localhost:3000/ha-shabbat-flow/`; Hebrew is at `/ha-shabbat-flow/he/`. Use `npm start` for English development with hot reload, or `npm start -- --locale he` for Hebrew. Re-run content preparation after editing canonical specifications.
 
 Pull requests build both locales. Once Pages is enabled, pushes to `main` publish the tested website through GitHub Actions. The repository's website maintenance guide documents the one-time Pages setup.
+
+## Current UX contracts
+Feature 038 shares read-only lighting presentation between compiled drafts and frozen schedules. Test event identity, unknown/excluded states, source-bound rehearsal handoff and temporary-use boundaries. Keep both brochure languages and the fictional gallery synchronized with behavior; the website build checks both locales and reference links. Never turn a presentation change into a saved-plan migration.

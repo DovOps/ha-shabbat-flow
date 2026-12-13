@@ -1,3 +1,4 @@
+import {temporaryWords,usageSummary} from './temporary-usage.mjs';
 import {request} from './transport.mjs';
 export const commonAreaWords={
  en:{bathroom:'Bathrooms',hallway:'Hallways',common:'Common areas',attention:'Need attention',total:'Areas',filter:'Show only areas needing attention',clear:'No areas need attention in this group. Clear the filter to see all areas.',partial:'Some lights need timing',enough:'No areas need attention. Expand a group to review its lighting.',title:'Common-area lighting for this plan',help:'Review hallways, bathrooms and shared rooms. These choices apply to the whole weekly plan. Including lighting uses its configured times; it does not turn anything on now. A/C and fans keep their separate choices.',include:'Include scheduled lighting',leave:'Leave lighting unchanged',mixed:'Some lights are left unchanged',needs:'Needs lighting times',setup_needed:'Finish room setup',main:'Main lights',night:'Night / bookshelf lights',none:'None mapped',timed:'Timing rules in this draft',untimed:'No timing rules in this draft',uses:'Actual actions depend on home, room-use and meal choices. Check Preview after changes.',setup:'Open room setup (new tab)',setup_help:'Your draft stays open here. Save room setup in the other tab, then apply its lighting here.',apply:'Apply this room’s saved lighting',applying:'Applying…',applied:'Lighting updated. Preview again to see what will run.',error:'Could not apply lighting. Check the saved room setup and mappings, then try again. Existing draft choices were preserved.',stale:'The draft changed while lighting was loading. Apply again to use the latest draft.',loading:'Loading house areas…',offline:'Could not load house areas. Showing rooms already in this draft.',empty:'No common areas configured yet.',included:'Included where scheduled',excluded:'Lighting left unchanged',summary:'Common-area lighting choices'},
@@ -28,7 +29,7 @@ export function setCommonLighting(bundle,room,include){
  if(include&&next.plan.flex)next.plan.flex.overrides=next.plan.flex.overrides.filter(o=>!ids.includes(o.load)||o.mode!=='unchanged');
  return next;
 }
-export function renderCommonAreas({bundle,catalog=[],loaded=true,viewState={},node,lang,getBundle,onChange,send=async body=>{const r=await request('/api/v2/household_plan',{method:'POST',body:JSON.stringify(body)});const v=await r.json();if(!r.ok)throw Error(v.error);return v;}}){
+export function renderCommonAreas({onTemporary,bundle,catalog=[],loaded=true,viewState={},node,lang,getBundle,onChange,send=async body=>{const r=await request('/api/v2/household_plan',{method:'POST',body:JSON.stringify(body)});const v=await r.json();if(!r.ok)throw Error(v.error);return v;}}){
  const t=commonAreaWords[lang()],root=node('section',undefined,'card common-areas');root.append(node('h2',t.title),node('p',t.help,'hint'));
  if(!loaded)root.append(node('p',t.offline,'hint'));
  const areas=commonAreas(bundle,catalog);if(!areas.length)root.append(node('p',t.empty));
@@ -50,6 +51,7 @@ export function renderCommonAreas({bundle,catalog=[],loaded=true,viewState={},no
   const box=node('fieldset',undefined,'room-tile'),heading=node('legend',a.name);box.append(heading);
   const status=a.mode==='leave'?t.excluded:!a.ready?t.setup_needed:a.attention?(a.timed.length?t.partial:t.needs):a.mode==='mixed'?t.mixed:t.included;
   const room=node('details',undefined,'common-area-room'),key='room:'+a.room;room.open=viewState.open[key]??a.attention;room.ontoggle=()=>{viewState.open[key]=room.open;};room.append(node('summary',`${a.name} — ${status}`));
+  if(onTemporary&&bundle.config.rooms[a.room]){const action=node('button',temporaryWords[lang()].context);action.type='button';action.onclick=()=>onTemporary(a.room);room.append(action);for(const item of bundle.plan.temporary_usage??[])if(item.room===a.room)room.append(node('p',temporaryWords[lang()].sleeping+' · '+usageSummary(item,lang())));}
   box.append(node('strong',status));
   for(const [role,key] of [['main_lights','main'],['night_lights','night']]){const lights=a.lights.filter(l=>l.role===role);box.append(node('p',`${t[key]}: ${lights.map(l=>l.name).join(', ')||t.none}`));if(lights.length)box.append(node('small',lights.some(l=>a.timed.includes(l.id))?t.timed:t.untimed,'hint'));}
   const label=node('label',undefined,'field'),select=node('select');label.append(node('span',t.summary));

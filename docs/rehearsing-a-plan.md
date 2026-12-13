@@ -36,3 +36,20 @@ After selecting the areas and moment, choose the HVAC/fan settings policy, then 
 Choose **Select all eligible devices**, or select individual devices. Excluded devices are in a counted expandable section with their reasons and capture actions. Confirm supervision, then apply. No per-device qualification or conflict explanations are required for this immediate rehearsal. Same-device automations appear as warnings only and remain active; unrelated automation lists are hidden. Scheduled activation retains its separate qualification checks.
 
 Results record actual reported settings. Restore remains separately reviewed: only confirmed changes still owned by the test qualify, and settings changes after a remembered-power test prevent restoration. An original active mode/settings must be known for restoring On. A future explicit mode/temperature editor is separately specified and not included in this release.
+
+## Saved-schedule A/C direction (0.36.4)
+
+Open **Rehearse this saved schedule** from the armed plan. Under **HVAC / fan settings for this test**, select **Use saved schedule’s A/C mode**, then preview again. Review Heating/Cooling, target temperature, fan settings and any shared-system exclusions before selecting devices and confirming Apply. No captured baseline is needed when the saved schedule supplies a fixed mode. If a shared-system unit is using the opposite mode, turn it off manually in Home Assistant and preview again. The test does not alter unselected units.
+
+The default preservation option still uses current/captured settings; remembered power still lets the device choose its mode. Scheduled mode changes only mode/power and verifies that reviewed temperature/fan settings were retained. It does not exercise the live thermal controller. Restoration is separate and requires unchanged test ownership/settings and compatible shared-system direction.
+
+Saved feedback appears in history after refresh. An inline status confirms each save; failed saves retain the typed text. On-only nightlights remain selectable when an existing automation owns morning Off; the preview explains that external cutoff is not simulated or verified.
+
+### מצב המיזוג של התוכנית השמורה
+
+פתחו חזרה מתוך התוכנית הדרוכה ובחרו **שימוש במצב המיזוג של התוכנית השמורה** תחת הגדרות המיזוג לבדיקה. הציגו תצוגה מקדימה חדשה ובדקו את כיוון החימום או הקירור, טמפרטורת היעד והגדרות המאוורר לפני בחירת המכשירים ואישור ההחלה. כאשר הכיוון השמור קבוע, אין צורך לשמור הגדרות בסיס. אם יחידה במערכת המשותפת פועלת במצב ההפוך, כבו אותה ידנית ב־Home Assistant ובדקו שוב. מכשירים שלא נבחרו אינם משתנים.
+
+ברירת המחדל עדיין משמרת את ההגדרות הנוכחיות או השמורות. הבדיקה במצב התוכנית משנה מצב והפעלה בלבד, ללא פקודות טמפרטורה וללא הדמיית בקרה לפי טמפרטורה. השחזור נפרד וכפוף לבדיקת הבעלות, ההגדרות וכיוון המערכת המשותפת. משוב שנשמר מוצג בהיסטוריה גם לאחר רענון. תאורת לילה עם כיבוי בוקר חיצוני זמינה לבדיקה; הכיבוי החיצוני אינו מדומה או מאומת.
+
+## Start from a lighting review
+Review lighting → choose rooms/time → Inspect time is read-only. Rehearse these rooms at this time carries the selection into a fresh rehearsal without selecting or applying devices automatically. Saved-plan handoff retains the exact run ID; draft handoff retains the current compiled draft. Review again and explicitly confirm real changes. Return links go to the corresponding source.

@@ -130,3 +130,35 @@ async def test_hallway_default_is_night_only_home_clipped_and_preserves_explicit
     assert room_phases(r)['night']=='none' and room_phases(r)['night_end']==45
     del r['setup']['phases'];r['setup']['home']=True
     assert room_phases(r)['night']=='none'
+
+
+@pytest.mark.asyncio
+async def test_daytime_and_late_evening_profiles_are_independent(host):
+    from datetime import datetime,timedelta
+    hass,_=host
+    bed,hall,light,shared=fixtures(hass)
+    r=wizard_room(room(['recreation'],[light.id]),service=True)
+    r['setup']['area_type']='common'
+    r['roles']['night_lights']=[shared.id]
+    rooms={bed.id:r};inv=inventory(hass)
+    saved={**empty_settings(),'rooms':rooms,'bindings':validate_settings(rooms,inv)}
+    snap=json.loads((ROOT/'examples/period-preview.json').read_text())['plan']['snapshot']
+    b=workspace(saved,inv,snap);assert b['config']['nap_nightlights'] is True
+    b['plan']['availability'][0]['state']='home'
+    for m in b['plan']['meals']:m['choice']='none'
+    profiles=b['config']['profiles'];seg=snap['segments'][0]
+    evening_id,evening=next((k,v) for k,v in profiles.items() if v['label']['en']=='Late evening')
+    assert evening['window']['end']['offset_minutes']==420
+    ordinary=next(v for v in profiles.values() if v['label']['en']=='Evening')
+    assert ordinary['window']['end']['offset_minutes']==360
+    for title,offset in [('Morning',120),('Late morning',240),('All day',0)]:
+        pid,p=next((k,v) for k,v in profiles.items() if v['label']['en']==title)
+        assert p['purpose']=='other' and p['window']['start']['offset_minutes']==offset and p['window']['end']=={'anchor':'end','offset_minutes':0}
+        start=(datetime.fromisoformat(seg['sunrise'])+timedelta(minutes=offset)).isoformat()
+        b['plan']['room_uses']=[{'id':'daytime','room':p['room'],'purpose':'other','segment':seg['id'],'control':'planner','profile':pid,'start':start,'end':seg['end']},
+            {'id':'evening','room':p['room'],'purpose':'recreation','segment':seg['id'],'control':'planner','profile':evening_id,'start':seg['candle_lighting'],'end':(datetime.fromisoformat(seg['candle_lighting'])+timedelta(minutes=420)).isoformat()}]
+        compiled=compile_schedule(**b)
+        assert not any(i['code']=='room_overlap' for i in compiled['issues'])
+        events=[e for e in compiled['events'] if e['physical_id']==internal_id('load_',light.id)]
+        assert any(e['local']==start and e['action']['state']=='on' for e in events)
+        assert not any(e['physical_id']==internal_id('load_',shared.id) and any(r['id']=='daytime' for r in e['reasons']) for e in compiled['events'])

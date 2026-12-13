@@ -29,14 +29,13 @@ export function haIcon(value,fallback='mdi:home-outline'){
  return span;
 }
 export function itemIcon(id,fallback){return haIcon(icons.get(id),fallback);}
-export async function loadIcons(){
+export async function loadIcons(inventory){
  try{
-  const response=await request('/api/v2/household');if(!response.ok)return;
-  const {inventory}=await response.json();
-  for(const [items,prefix] of [[inventory.areas,'room_'],[inventory.entities,'load_']])for(const item of items){
+  if(!inventory){const response=await request('/api/v2/household');if(!response.ok)return;inventory=(await response.json()).inventory;}
+  await Promise.all([[inventory.areas,'room_'],[inventory.entities,'load_']].flatMap(([items,prefix])=>items.map(async item=>{
    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(item.id));
    const key=prefix+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('').slice(0,20);
    icons.set(key,item.icon);icons.set(item.entity_id??item.id,item.icon);
-  }
+  })));
  }catch{/* Missing icons must not block planning or observation. */}
 }

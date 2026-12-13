@@ -1,3 +1,6 @@
+import {initialLanguage} from './language.mjs';
+import {journeyWords} from './journey-words.mjs';
+import {refreshGate,loadNotice} from './loading.mjs';
 import {renderPeriodClimate} from './period-climate.mjs';
 import {thermalDefaults,thermalSummary,climateWords,convertThresholdUnit} from './climate-ui.mjs';
 import {executionWords} from './execution.mjs';
@@ -11,8 +14,8 @@ let activityData=null,activityError=false,activityLoading=false;
 let climateSaving=false;
 let plannerAttempted=false,plannerFailure=null,plannerAnchor='plan-top';
 let postShutoff=false,saveError=null,staleSettings=false;
-let catalogs,data,draft,calendar,dirty=false,language='en',saving=false,offline=false,needsReview=false,opening=false;
-const $=id=>document.getElementById(id),t=k=>catalogs[language][k]??climateWords[language][k]??k;
+let catalogs={en:{},he:{}},data,draft,calendar,dirty=false,language=initialLanguage(),saving=false,offline=false,needsReview=false,opening=false;
+const $=id=>document.getElementById(id),t=k=>catalogs[language]?.[k]??climateWords[language][k]??k;
 const defaults=()=>({enabled:false,setup:{status:'draft',service:false,home:false,bathroom_timing:{}},purposes:[],roles:{main_lights:[],night_lights:[],hvac:[],fans:[]},shared_areas:[],hvac:{mode:'none',temperature:null,fan_mode:null,lead_minutes:60}});
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function status(key){const problem=!['dirty','saved','inventory_reviewed'].includes(key);$('status').className=problem?'room-feedback blocked':'';$('status').textContent=(problem?'⚠ ':'')+t(key);}
@@ -36,6 +39,8 @@ function updateAvailability(){
  for(const box of document.querySelectorAll('[data-entity-id]')){const e=data.inventory.entities.find(v=>v.id===box.dataset.entityId);if(e)box.querySelector('span:not(.ha-assigned-icon)').textContent=`${e.name} · ${e.entity_id} · ${t(e.disabled?'disabled':e.available?'available':'unavailable')}`;}
 }
 function syncLabel(){ $('sync').textContent=offline?t('offline'):`${t('synced')}: ${new Date(data.observed_at).toLocaleTimeString(language)} · ${data.inventory.areas.length} / ${data.inventory.entities.length}`; }
+let roomSearch='',roomFilter='all',globalOpen=false;
+const j=k=>journeyWords[language][k];
 let stage='select',activeRoom=null,showAll=false,allRoom=false,allBathrooms=false,areaFilter='all',labelsOpen=false,phaseOpen=false,hvacOpen=false,returnToRoom=null,labelFilters=emptyLabelFilters();
 const setup=r=>r.setup??={status:r.enabled?'ready':'draft',service:!r.purposes.length,home:false,bathroom_timing:Object.fromEntries(r.shared_areas.map(a=>[a,'use_window']))};
 const selectedRooms=()=>Object.keys(draft).filter(a=>draft[a].enabled);
@@ -64,17 +69,21 @@ function roomReview(aid){
  return {problems,state:problems.length?'blocked':setup(r).status==='ready'?'ready':'draft'};
 }
 function renderRoomOverview(){
- const root=$('room-overview');
+ const root=$('room-overview');root.hidden=stage==='room'||stage==='select';
  const signature=JSON.stringify([language,selectedRooms().map(id=>[id,roomName(id),data.inventory.areas.find(a=>a.id===id)?.icon,roomReview(id).state])]);
  if(root.dataset.signature===signature)return;root.dataset.signature=signature;root.replaceChildren();
- if(!selectedRooms().length)return;
- root.append(el('h2',t('room_overview')),el('p',t('room_overview_help'),'hint'));
- const list=el('div',undefined,'room-status-list');
- for(const id of selectedRooms()){
-  const {state}=roomReview(id),b=button('edit_room',()=>go('room',id));b.className='room-status '+state;
-  b.replaceChildren(haIcon(data.inventory.areas.find(a=>a.id===id)?.icon,'mdi:home-outline'),el('bdi',roomName(id)),el('span',(state==='ready'?'✓ ':state==='blocked'?'⚠ ':'○ ')+t('room_short_'+state)));
-  list.append(b);
- }root.append(list);
+ root.append(el('h2',j('house_ready')),el('p',j('setup_help'),'hint'));
+ const controls=el('div',undefined,'toolbar'),search=el('input'),filter=el('select');search.type='search';search.id='room-search';search.value=roomSearch;search.setAttribute('aria-label',j('search'));search.placeholder=j('search');filter.setAttribute('aria-label',j('filter'));
+ for(const [key,label]of [['all','all'],['ready','ready'],['draft','draft_room'],['blocked','blocked']]){const o=el('option',j(label));o.value=key;filter.append(o);}filter.value=roomFilter;
+ controls.append(search,filter,button('select_rooms',()=>go('select')),button('review_setup',()=>go('summary')));root.append(controls);
+ const list=el('div',undefined,'room-status-list');root.append(list);
+ function cards(){
+  list.replaceChildren();const ids=selectedRooms().filter(id=>(roomFilter==='all'||roomReview(id).state===roomFilter)&&roomName(id).toLocaleLowerCase(language).includes(roomSearch.toLocaleLowerCase(language)));
+  for(const id of ids){const r=draft[id],{state}=roomReview(id),b=button('edit_room',()=>go('room',id));b.className='room-status '+state;
+   b.replaceChildren(haIcon(data.inventory.areas.find(a=>a.id===id)?.icon,'mdi:home-outline'),el('bdi',roomName(id)),el('span',(state==='ready'?'✓ ':state==='blocked'?'⚠ ':'○ ')+t('room_short_'+state)),el('small',[t('area_type_'+areaType(r)),...['main_lights','night_lights','hvac','fans'].filter(k=>r.roles[k]?.length).map(t)].join(' · '),'hint'));list.append(b);}
+  if(!ids.length)list.append(el('p',j('no_rooms')));
+ }
+ search.oninput=()=>{roomSearch=search.value;cards();};filter.onchange=()=>{roomFilter=filter.value;cards();};cards();
 }
 function renderActivity(){
  const root=$('activity-overview');
@@ -105,15 +114,15 @@ function renderActivity(){
  const execution=activityData?.execution,words=executionWords[language],control=el('div',undefined,'activity-tile');control.append(el('h3',words.status));
  if(execution?.error)control.append(el('p',words[execution.error]??execution.error,'error'));
  const active=execution?.runs?.filter(r=>['approved','armed','running','blocked'].includes(r.status))??[];
- if(!active.length)control.append(el('p',words.none));
+ if(activityError||!activityData||!execution)control.append(el('p',t(activityError?'activity_unavailable':'activity_loading')));else if(!execution.error&&!active.length)control.append(el('p',words.none));
  for(const r of active){control.append(el('p',words[r.status]),el('p',date(r.start,r.timezone)+' — '+date(r.end,r.timezone)));const link=el('a',language==='he'?'תצוגת התוכנית הדרוכה ו־PDF':'View armed plan / PDF');link.href='./armed-plan.html?id='+encodeURIComponent(r.id);control.append(link);}
  root.append(control);
 }
-async function refreshActivity(){
+const refreshActivity=refreshGate(async function(){
  if(activityLoading)return;activityLoading=true;
  try{activityData=await api('observe');activityError=false;}catch{activityError=true;}
  finally{activityLoading=false;renderActivity();}
-}
+});
 function updateRoomFeedback(){
  if(!data||!draft)return;
  renderRoomOverview();
@@ -212,7 +221,7 @@ function drawPhases(card,aid){
  card.append(section);
 }
 function drawBathroomLighting(card,aid){
- const ds=setup(draft[aid]);card.append(select(t('daylight_suitability'),ds.daylight_suitability??'unknown',['unknown','suitable','unsuitable'].map(v=>[v,t('daylight_'+v)]),v=>{mutate(aid,()=>ds.daylight_suitability=v);renderRooms();}),el('p',t('daylight_suitability_help'),'hint'));
+ const ds=setup(draft[aid]);card.append(select(t(isBathroom(draft[aid])?'daylight_suitability':'area_daylight_suitability'),ds.daylight_suitability??'unknown',['unknown','suitable','unsuitable'].map(v=>[v,t('daylight_'+v)]),v=>{mutate(aid,()=>ds.daylight_suitability=v);renderRooms();}),el('p',t('daylight_suitability_help'),'hint'));
  const s=setup(draft[aid]),policy=s.lighting??{mode:'always',off_after_sunrise:180,on_before_sunset:120,night_enabled:false,night_after_candles:360,morning_after_sunrise:0};
  const change=(key,value)=>{mutate(aid,()=>s.lighting={...policy,[key]:value});renderRooms();};
  card.append(el('h3',t(isBathroom(draft[aid])?'bathroom_lighting':'area_lighting')),el('p',t('area_lighting_help'),'hint'));
@@ -224,14 +233,15 @@ function drawBathroomLighting(card,aid){
 }
 function renderRooms(){
  const focused=document.activeElement?.id;phaseOpen=$('phase-controls')?.open??phaseOpen;labelsOpen=$('label-setup')?.open??labelsOpen;hvacOpen=$('wizard-hvac')?.open??hvacOpen;
- restOpen=$('rest-controls')?.open??restOpen;const root=$('rooms');root.replaceChildren();$('weekly-planning').hidden=stage!=='summary';
+ restOpen=$('rest-controls')?.open??restOpen;globalOpen=$('global-house-options')?.open??globalOpen;const root=$('rooms');root.replaceChildren();$('weekly-planning').hidden=!['overview','summary'].includes(stage);
  const known=new Set(data.inventory.areas.map(a=>a.id));
  const areas=[...data.inventory.areas,...Object.keys(draft).filter(id=>!known.has(id)).map(id=>({id,name:draft[id]?.planning_name??id}))];
  for(const [id,r] of Object.entries(draft))setup(r);
  if(stage==='room'&&!draft[activeRoom]?.enabled){stage='select';activeRoom=null;}
- const title=el('h2',t(stage==='select'?'select_rooms':stage==='summary'?'review_setup':'configure_room'));title.id='wizard-heading';title.tabIndex=-1;root.append(title);
- const error=el('p',saveError?'⚠ '+t(saveError):undefined,'room-feedback blocked');error.hidden=!saveError;error.id='wizard-error';error.tabIndex=-1;error.setAttribute('role','alert');root.append(error);drawLabels(root);root.append(checkbox(t('post_shutoff'),postShutoff,v=>postShutoff=v),el('p',t('post_shutoff_help'),'hint'));
- if(stage==='select'){
+ const title=el('h2',t(stage==='select'?'select_rooms':['summary','overview'].includes(stage)?'review_setup':'configure_room'));title.id='wizard-heading';title.tabIndex=-1;root.append(title);
+ const error=el('p',saveError?'⚠ '+t(saveError):undefined,'room-feedback blocked');error.hidden=!saveError;error.id='wizard-error';error.tabIndex=-1;error.setAttribute('role','alert');root.append(error);const global=el('details',undefined,'card');global.id='global-house-options';global.open=globalOpen;global.append(el('summary',j('advanced_house')));drawLabels(global);global.append(checkbox(t('post_shutoff'),postShutoff,v=>postShutoff=v),el('p',t('post_shutoff_help'),'hint'));root.append(global);
+ if(stage==='overview'){title.hidden=true;
+ }else if(stage==='select'){
   root.append(el('p',t('selection_help')));
   let areaName='';root.append(input(t('planning_area_name'),'','text',v=>areaName=v),button('planning_area_add',()=>{if(!areaName.trim()||areaName.trim().length>100)return;const id='planning_'+crypto.randomUUID().replaceAll('-','');draft[id]={...defaults(),enabled:true,planning_name:areaName.trim()};changed();go('room',id);}));
   root.append(el('p',t('planning_area_help'),'hint'));
@@ -244,17 +254,17 @@ function renderRooms(){
   card.append(el('p',`${t('room_progress')} ${ids.indexOf(aid)+1} / ${ids.length}`,'hint'),el('h3',roomName(aid)),feedbackBox(aid));
   if(!known.has(aid)&&!r.planning_name)card.append(el('p',t('missing_area'),'error'));
   card.querySelector('h3')?.prepend(haIcon(areas.find(a=>a.id===aid)?.icon));
-  card.append(el('p',t('purpose_help')));
+  const purposeSection=el('details');purposeSection.open=r.purposes.length>0||areaType(r)==='room';purposeSection.append(el('summary',t('purpose_help')));card.append(purposeSection);
   const types=suggestedAreaTypes(areas.find(a=>a.id===aid)??{},labelFilters);
   if(types.length===1)card.append(el('p',`${t('suggested_type')}: ${t('area_type_'+types[0])}`,'hint'),button('apply_area_type',()=>{mutate(aid,()=>draft[aid]=classifyRoom(r,types[0]));phaseOpen=true;renderRooms();}));
   else if(types.length>1)card.append(el('p',t('conflicting_area_labels'),'room-feedback draft'));
   const suggestions=suggestedPurposes(areas.find(a=>a.id===aid)??{},labelFilters);if(suggestions.length){card.append(el('p',`${t('label_suggestions')}: ${suggestions.map(t).join(', ')}`,'hint'),button('apply_suggestions',()=>{mutate(aid,()=>r.purposes=[...new Set([...r.purposes,...suggestions])]);renderRooms();}));}
-  for(const purpose of ['sleeping','recreation'])card.append(checkbox(t(purpose),r.purposes.includes(purpose),v=>mutate(aid,()=>r.purposes=v?[...r.purposes,purpose]:r.purposes.filter(p=>p!==purpose))));
+  for(const purpose of ['sleeping','recreation'])purposeSection.append(checkbox(t(purpose),r.purposes.includes(purpose),v=>mutate(aid,()=>r.purposes=v?[...r.purposes,purpose]:r.purposes.filter(p=>p!==purpose))));
   card.append(select(t('area_type'),areaType(r),['room','common','bathroom','hallway',...(areaType(r)==='legacy'?['legacy']:[])].map(k=>[k,t('area_type_'+k)]),v=>{mutate(aid,()=>draft[aid]=classifyRoom(r,v));phaseOpen=true;renderRooms();}),el('p',t('area_type_help'),'hint'));
   const advanced=el('details');advanced.append(el('summary',t('profile_details')),el('p',t('profile_help')));card.append(advanced);
   card.append(viewToggle('all_room_entities',allRoom,v=>allRoom=v),viewToggle('all_entities',showAll,v=>showAll=v),el('p',t('filter_help'),'hint'));
-  drawRole(card,aid,'main_lights');drawRole(card,aid,'night_lights');drawRole(card,aid,'fans');card.append(el('p',t('fans_help'),'hint'));drawHvac(card,aid);drawPhases(card,aid);
-  drawBathroomLighting(card,aid);
+  const lighting=el('section',undefined,'room-control-group');lighting.id='room-lighting';lighting.append(el('h3',j('lighting')));card.append(lighting);drawRole(lighting,aid,'main_lights');drawRole(lighting,aid,'night_lights');drawPhases(lighting,aid);const daylight=el('details');daylight.open=isBathroom(r)||!!s.lighting;daylight.append(el('summary',t('area_lighting')));drawBathroomLighting(daylight,aid);lighting.append(daylight);
+  drawHvac(card,aid);const fans=el('details');fans.open=!!r.roles.fans?.length;fans.append(el('summary',j('fans')));drawRole(fans,aid,'fans');fans.append(el('p',t('fans_help'),'hint'));card.append(fans);
   if(r.purposes.includes('sleeping')){
    const rest=el('details');rest.id='rest-controls';rest.open=restOpen;rest.append(el('summary',t('rest_defaults')),el('p',t('rest_defaults_help'),'hint'));
    const values={nap_after_sunrise:480,nap_duration:120,lead_minutes:r.hvac.lead_minutes,late_wake_after_sunrise:240,nap_start_mode:'sunrise',nap_start_time:'14:00',nap_end_mode:'duration',nap_end_time:'16:00',wake_mode:'sunrise',wake_time:'11:00',...s.rest_defaults};
@@ -274,12 +284,13 @@ function renderRooms(){
    if(isBathroom(r)&&r.shared_areas.length)card.append(button('remove_links',()=>{mutate(aid,()=>{r.shared_areas=[];s.bathroom_timing={};});renderRooms();}));
   }
   if(!isBathroom(r)){
-   card.append(el('h3',t('bathroom_question')),el('p',t('bathroom_help'),'hint'));
-   card.append(viewToggle('all_bathrooms',allBathrooms,v=>allBathrooms=v),el('p',t('bathroom_filter_help'),'hint'));
-   const add=select(t('add_bathroom'),'', [['',t('none_later')],...bathroomCandidates(data.inventory,aid,r.shared_areas,labelFilters,allBathrooms).map(a=>[a.id,a.name])],id=>{if(!id)return;mutate(aid,()=>{r.shared_areas.push(id);s.bathroom_timing[id]='whole_observance';const bath=draft[id]??=defaults();bath.enabled=true;if(!setup(bath).area_type)setup(bath).service=true;});renderRooms();});card.append(add);
+   const shared=el('details');shared.id='room-shared';shared.open=!!r.shared_areas.length;shared.append(el('summary',j('shared')));card.append(shared);
+   shared.append(el('h3',t('bathroom_question')),el('p',t('bathroom_help'),'hint'));
+   shared.append(viewToggle('all_bathrooms',allBathrooms,v=>allBathrooms=v),el('p',t('bathroom_filter_help'),'hint'));
+   const add=select(t('add_bathroom'),'', [['',t('none_later')],...bathroomCandidates(data.inventory,aid,r.shared_areas,labelFilters,allBathrooms).map(a=>[a.id,a.name])],id=>{if(!id)return;mutate(aid,()=>{r.shared_areas.push(id);s.bathroom_timing[id]='whole_observance';const bath=draft[id]??=defaults();bath.enabled=true;if(!setup(bath).area_type)setup(bath).service=true;});renderRooms();});shared.append(add);
    for(const id of r.shared_areas){const bath=draft[id],link=el('section',undefined,'bathroom-link');link.append(el('strong',roomName(id)),feedbackBox(id),
     select(t('bathroom_timing'),s.bathroom_timing[id]??'use_window',['use_window','whole_observance'].map(v=>[v,t(v)]),v=>mutate(aid,()=>s.bathroom_timing[id]=v)),
-    button('configure_bathroom',async()=>{if(await save()){returnToRoom=aid;go('room',id);}}),button('remove_link',()=>{mutate(aid,()=>{r.shared_areas=r.shared_areas.filter(a=>a!==id);delete s.bathroom_timing[id];});renderRooms();}));card.append(link);}
+    button('configure_bathroom',async()=>{if(await save()){returnToRoom=aid;go('room',id);}}),button('remove_link',()=>{mutate(aid,()=>{r.shared_areas=r.shared_areas.filter(a=>a!==id);delete s.bathroom_timing[id];});renderRooms();}));shared.append(link);}
   }
   const nav=el('div',undefined,'toolbar');nav.append(button('back',()=>{const i=ids.indexOf(aid);go(i>0?'room':'select',ids[i-1]);}),button('save_next',()=>finishRoom(),true),button('skip_room',()=>finishRoom(true)),button('review_setup',()=>go('summary')));card.append(feedbackBox(aid),nav);root.append(card);
  }else{
@@ -289,7 +300,7 @@ function renderRooms(){
    for(const role of ['main_lights','night_lights','fans','hvac'])if(r.roles[role]?.length){const row=el('p',t(role)+': ');for(const rid of r.roles[role]){const e=data.inventory.entities.find(e=>e.id===rid);const name=el('span',e?.name??rid);name.prepend(haIcon(e?.icon,role==='hvac'?'mdi:thermostat':role==='fans'?'mdi:fan':'mdi:lightbulb-outline'));row.append(name,document.createTextNode(' '));}card.append(row);}
    card.append(el('p',`${t('hvac')}: ${t(r.hvac.mode==='temperature'?'thermal_intent':r.hvac.mode)}${r.hvac.mode==='none'?'':['preserve','temperature'].includes(r.hvac.mode)?` · ${r.hvac.lead_minutes} ${t('minutes_early')}`:` · ${r.hvac.temperature} · ${r.hvac.fan_mode} · ${r.hvac.lead_minutes} ${t('minutes_early')}`}`));
    const phase=phases(r);if(phase.constant_main)card.append(el('p',t('phase_constant_main')));for(const k of ['evening','daytime'])if(mealHvac(r,k))card.append(el('p',t('phase_'+k+'_hvac')));if(phase.night_release==='existing')card.append(el('p',t('phase_external_help'),'hint'));card.append(el('p',`${t('phase_title')}: ${t('phase_night_'+phase.night)}${phase.morning?' · '+t('phase_morning'):''}${phase.evening_meal?' · '+t('phase_evening_meal'):''}${phase.daytime_meal?' · '+t('phase_daytime_meal'):''}`));
-   {const p=s.lighting;card.append(el('p',`${t(isBathroom(r)?'bathroom_lighting':'area_lighting')}: ${t('bathroom_'+(p?.mode??'always'))}${p?.night_enabled?' · '+t('bathroom_night_enabled'):''}`));}
+   if(s.lighting||isBathroom(r)){const p=s.lighting;card.append(el('p',`${t(isBathroom(r)?'bathroom_lighting':'area_lighting')}: ${t('bathroom_'+(p?.mode??'always'))}${p?.night_enabled?' · '+t('bathroom_night_enabled'):''}`));}
    if(r.climate_source)card.append(el('p',roomName(r.climate_source)+' · '+t('climate_linked')));
    if(r.hvac.mode==='temperature')card.append(el('p',thermalSummary(r.hvac.thermal??thermalDefaults(),language)));
    if(r.hvac.mode==='preserve')card.append(el('p',t('preserve_help'),'hint'));
@@ -318,6 +329,7 @@ function currentSnapshot(){
  return snapshot;
 }
 function renderClimateChoice(){
+ const root=$('period-climate'),signature=JSON.stringify([language,currentSnapshot(),data.settings.revision]);if(root.dataset.signature===signature)return;root.dataset.signature=signature;
  renderPeriodClimate({root:$('period-climate'),node:el,lang:()=>language,snapshot:currentSnapshot(),canSave:()=>!dirty&&!saving,onBusy:busy=>{climateSaving=busy;document.querySelectorAll('[data-open-planner]').forEach(b=>b.disabled=busy||opening);},onSaved:()=>refresh(true)});
 }
 function renderCalendar(){
@@ -361,9 +373,10 @@ function renderDates(){
   else if([...s.options].some(o=>o.value==='israel'))s.onchange=()=>observance=s.value;
  }
 }
-function render(){document.documentElement.lang=language;document.documentElement.dir=language==='he'?'rtl':'ltr';$('language').value=language;document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(n.dataset.i18n));renderRooms();renderDates();renderCalendar();renderActivity();syncLabel();if(dirty)status('dirty');else $('status').textContent='';updatePlannerFeedback();}
-async function refresh(manual=false,discard=false){
+function render(){document.documentElement.lang=language;document.documentElement.dir=language==='he'?'rtl':'ltr';$('language').value=language;$('language').disabled=false;document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(n.dataset.i18n));renderRooms();renderDates();renderCalendar();renderActivity();syncLabel();if(dirty)status('dirty');else $('status').textContent='';updatePlannerFeedback();}
+const refresh=refreshGate(async function(manual=false,discard=false){
  if(saving)return;
+ loadNotice($('loading-status'),'refreshing',language);
  try{const next=await api('household'),changedInventory=data&&next.inventory.revision!==data.inventory.revision;
   const staleSaved=data&&next.settings.revision!==data.settings.revision;
   if(!data||discard||!dirty){const iconChanged=data&&JSON.stringify([data.inventory.areas.map(a=>a.icon),data.inventory.entities.map(e=>e.icon)])!==JSON.stringify([next.inventory.areas.map(a=>a.icon),next.inventory.entities.map(e=>e.icon)]);const redraw=!data||discard||changedInventory||staleSaved||iconChanged;if(redraw){draft=structuredClone(next.settings.rooms);labelFilters={...emptyLabelFilters(),...next.settings.label_filters};postShutoff=next.settings.post_shutoff??false;dirty=false;needsReview=false;staleSettings=false;saveError=null;}data=next;if(redraw)render();}
@@ -371,7 +384,8 @@ async function refresh(manual=false,discard=false){
   else {data=next;if(manual){needsReview=false;saveError=null;renderRooms();status('inventory_reviewed');}else if(changedInventory){needsReview=true;status('changed');}}
   offline=false;if(manual)plannerFailure=null;updateAvailability();syncLabel();updateRoomFeedback();updatePlannerFeedback();
  }catch{offline=true;syncLabel();updateRoomFeedback();updatePlannerFeedback();}
-}
+ finally{loadNotice($('loading-status'),offline?'failed':'ready',language,()=>refresh(true));}
+});
 async function save(){if(document.querySelector('#rooms input:invalid')){document.querySelector('#rooms input:invalid').reportValidity();return false;}
  if(needsReview||staleSettings||offline){wizardError(needsReview?'changed':staleSettings?'stale_household':'offline_save');return false;}if(saving)return false;
  saving=true;$('save').disabled=true;const payload=structuredClone(draft);
@@ -438,15 +452,36 @@ async function openPlan(event){
  }catch(e){planFeedback([(catalogs[language][e.message]||climateWords[language][e.message])?e.message:'error']);}
  finally{opening=false;plannerButtons(false);updatePlannerFeedback(!!plannerFailure);}
 }
-async function boot(){try{
- catalogs=await (await fetch('./household-i18n.json?v=planner-blockers-1')).json();language=navigator.language.startsWith('he')?'he':'en';
- data=await api('household');draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;const ids=selectedRooms();if(ids.length){activeRoom=ids.find(id=>setup(draft[id]).status!=='ready');stage=activeRoom?'room':'summary';}const requestedRoom=new URLSearchParams(location.search).get('room');if(requestedRoom&&draft[requestedRoom]){activeRoom=requestedRoom;stage=draft[requestedRoom].enabled?'room':'select';phaseOpen=true;}calendar=await api('calendar');
- try{automatic=await api('upcoming');}catch{automatic={status:'unavailable',error:'calendar_unavailable'};}
- dateValues.candles=calendar.values?.candle_lighting?.value??'';dateValues.end=calendar.values?.end?.value??'';
- const rise=calendar.values?.sunrise?.value;if(rise&&new Date(rise)>new Date(dateValues.candles)&&new Date(rise)<new Date(dateValues.end))dateValues.sunrise=rise;
- $('dates').onchange=renderClimateChoice;$('calendar-refresh').onclick=refreshCalendar;$('manual-calendar').onchange=e=>setManualCalendar(e.target.checked);
- $('language').onchange=()=>{language=$('language').value;render();};$('refresh').onclick=()=>{refresh(true);refreshActivity();};$('discard').onclick=()=>refresh(true,true);$('save').onclick=save;document.querySelectorAll('[data-open-planner]').forEach(b=>b.onclick=openPlan);render();refreshActivity();
- setInterval(()=>{if(!document.hidden){refresh();refreshActivity();}},15000);window.addEventListener('focus',()=>{refresh();refreshActivity();});
- window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
- }catch{$('status').textContent='Unable to load HA household. / לא ניתן לטעון את הבית מ־HA.';}}
+let booting=false,initialized=false;
+async function boot(){
+ if(booting)return;booting=true;
+ language=initialLanguage();
+ loadNotice($('loading-status'),'loading',language);
+ // Start all independent reads together. Only inventory/catalog gate room editing.
+ const calendarJob=api('calendar').catch(()=>({values:{}}));
+ const upcomingJob=api('upcoming').catch(()=>({status:'unavailable',error:'calendar_unavailable'}));
+ const householdJob=api('household');
+ try{
+  const [words,household]=await Promise.all([fetch('./household-i18n.json?v=phase2').then(r=>{if(!r.ok)throw Error();return r.json();}),householdJob]);
+  catalogs=words;data=household;calendar={values:{}};
+  draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;
+  const ids=selectedRooms();if(ids.length){activeRoom=null;stage='overview';}
+  const requestedRoom=new URLSearchParams(location.search).get('room');if(requestedRoom&&draft[requestedRoom]){activeRoom=requestedRoom;stage=draft[requestedRoom].enabled?'room':'select';phaseOpen=true;}
+  $('dates').onchange=renderClimateChoice;$('calendar-refresh').onclick=refreshCalendar;$('manual-calendar').onchange=e=>setManualCalendar(e.target.checked);
+  $('language').onchange=()=>{language=$('language').value;render();};$('refresh').onclick=()=>{refresh(true);refreshActivity(true);};$('discard').onclick=()=>refresh(true,true);$('save').onclick=save;document.querySelectorAll('[data-open-planner]').forEach(b=>b.onclick=openPlan);
+  for(const id of ['plan-top','refresh','save','discard','plan','calendar-refresh'])$(id).disabled=false;
+  render();loadNotice($('loading-status'),'ready',language);refreshActivity(true);
+  if(!initialized){
+   initialized=true;const resume=()=>{if(!document.hidden){refresh();refreshActivity();}};
+   setInterval(resume,15000);window.addEventListener('focus',resume);document.addEventListener('visibilitychange',resume);
+   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+  }
+  const [loadedCalendar,upcoming]=await Promise.all([calendarJob,upcomingJob]);calendar=loadedCalendar;automatic=upcoming;
+  // A late calendar must not replace dates the user is already editing.
+  if(!manualCalendar){dateValues.candles=calendar.values?.candle_lighting?.value??'';dateValues.end=calendar.values?.end?.value??'';
+   const rise=calendar.values?.sunrise?.value;if(rise&&new Date(rise)>new Date(dateValues.candles)&&new Date(rise)<new Date(dateValues.end))dateValues.sunrise=rise;renderDates();}
+  renderCalendar();updatePlannerFeedback();
+ }catch{loadNotice($('loading-status'),'failed',language,boot);}
+ finally{booting=false;}
+}
 boot();

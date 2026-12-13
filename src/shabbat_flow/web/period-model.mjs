@@ -3,10 +3,10 @@ export const PERIOD_DRAFT_KEY='shabbat-flow-draft-v2';
 export function parsePeriodDraft(raw){
   if(!raw)throw new Error('no_draft');
   let value;try{value=JSON.parse(raw);}catch{throw new Error('bad_draft');}
-  if(!value||Array.isArray(value)||Object.keys(value).sort().join(',')!=='config,plan'||
+  if(!value||Array.isArray(value)||!['config,plan','config,plan,preview'].includes(Object.keys(value).sort().join(','))||
      value.config?.schema_version!==2||value.plan?.schema_version!==2||
      !localeMetadata[value.plan.language])throw new Error('bad_draft');
-  return normalizeAwayMeals(value); // Full validation uses the same server compiler before replacement.
+  return normalizeAwayMeals({config:value.config,plan:value.plan}); // Discard exported preview; full validation uses the same server compiler before replacement.
 }
 export function availableProfiles(config,room,purpose){
   return Object.entries(config.profiles).filter(([,p])=>p.room===room&&p.purpose===purpose);
@@ -29,7 +29,7 @@ export function zonedISO(instant,zone){
 }
 export function resolveWindowTime(value,segment,zone){
   if(value.at)return zonedISO(value.at,zone);
-  if(!['candle_lighting','sunrise'].includes(value.anchor))throw new Error('invalid_time');
+  if(!['candle_lighting','sunrise','end'].includes(value.anchor))throw new Error('invalid_time');
   return zonedISO(+new Date(segment[value.anchor])+value.offset_minutes*60000,zone);
 }
 export function dayBounds(plan,segment){

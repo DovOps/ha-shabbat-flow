@@ -1,7 +1,7 @@
 """Explicitly armed temperature windows; never invoked by preview or setup."""
 import asyncio
 from copy import deepcopy
-from datetime import timedelta
+from datetime import datetime, timedelta
 from math import isfinite
 from homeassistant.core import Context
 from .engine.climate_policy import validate_thermal, desired_mode, platform_desired_mode
@@ -11,6 +11,32 @@ from . import platform_control
 
 def finite(value):
     return type(value) in (int, float) and isfinite(value)
+
+
+def reported_transition(state, now):
+    """Mode age, not attribute age; restored/unknown timestamps prove no dwell."""
+    if not state or state.state not in ('off', 'cool', 'heat') or state.attributes.get('restored'):
+        return None
+    stamp = getattr(state, 'last_changed', None)
+    if not isinstance(stamp, datetime) or stamp.tzinfo is None or stamp.utcoffset() is None:
+        return None
+    return stamp if stamp <= now else None
+
+
+def window_transition(state, previous, now):
+    """Credit an observed mode's age without backdating a later saved command."""
+    stamp = reported_transition(state, now)
+    if stamp is None:
+        return now
+    if previous.get('expected') == state.state and previous.get('transition'):
+        try:
+            saved = instant(previous['transition'])
+            if saved > now:
+                return now
+            stamp = max(stamp, saved)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            return now
+    return stamp
 
 
 def unit_of(hass, state):
@@ -78,7 +104,9 @@ def prepare(executor, run, physical, now):
         previous = runtime.copy()
         runtime.update(window=event['id'], next_check=now.isoformat())
         if opened:
-            runtime.update(paused=False, expected=mode, transition=now.isoformat(), managed=mode in ('cool','heat'))
+            runtime.update(paused=False, expected=mode,
+                           transition=window_transition(state, previous, now).isoformat(),
+                           managed=mode in ('cool','heat'))
             # A previous uncertain dispatch is never retried after a window boundary.
             runtime.pop('attempt', None)
             allowed = ('off','unknown','unavailable',device['platform']['mode']) if device.get('platform') else ('off','unknown','unavailable', *(['cool','heat'] if policy['direction']=='auto' else [policy['direction']]))
@@ -101,7 +129,7 @@ def prepare(executor, run, physical, now):
     if now < instant(runtime.get('next_check', now.isoformat())): return None
     runtime['next_check']=(now+timedelta(seconds=60)).isoformat()
     if runtime.get('expected') in ('unknown','unavailable') and mode in ('off','cool','heat'):
-        runtime.update(expected=mode,transition=now.isoformat())
+        runtime.update(expected=mode,transition=window_transition(state, {}, now).isoformat())
     if mode not in ('unknown','unavailable') and mode != runtime.get('expected', mode):
         runtime['paused']=True; remember(runtime, now, 'thermal_override'); return None
     if not opened:
@@ -120,13 +148,23 @@ def prepare(executor, run, physical, now):
             status='thermal_waiting' if desired=='off' else 'thermal_'+desired
             if desired=='off' and mode=='off' and device.get('platform',{}).get('conflict')=='suppress' and desired_mode(policy,mode,**values)!='off':status='platform_suppressed'
             remember(runtime, now, status, **values)
-        elapsed=(now-instant(runtime.get('transition', now.isoformat()))).total_seconds()
+        # A later observed mode transition (including after restart) cannot use
+        # an older persisted timer to bypass the remaining minimum dwell.
+        reported = reported_transition(state, now)
+        transition = instant(runtime.get('transition', now.isoformat()))
+        if reported is not None and reported > transition:
+            transition = reported
+            runtime['transition'] = transition.isoformat()
+        elapsed=(now-transition).total_seconds()
         delay=policy['minimum_off' if mode=='off' else 'minimum_on']*60
         if desired != mode and elapsed < delay:
             remember(runtime, now, 'thermal_delay', until=(instant(runtime['transition'])+timedelta(seconds=delay)).isoformat()); return None
     reason=platform_control.guard(executor,run,physical,desired,now) if desired in ('cool','heat') else None
     if reason:
-        remember(runtime,now,reason);return None
+        remember(runtime,now,reason)
+        if reason in ('platform_busy','platform_stop_pending','platform_settling') and device.get('platform',{}).get('stop_conflicts'):
+            return (run['id'],physical,event['id'],desired,mode,now)
+        return None
     if desired == mode or desired not in ('off','cool','heat'):
         if not opened: remember(runtime, now, status)
         return None

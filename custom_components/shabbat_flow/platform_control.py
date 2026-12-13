@@ -30,7 +30,7 @@ def validate_contract(bundle, physical, device, mapping):
         if policy is not None: raise ValueError('execute_store')
         return
     key, group = expected
-    if not isinstance(policy, dict) or set(policy) != {'id','name','mode','basis','conflict','members'}:
+    if not isinstance(policy, dict) or set(policy) != {'id','name','mode','basis','conflict','members'} | (set(policy) & {'stop_conflicts'}):
         raise ValueError('execute_store')
     if {k:v for k,v in policy.items() if k!='members'} != {'id':key,**resolve_platform(group,bundle['plan']['snapshot'])} or set(policy['members']) != set(group['members']):
         raise ValueError('execute_store')
@@ -52,6 +52,23 @@ def scope(run):
     return result
 
 
+def inspect_members(executor, policy, now):
+    """Read every frozen member before permitting any system operation."""
+    conflicts=[]
+    for physical,target in policy['members'].items():
+        entry=er.async_get(executor.hass).async_get(target['entity_id'])
+        if not entry or entry.disabled_by or entry.id!=target['registry_id'] or entry.platform!=target['platform'] or any(target.get(k)!=v for k,v in executor.target_identity(target).items()):
+            return 'platform_mapping', []
+        state=executor.hass.states.get(target['entity_id'])
+        if state and state.attributes.get('entity_id'):return 'platform_mapping', []
+        if not state or state.attributes.get('restored') or state.state in ('unknown','unavailable'):
+            return 'platform_unavailable', []
+        if not -60 <= (now-getattr(state,'last_reported',state.last_updated)).total_seconds() <= 3600:
+            return 'platform_unavailable', []
+        if state.state not in ('off',policy['mode']):conflicts.append((physical,target,state))
+    return None, conflicts
+
+
 def guard(executor, run, physical, wanted, now):
     """Off never acquires compressor mode. No device or registry writes."""
     if wanted=='off': return None
@@ -61,15 +78,12 @@ def guard(executor, run, physical, wanted, now):
     if device.get('on_suppressed'):return 'platform_suppressed'
     mode=device.get('mode') if wanted=='on' else wanted
     if mode!=policy['mode']:return 'platform_suppressed'
-    for target in policy['members'].values():
-        entry=er.async_get(executor.hass).async_get(target['entity_id'])
-        if not entry or entry.disabled_by or entry.id!=target['registry_id'] or entry.platform!=target['platform'] or any(target.get(k)!=v for k,v in executor.target_identity(target).items()):
-            return 'platform_mapping'
-        state=executor.hass.states.get(target['entity_id'])
-        if state and state.attributes.get('entity_id'):return 'platform_mapping'
-        if not state or state.attributes.get('restored') or state.state in ('unknown','unavailable'):
-            return 'platform_unavailable'
-        if not -60 <= (now-getattr(state,'last_reported',state.last_updated)).total_seconds() <= 3600:
-            return 'platform_unavailable'
-        if state.state not in ('off',policy['mode']):return 'platform_busy'
+    reason,conflicts=inspect_members(executor,policy,now)
+    if reason:return reason
+    if conflicts:return 'platform_busy'
+    if policy.get('stop_conflicts'):
+        from .ownership import instant
+        for attempt in run.get('platform_clearance',{}).get(policy['id'],{}).values():
+            if not attempt.get('confirmed_at'):return 'platform_stop_pending'
+            if (now-instant(attempt['confirmed_at'])).total_seconds()<60:return 'platform_settling'
     return None

@@ -22,6 +22,8 @@ async def test_frozen_projection_draft_independence_admin_and_pdf_staleness(host
     assert data['status']=='armed' and len(data['events'])==len(r['events'])
     assert {v['id'] for v in data['events']}=={v['id'] for v in r['events']}
     assert len(data['devices'])==len(r['included']) and data['devices'][0]['label']
+    assert all('room_id' in d and 'area_type' in d and 'role' in d for d in data['devices'])
+    assert all('category' in d and 'room_id' in d for d in data['coverage'])
     for bad in ('../secret','f'*32):
         assert (await view.post(Request(json.dumps({'op':'visual','id':bad}).encode()))).status==400
     store=hass.data['shabbat_flow']['pdf'];body={'op':'generate','kind':'armed','language':'he','id':r['id']}
@@ -45,3 +47,32 @@ async def test_thermal_suppressed_targets_and_ledger_projection(host,monkeypatch
     data=project(run);assert 'suppressed' in {e['kind'] for e in data['events']}
     assert data['events'][0]['outcome']=='suppressed'
     assert not c
+
+@pytest.mark.asyncio
+async def test_coverage_is_frozen_read_only_and_does_not_add_actions(host,monkeypatch):
+    f=await prepared(host,monkeypatch);hass,x,b,p,e,c,now,report=f;r=await approved(f)
+    run=x.data['runs'][r['id']]
+    # A configured control omitted from this saved run has no invented historical reason.
+    run['bundle']['config']['loads']['omitted_fixture']={'physical_id':'omitted_fixture','label':{'en':'Unused lamp','he':'מנורה לא בשימוש'},'display':{'room':'fixture_room'}}
+    run['bundle']['config']['rooms']['fixture_room']={'en':'Fixture room','he':'חדר הדגמה'}
+    run['excluded'].append('omitted_fixture')
+    before=deepcopy(run);events=deepcopy(run['events'])
+    spy=Mock(side_effect=AssertionError('must not call devices'));monkeypatch.setattr(ServiceRegistry,'async_call',spy)
+    view=project(run);omitted=next(d for d in view['coverage'] if d['id']=='omitted_fixture')
+    assert omitted['included'] is False and omitted['room']['en']=='Fixture room'
+    assert all(d['included'] for d in view['coverage'] if d['id'] in run['included'])
+    assert not any(e['device']=='omitted_fixture' for e in view['events'])
+    b['config']['rooms'].clear();view['coverage'][0]['label']['en']='Changed only in view'
+    assert run==before and run['events']==events
+    assert project(run)['coverage'][0]['label']['en']!='Changed only in view'
+    spy.assert_not_called()
+
+@pytest.mark.asyncio
+async def test_friendly_listing_uses_frozen_labels_without_mutating_run(host,monkeypatch):
+    from custom_components.shabbat_flow.armed_plan import listing
+    f=await prepared(host,monkeypatch);hass,x,b,p,e,c,now,report=f;r=await approved(f)
+    before=deepcopy(x.data);response=listing(x);row=next(v for v in response['runs'] if v['id']==r['id'])
+    assert row['mapping'][p]['name']['en']
+    if row['next_event']:assert row['next_event']['name']==row['mapping'][p]['name']
+    row['mapping'][p]['name']['en']='Only in this response'
+    assert x.data==before and not c

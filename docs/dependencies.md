@@ -123,3 +123,27 @@ Reuses the installed Twilio SMS UI send service, registered Companion App notify
 Reuses the approved private ReportLab/python-bidi renderer, embedded fonts, HA authentication and notification providers. Native HTML/CSS/JavaScript timelines add no runtime package, external resource or third-party design. Household exports remain outside the repository.
 
 0.32.1 On-only nightlights reuse the existing binary command adapter and frozen-view renderer. No new dependency or automation discovery/control is added.
+
+## Feature 031 — Phase 1 UX clarity
+Uses existing native browser controls, browser-local draft storage, authenticated execution APIs and read-only frozen projections. No package, provider, design source or execution adapter is added. Compatibility verification reuses the approved pinned HA/test environments.
+
+## Feature 033 — safe armed-plan replacement
+Owner approved the repository-native journey and local implementation. Uses standard-library asyncio shielding, hashing, UUIDs and existing atomic storage, HA administrator APIs, native browser controls, frozen timeline/PDF renderer and reminder providers. No new package, service, third-party design or actuator adapter. Tests use existing approved environments and fictional device/notification spies only.
+
+0.35.1 summary polish uses existing native HTML details/summary controls and scoped CSS. No new dependency, external design asset, backend API or service call.
+
+Feature 034 uses existing Python standard-library zoneinfo and native datetime-local controls. No new package, service, third-party design or device adapter.
+
+0.36.1 saved-schedule rehearsal reuses the existing authenticated export and rehearsal APIs, native frontend and frozen event records. No new package or provider is introduced.
+
+0.36.4 rehearsal correctness reuses existing storage, native climate.set_hvac_mode and shared-system guards. No new dependency, service API or temperature-control loop.
+
+## Feature 035 — room use and conflict clearance
+Uses existing native climate.set_hvac_mode Off, HA state/registry/context APIs, asyncio locks/timeouts, private atomic execution storage and native browser controls. No new package, provider, service API or third-party design. Clearance never adjusts temperature/fan settings or invokes external automations.
+
+Feature 036 reuses HA registry/state reads, hourly observation, pure Python statistics and the approved ReportLab/python-bidi renderer. No new runtime dependency, external service or device-control API.
+
+## Feature 037 — temporary room usage
+Reuses the standard-library compiler, existing browser controls, approved PDF renderer and HA storage/execution contracts. No new dependency, provider, third-party design, runtime automation or production access. Optional dated assignment metadata is sealed with newly approved runs; legacy runs without assignments retain their existing compilation and seals.
+
+Feature 038 uses native browser controls/CSS, existing timezone utilities, frozen read APIs and the existing Docusaurus site. No new dependency or external service.

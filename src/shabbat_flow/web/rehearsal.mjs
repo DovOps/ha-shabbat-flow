@@ -11,82 +11,143 @@ export function rehearsalSelectionState(entries,canApply,consent){
  return {count:chosen.length,reason,canApply:reason===null};
 }
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-Object.assign(rehearsalWords.en,{walk_title:'Try the schedule, room by room',walk_choose:'1 · Choose a moment and the rooms to visit.',walk_review:'2 · Simulate the changes, then select the devices to test.',walk_apply:'3 · Apply while present, inspect the result, then review restore if needed.',walk_boundary:'This does not arm the schedule. Existing automations stay active. Restoration is separate, never automatic. A/C power tests do not exercise temperature-triggered control.',back_preview:'Back to preview and arm',review_failed:'Could not review this rehearsal. No devices changed.',scenarios_ready:'Scenarios loaded from your preview — no devices changed.'});
-Object.assign(rehearsalWords.he,{walk_title:'נסו את התוכנית, חדר אחר חדר',walk_choose:'1 · בחרו רגע ואת החדרים שתרצו לבדוק.',walk_review:'2 · הדמו את השינויים, ואז בחרו מכשירים לבדיקה.',walk_apply:'3 · החילו בנוכחותכם, בדקו את התוצאה ואז בדקו שחזור לפי הצורך.',walk_boundary:'פעולה זו אינה דורכת את התוכנית. אוטומציות קיימות נשארות פעילות. השחזור נפרד ואינו אוטומטי. בדיקות הפעלה וכיבוי של מזגן אינן בודקות בקרה לפי טמפרטורה.',back_preview:'חזרה לתצוגה ולדריכה',review_failed:'לא ניתן לבדוק את החזרה. לא שונו מכשירים.',scenarios_ready:'התרחישים נטענו מהתצוגה — לא שונו מכשירים.'});
-export function setupRehearsal({root,getBundle,isReady,lang,onPreview=null}){
- root.hidden=false;root.replaceChildren();let info=null,frozen=null,identity=null,loadGeneration=0;
- const t=k=>rehearsalWords[lang()][k]??executionWords[lang()][k]??k;
- const stamp=(v,zone)=>new Intl.DateTimeFormat(lang(),{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
+Object.assign(rehearsalWords.en,{walk_title:'Try the schedule, room by room',walk_choose:'1 · Choose a moment and the rooms to visit.',walk_review:'2 · Simulate the changes, then select the devices to test.',walk_apply:'3 · Apply while present, inspect the result, then review restore if needed.',walk_boundary:'This does not arm the schedule. Existing automations stay active. Restoration is separate, never automatic. A/C power tests do not exercise temperature-triggered control.',back_preview:'Return to draft',review_failed:'Could not review this rehearsal. No devices changed.',scenarios_ready:'Scenarios loaded from your preview — no devices changed.'});
+Object.assign(rehearsalWords.he,{walk_title:'נסו את התוכנית, חדר אחר חדר',walk_choose:'1 · בחרו רגע ואת החדרים שתרצו לבדוק.',walk_review:'2 · הדמו את השינויים, ואז בחרו מכשירים לבדיקה.',walk_apply:'3 · החילו בנוכחותכם, בדקו את התוצאה ואז בדקו שחזור לפי הצורך.',walk_boundary:'פעולה זו אינה דורכת את התוכנית. אוטומציות קיימות נשארות פעילות. השחזור נפרד ואינו אוטומטי. בדיקות הפעלה וכיבוי של מזגן אינן בודקות בקרה לפי טמפרטורה.',back_preview:'חזרה לטיוטה',review_failed:'לא ניתן לבדוק את החזרה. לא שונו מכשירים.',scenarios_ready:'התרחישים נטענו מהתצוגה — לא שונו מכשירים.'});
+Object.assign(rehearsalWords.en,{
+ back_saved:'Return to armed plan',saved_ready:'Saved schedule loaded — no devices changed.',saved_load:'Reload moments from this saved schedule',rehearsal_saved_excluded:'Not included in this saved schedule — left unchanged.',result_title:'Check the result',result_confirmed:'Confirmed',result_already:'Already correct',result_skipped:'Skipped / not selected',result_unconfirmed:'Unconfirmed / pending',title:'Try a moment from your schedule',moment:'Set rooms as of this time',transition:'Only actions scheduled at this time',
+ target_time:'Target date and time',target_help:'Use the plan timezone shown here, not your phone’s timezone. Choose another time and preview again to try the next state. This never changes the real clock.',
+ moment_help:'Use each selected device’s last planned state at or before this time. Devices without a known planned state stay untouched. This tests power states, not temperature-triggered control.',
+ transition_help:'Use only actions scheduled at the selected changeover. Other devices stay untouched.',
+ simulate:'Preview this test',restore:'Review restoration',no_transition:'No actions are scheduled at this changeover in your selected rooms. Nothing will change.',try_moment:'Switch to whole-moment preview',
+ preview_boundary:'Preview only — no devices changed. Select the devices you want to test below.',
+ rehearsal_moment:'Choose a valid date and time within this plan. Ambiguous or missing daylight-saving times cannot be used; choose a scheduled changeover or another time.',
+ walk_choose:'1 · Choose a target time and rooms, or a scheduled changeover.',walk_review:'2 · Preview the room states and select devices.',walk_apply:'3 · Apply selected changes while present, then check results. Review restoration separately.'
+});
+Object.assign(rehearsalWords.he,{
+ back_saved:'חזרה לתוכנית הדרוכה',saved_ready:'התוכנית השמורה נטענה — לא שונו מכשירים.',saved_load:'טעינת הרגעים מהתוכנית השמורה מחדש',rehearsal_saved_excluded:'לא נכלל בתוכנית השמורה — נשאר ללא שינוי.',result_title:'בדקו את התוצאה',result_confirmed:'אומת',result_already:'כבר במצב המתאים',result_skipped:'דולג / לא נבחר',result_unconfirmed:'לא אומת / בהמתנה',title:'נסו רגע מתוך התוכנית',moment:'הכנת החדרים למצב בשעה זו',transition:'רק פעולות שתוזמנו למעבר זה',
+ target_time:'תאריך ושעת יעד',target_help:'השתמשו באזור הזמן של התוכנית המוצג כאן, ולא של הטלפון. בחרו שעה אחרת ובדקו שוב כדי לנסות את המצב הבא. השעון האמיתי אינו משתנה.',
+ moment_help:'משתמשים במצב המתוכנן האחרון של כל מכשיר שנבחר עד לשעה זו. מכשירים ללא מצב מתוכנן ידוע נשארים ללא שינוי. נבדקת הפעלה וכיבוי, ולא בקרה לפי טמפרטורה.',
+ transition_help:'משתמשים רק בפעולות שתוזמנו למעבר שנבחר. יתר המכשירים נשארים ללא שינוי.',
+ simulate:'תצוגה מקדימה של הבדיקה',restore:'בדיקת שחזור',no_transition:'אין פעולות מתוזמנות במעבר הזה בחדרים שבחרתם. דבר לא ישתנה.',try_moment:'מעבר לתצוגת המצב ברגע זה',
+ preview_boundary:'תצוגה בלבד — לא שונו מכשירים. בחרו למטה את המכשירים שברצונכם לבדוק.',
+ rehearsal_moment:'בחרו תאריך ושעה תקינים בתוך תקופת התוכנית. שעה כפולה או חסרה במעבר שעון אינה נתמכת; בחרו רגע מתוזמן או שעה אחרת.',
+ walk_choose:'1 · בחרו שעת יעד וחדרים, או מעבר מתוזמן.',walk_review:'2 · בדקו את מצבי החדרים ובחרו מכשירים.',walk_apply:'3 · החילו שינויים נבחרים בנוכחותכם ובדקו תוצאות. בדקו שחזור בנפרד.'
+});
+Object.assign(rehearsalWords.en,{
+ policy_scheduled:'Use saved schedule’s A/C mode',scheduled_help:'Use the saved Heating/Cooling direction while preserving the reviewed thermostat target and fan settings. Fans keep their reviewed settings. This tests power and mode only; it does not simulate temperature-triggered cycling. Turn off any units using the opposite mode on the shared system, then preview again.',
+ shared_mode:'Saved shared-system direction',rehearsal_saved_mode_required:'Open rehearsal from an armed saved schedule to use its A/C mode.',rehearsal_saved_mode_unknown:'This saved schedule has no fixed A/C direction for this device. Choose current/captured settings for this power test.',
+ platform_busy:'A unit on this shared system is running in another mode. Turn it off in Home Assistant, then preview again. No other unit will be changed by this test.',platform_unavailable:'A shared-system unit is unavailable or its state is stale. Resolve it and preview again.',platform_mapping:'Shared-system device mapping changed. Review the saved schedule and House setup.',platform_suppressed:'This action conflicts with the saved shared-system direction and cannot be included.',
+ tested_at:'Test performed',feedback_saved:'Feedback saved',feedback_unsaved:'Unsaved feedback',feedback_failed:'Feedback could not be saved. Your text is still here; try again.'
+});
+Object.assign(rehearsalWords.he,{
+ policy_scheduled:'שימוש במצב המיזוג של התוכנית השמורה',scheduled_help:'שימוש בכיוון החימום או הקירור השמור, תוך שימור טמפרטורת היעד והגדרות המאוורר שנבדקו. מאווררים שומרים על הגדרותיהם שנבדקו. זו בדיקת הפעלה ומצב בלבד, ללא הדמיית מחזורי בקרה לפי טמפרטורה. כבו יחידות שפועלות במצב ההפוך במערכת המשותפת ואז בדקו שוב.',
+ shared_mode:'כיוון המערכת המשותפת השמור',rehearsal_saved_mode_required:'פתחו חזרה מתוך תוכנית שמורה ודרוכה כדי להשתמש במצב המיזוג שלה.',rehearsal_saved_mode_unknown:'בתוכנית השמורה אין כיוון מיזוג קבוע למכשיר הזה. בחרו בשימור הגדרות נוכחיות או שמורות לבדיקת ההפעלה.',
+ platform_busy:'יחידה במערכת המשותפת פועלת במצב אחר. כבו אותה ב־Home Assistant ואז בדקו שוב. הבדיקה לא תשנה יחידות אחרות.',platform_unavailable:'יחידה במערכת המשותפת אינה זמינה או שמצבה אינו עדכני. טפלו בכך ובדקו שוב.',platform_mapping:'שיוך מכשיר במערכת המשותפת השתנה. בדקו את התוכנית השמורה ואת הגדרות הבית.',platform_suppressed:'הפעולה סותרת את הכיוון השמור של המערכת המשותפת ולא ניתן לכלול אותה.',
+ tested_at:'מועד ביצוע הבדיקה',feedback_saved:'המשוב נשמר',feedback_unsaved:'משוב שלא נשמר',feedback_failed:'לא ניתן לשמור את המשוב. הטקסט עדיין כאן; נסו שוב.'
+});
+export function rehearsalOutcomes(record){
+ const counts={confirmed:0,already:0,skipped:(record.excluded??[]).length,unconfirmed:0};
+ for(const id of record.included??[]){const rows=Object.values(record.ledger??{}).filter(r=>r.physical_id===id),last=rows.at(-1);counts[last?.status==='confirmed'?'confirmed':last?.status==='already_correct'?'already':last?.status==='not_dispatched'||(!last&&record.blocked?.[id])?'skipped':'unconfirmed']++;}return counts;
+}
+export function rehearsalWallTime(at,zone){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(at));
+ const p=Object.fromEntries(parts.map(v=>[v.type,v.value]));return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+export function setupRehearsal({root,getBundle,isReady,lang,onPreview=null,resume=null,sourceRun=null}){
+ root.hidden=false;root.classList?.add('rehearsal-panel');root.replaceChildren();let info=resume?.info??null,frozen=resume?.frozen??null,identity=resume?.identity??null,loadGeneration=0,reviewGeneration=0,preferredDevices=resume?.preferredDevices??[],reviewed=null,choiceState=()=>null,reviewSelection=()=>null,switchToMoment=()=>{};
+ const identityOf=value=>{const copy=structuredClone(value);if(copy.plan)delete copy.plan.language;return JSON.stringify(copy);};
+ const t=k=>rehearsalWords[lang()][sourceRun&&k==='back_preview'?'back_saved':sourceRun&&k==='scenarios_ready'?'saved_ready':sourceRun&&k==='load'?'saved_load':k]??executionWords[lang()][k]??k;
+ const stamp=(v,zone)=>new Intl.DateTimeFormat(lang(),{timeZone:/[zZ]|[+-]\d\d:\d\d$/.test(v)?zone:'UTC',dateStyle:'medium',timeStyle:'short'}).format(new Date(/[zZ]|[+-]\d\d:\d\d$/.test(v)?v:v+'Z'));
  const label=v=>typeof v==='object'?(v[lang()]??v.en):v;
  const api=async body=>{const r=await request('/api/v2/rehearsal',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined),v=await r.json();if(!r.ok||v.error)throw Error(v.error??'rehearsal_invalid');return v;};
  const status=el('p'),choices=el('div'),review=el('div'),history=el('div');status.setAttribute('role','status');status.tabIndex=-1;review.tabIndex=-1;
  const button=(key,fn)=>{const b=el('button',t(key));b.type='button';b.onclick=async()=>{b.disabled=true;status.textContent=t('busy');try{await fn();status.textContent=t(key==='simulate'?'ready':'saved');status.className='';if(key==='simulate'){review.focus({preventScroll:true});review.scrollIntoView({block:'start'});}}catch(e){status.textContent=(key==='simulate'?t('review_failed')+' ':'')+t(e.message);status.className='error';status.focus({preventScroll:true});status.scrollIntoView({block:'center'});}finally{b.disabled=false;}};return b;};
  const check=text=>{const box=el('label',undefined,'toggle'),input=el('input');input.type='checkbox';box.append(input,el('span',text));return {box,input};};
  const exportJSON=r=>{const u=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'})),a=el('a');a.href=u;a.download='shabbat-flow-rehearsal.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
- const same=()=>{if(!isReady()||JSON.stringify(getBundle())!==identity)throw Error('changed');};
+ const same=()=>{if(!isReady()||identityOf(getBundle())!==identity)throw Error('changed');};
  async function showReview(report,bundle,restore=false){
+  reviewed={report,bundle,restore};
   review.replaceChildren(el('h3',t(restore?'restore':'simulate')),el('p',`${t('snapshot')}: ${report.snapshot_hash}`,'hint'),el('p',`${stamp(report.selection.at,report.timezone)} · ${report.timezone}`),el('p',t('review_expiry'),'hint'));
+  if(!restore)review.append(el('p',t('preview_boundary'),'hint'));
+  if(!restore&&report.selection.mode==='transition'&&!report.rows.some(r=>r.event)){review.append(el('p',t('no_transition')),button('try_moment',switchToMoment));}
   if(!report.can_apply)review.append(el('p',t('rehearsal_observance'),'error'));
   if(restore)review.append(el('p',t('restore_help')));
   if(report.related_areas.length)review.append(el('p',t('related')+': '+report.related_areas.map(a=>label(report.areas[a])).join(', ')));
-  const selected=new Map(),toolbar=el('div'),eligible=el('div'),excluded=el('details'),excludedSummary=el('summary'),selectionStatus=el('p'),requirements=el('p');
+  const rememberDevices=()=>{if(!restore)preferredDevices=[...selected].filter(([,v])=>v.choice.checked).map(([id])=>id);};
+  const selected=new Map(),toolbar=el('div'),eligible=el('div'),selectionStatus=el('p'),requirements=el('p');
   selectionStatus.setAttribute('role','status');requirements.setAttribute('role','status');
-  excluded.append(excludedSummary);review.append(toolbar,selectionStatus,eligible,excluded);
-  let excludedCount=0;
-  const updateSelection=()=>{const state=rehearsalSelectionState(selected.values(),report.can_apply,consent.input.checked);selectionStatus.textContent=t('selected_devices')+': '+state.count;requirements.textContent=state.reason?t(state.reason):'';apply.disabled=!state.canApply;};
+  review.append(toolbar,selectionStatus,eligible);
+  let excludedCount=0;const roomGroups=new Map();
+  const roomFor=r=>{const key=r.areas.find(a=>report.selection.areas.includes(a))??r.areas[0];if(!roomGroups.has(key)){const group=el('section',undefined,'rehearsal-room');group.append(el('h4',label(report.areas[key])??key));eligible.append(group);roomGroups.set(key,group);}return roomGroups.get(key);};
+  const updateSelection=()=>{const state=rehearsalSelectionState(selected.values(),report.can_apply,consent.input.checked);selectionStatus.textContent=t('selected_devices')+': '+state.count+' · '+t('excluded_devices')+': '+excludedCount;requirements.textContent=state.reason?t(state.reason):'';apply.disabled=!state.canApply;};
   for(const r of report.rows){const row=el('div',undefined,'card'),choice=check(label(r.name)+' · '+(r.entity_id??r.physical_id));choice.input.disabled=!!r.reasons.length||!report.can_apply;choice.box.prepend(itemIcon(r.entity_id,'mdi:lightbulb-outline'));row.append(choice.box,el('small',r.areas.map(a=>label(report.areas[a])).join(', ')));
    const wanted=r.event?.action?.state??r.event?.action?.mode;
    row.append(el('p',`${t('before')}: ${t(r.before.state)} → ${t('wanted')}: ${wanted?t(wanted):t('unknown')}`));
    if(r.contract?.policy==='remembered')row.append(el('p',t('remembered_help'),'hint'));
    else if(r.contract&&['climate','fan'].includes(r.contract.domain)){
-    row.append(el('p',t('preserve'),'hint'),el('p',t('settings')+': '+(r.contract.mode?t('setting_mode')+' '+r.contract.mode+' · ':'')+Object.entries(r.contract.settings).map(([k,v])=>t(k)+': '+v).join(' · ')),el('small',r.contract.baseline_at?t('baseline')+' '+stamp(r.contract.baseline_at,report.timezone):t('live')));
+    row.append(el('p',t(r.contract.policy==='scheduled'?'scheduled_help':'preserve'),'hint'),el('p',t('settings')+': '+(r.contract.mode?t('setting_mode')+' '+t(r.contract.mode)+' · ':'')+Object.entries(r.contract.settings).map(([k,v])=>t(k)+': '+v).join(' · ')),el('small',r.contract.baseline_at?t('baseline')+' '+stamp(r.contract.baseline_at,report.timezone):t('live')));
+    if(r.contract.platform)row.append(el('p',t('shared_mode')+': '+t(r.contract.platform.mode),'hint'));
    }
    if(r.capture_available||r.reasons.includes('rehearsal_capture_on')){
     row.append(el('p',t('capture_help'),'hint'));const capture=button('capture',async()=>{if(!restore)same();await api({op:'capture',bundle,physical_id:r.physical_id});const fresh=await api(restore?{op:'restore_review',id:report.restore_of}:{op:'review',bundle,selection:report.selection});await showReview(fresh,bundle,restore);});capture.disabled=!r.capture_available;row.append(capture);
    }
    if(r.event)row.append(el('small',`${t('source')}: ${stamp(r.event.utc,report.timezone)}`));
    for(const reason of r.reasons)row.append(el('p',t(reason),'hint'));
+   for(const information of r.information??[])row.append(el('p',t(information),'hint'));
    if(r.writers.length)row.append(el('p',t('same_device_warning')+' '+(r.writer_names??r.writers).join(', '),'hint'));
-   choice.input.onchange=updateSelection;
-   if(choice.input.disabled){excluded.append(row);excludedCount++;}else eligible.append(row);
+   choice.input.onchange=()=>{rememberDevices();updateSelection();};
+   choice.input.checked=!restore&&preferredDevices.includes(r.physical_id)&&!choice.input.disabled;
+   if(choice.input.disabled)excludedCount++;roomFor(r).append(row);
    selected.set(r.physical_id,{choice:choice.input});
   }
   const consent=check(t('confirm')),requestId=crypto.randomUUID();const apply=button(restore?'restore_apply':'apply',async()=>{
    if(!restore)same();const state=rehearsalSelectionState(selected.values(),report.can_apply,consent.input.checked);if(!state.canApply)throw Error(state.reason);
    const included=[],qualifications={},attestations={};for(const [p,v]of selected)if(v.choice.checked&&!v.choice.disabled){included.push(p);}
-   await api({op:'apply',payload:{bundle,selection:report.selection,review_digest:report.review_digest,reviewed_at:report.reviewed_at,included,qualifications,attestations,request_id:requestId,confirm:true,restore_of:report.restore_of}});review.replaceChildren();await refresh();
+   await api({op:'apply',payload:{bundle,selection:report.selection,review_digest:report.review_digest,reviewed_at:report.reviewed_at,included,qualifications,attestations,request_id:requestId,confirm:true,restore_of:report.restore_of}});reviewed=null;review.replaceChildren();await refresh();
   });const applyClick=apply.onclick;apply.onclick=async()=>{await applyClick();updateSelection();};apply.disabled=true;consent.input.onchange=updateSelection;
-  for(const [key,checked]of [['select_eligible',true],['clear_devices',false]]){const b=el('button',t(key));b.type='button';b.onclick=()=>{for(const v of selected.values()){v.choice.checked=checked&&!v.choice.disabled;}updateSelection();};toolbar.append(b);}
-  excludedSummary.textContent=t('excluded_devices')+' ('+excludedCount+')';excluded.hidden=excludedCount===0;
-  review.append(el('p',t('supervised_help'),'hint'),consent.box,requirements,apply);updateSelection();
+  for(const [key,checked]of [['select_eligible',true],['clear_devices',false]]){const b=el('button',t(key));b.type='button';b.onclick=()=>{for(const v of selected.values()){v.choice.checked=checked&&!v.choice.disabled;}rememberDevices();updateSelection();};toolbar.append(b);}
+  review.append(el('p',t('supervised_help'),'hint'),consent.box,requirements,apply);if(resume?.selection){for(const [id,v]of selected)v.choice.checked=resume.selection.ids.includes(id)&&!v.choice.disabled;consent.input.checked=resume.selection.consent;resume.selection=null;}reviewSelection=()=>({ids:[...selected].filter(([,v])=>v.choice.checked).map(([id])=>id),consent:consent.input.checked});updateSelection();
  }
  async function refresh(){
   const data=await api();history.replaceChildren(el('h3',t('history')),el('p',t('retention'),'hint'));if(!data.runs.length)history.append(el('p',t('empty')));
-  for(const r of data.runs.toReversed()){const card=el('div',undefined,'card');card.append(el('h4',t(r.kind==='restore'?'restore_kind':'rehearsal')+' · '+t(r.status)),el('p',stamp(r.start,r.timezone)),el('small',r.snapshot_hash));
-   card.append(button('open',async()=>{const record=await api({op:'export',id:r.id});detail.replaceChildren(renderExecutionEvidence({execution:record},lang()));for(const p of record.included)detail.append(el('p',`${record.mapping[p].entity_id}: ${t('before')} ${t(record.before[p].state)}`));}),button('export',async()=>exportJSON(await api({op:'export',id:r.id}))));
+  for(const r of data.runs.toReversed()){const card=el('div',undefined,'card');card.append(el('h4',t(r.kind==='restore'?'restore_kind':'rehearsal')+' · '+t(r.status)),el('p',t('tested_at')+': '+stamp(r.start,r.timezone)),el('small',r.snapshot_hash));
+   if(r.selection?.at)card.append(el('p',t('target_time')+': '+stamp(r.selection.at,r.timezone)));
+   card.append(button('open',async()=>{const record=await api({op:'export',id:r.id});const summary=el('section');summary.append(el('h4',t('result_title')));for(const [key,count]of Object.entries(rehearsalOutcomes(record)))summary.append(el('p',t('result_'+key)+': '+count));detail.replaceChildren(summary,renderExecutionEvidence({execution:record},lang()));for(const p of record.included)detail.append(el('p',`${record.mapping[p].entity_id}: ${t('before')} ${t(record.before[p].state)}`));}),button('export',async()=>exportJSON(await api({op:'export',id:r.id}))));
    if(r.status==='running')card.append(button('stop',async()=>{await api({op:'stop',id:r.id,revision:r.revision});await refresh();}));
    else if(r.kind==='rehearsal')card.append(button('restore',async()=>{const record=await api({op:'export',id:r.id}),report=await api({op:'restore_review',id:r.id});await showReview(report,record.bundle,true);review.scrollIntoView({block:'start'});}));
-   const detail=el('div'),feedback=el('textarea');feedback.maxLength=2000;feedback.value=r.feedback??'';feedback.setAttribute('aria-label',t('feedback'));card.append(detail,el('p',t('feedback')),feedback,button('save',async()=>{await api({op:'feedback',id:r.id,value:feedback.value});}));history.append(card);
+   const detail=el('div'),feedback=el('textarea'),feedbackStatus=el('p');feedbackStatus.setAttribute('role','status');feedback.maxLength=2000;feedback.value=r.feedback??'';feedback.setAttribute('aria-label',t('feedback'));feedbackStatus.textContent=feedback.value?t('feedback_saved'):'';feedback.oninput=()=>{feedbackStatus.textContent=t('feedback_unsaved');};card.append(detail,el('p',t('feedback')),feedback,button('save',async()=>{const value=feedback.value;feedbackStatus.textContent=t('busy');try{await api({op:'feedback',id:r.id,value});feedbackStatus.textContent=t(feedback.value===value?'feedback_saved':'feedback_unsaved');}catch(e){feedbackStatus.textContent=t('feedback_failed');throw e;}}),feedbackStatus);history.append(card);
   }
  }
+ function clearReview(){reviewGeneration++;reviewed=null;reviewSelection=()=>null;review.replaceChildren();}
  function showChoices(){
-  choices.replaceChildren();review.replaceChildren();const moment=el('select'),mode=el('select'),policy=el('select'),selected=new Set();
+  choices.replaceChildren();clearReview();const moment=el('select'),mode=el('select'),policy=el('select'),target=el('input'),selected=new Set();target.type='datetime-local';target.step='60';target.dir='ltr';
   for(const m of info.moments){const option=el('option',`${stamp(m.at,info.timezone)} · ${m.kinds.map(k=>t(k==='transition'?'transition_hint':k)).join(' / ')}`);option.value=m.at;moment.append(option);}
-  for(const k of ['transition','moment']){const option=el('option',t(k));option.value=k;mode.append(option);}
-  for(const k of ['preserve','remembered']){const option=el('option',t('policy_'+k));option.value=k;policy.append(option);}
-  for(const [key,input]of [['scenario',moment],['mode',mode],['settings_policy',policy]]){const l=el('label',t(key),'field');l.append(input);choices.append(l);input.onchange=()=>review.replaceChildren();}
-  choices.append(el('p',t('remembered_help'),'hint'));
-  choices.append(el('p',t('moment_help'),'hint'),el('h3',t('areas')),el('p',t('scope'),'hint'));
-  const checks=[];for(const [id,name]of Object.entries(info.areas)){const c=check(label(name));c.input.onchange=()=>{if(c.input.checked)selected.add(id);else selected.delete(id);review.replaceChildren();};checks.push(c.input);c.input.value=id;choices.append(c.box);}
-  choices.append(button('all',()=>{for(const c of checks){c.checked=true;selected.add(c.value);}review.replaceChildren();}),button('clear',()=>{for(const c of checks)c.checked=false;selected.clear();review.replaceChildren();}),button('simulate',async()=>{same();const report=await api({op:'review',bundle:frozen,selection:{at:moment.value,mode:mode.value,areas:[...selected],settings_policy:policy.value}});await showReview(report,frozen);}));
+  for(const k of ['moment','transition']){const option=el('option',t(k));option.value=k;mode.append(option);}
+  for(const k of ['preserve',...(sourceRun?['scheduled']:[]),'remembered']){const option=el('option',t('policy_'+k));option.value=k;policy.append(option);}
+  mode.value='moment';policy.value='preserve';moment.value=info.moments[0]?.at??'';target.value=moment.value?rehearsalWallTime(moment.value,info.timezone):'';
+  if(info.start)target.min=rehearsalWallTime(info.start,info.timezone);if(info.end)target.max=rehearsalWallTime(info.end,info.timezone);
+  for(const [key,input]of [['scenario',moment],['mode',mode],['settings_policy',policy]]){const l=el('label',t(key),'field');l.append(input);choices.append(l);input.onchange=()=>clearReview();}
+  const policyHelpKey=()=>policy.value==='scheduled'?'scheduled_help':policy.value==='remembered'?'remembered_help':'preserve';
+  const policyHelp=el('p',t('preserve'),'hint');policy.onchange=()=>{clearReview();policyHelp.textContent=t(policyHelpKey());};choices.append(policyHelp);
+  const targetLabel=el('label',t('target_time')+' · '+info.timezone,'field');targetLabel.append(target);const modeHelp=el('p',undefined,'hint');
+  const updateMode=()=>{targetLabel.hidden=mode.value!=='moment';modeHelp.textContent=t(mode.value==='moment'?'moment_help':'transition_help');};
+  mode.onchange=()=>{clearReview();updateMode();};target.oninput=()=>clearReview();moment.onchange=()=>{clearReview();target.value=rehearsalWallTime(moment.value,info.timezone);};
+  switchToMoment=()=>{mode.value='moment';clearReview();updateMode();target.focus();};
+  choices.append(targetLabel,el('p',t('target_help'),'hint'),modeHelp,el('h3',t('areas')),el('p',t('scope'),'hint'));
+  const checks=[];for(const [id,name]of Object.entries(info.areas)){const c=check(label(name));c.input.onchange=()=>{if(c.input.checked)selected.add(id);else selected.delete(id);clearReview();};checks.push(c.input);c.input.value=id;choices.append(c.box);}
+  if(resume?.scope){moment.value=resume.scope.scenario??resume.scope.at;mode.value=resume.scope.mode;target.value=resume.scope.target??resume.scope.at;policy.value=resume.scope.settings_policy;for(const c of checks){c.checked=resume.scope.areas.includes(c.value);if(c.checked)selected.add(c.value);}policyHelp.textContent=t(policyHelpKey());}
+  updateMode();
+  choiceState=()=>({at:mode.value==='moment'?target.value:moment.value,scenario:moment.value,target:target.value,mode:mode.value,settings_policy:policy.value,areas:[...selected]});
+  choices.append(button('all',()=>{for(const c of checks){c.checked=true;selected.add(c.value);}clearReview();}),button('clear',()=>{for(const c of checks)c.checked=false;selected.clear();clearReview();}),button('simulate',async()=>{same();clearReview();const ticket=reviewGeneration;const report=await api({op:'review',bundle:frozen,selection:{at:mode.value==='moment'?target.value:moment.value,mode:mode.value,areas:[...selected],settings_policy:policy.value,...(sourceRun?{source_run:sourceRun}:{})}});same();if(ticket!==reviewGeneration)throw Error('changed');await showReview(report,frozen);}));
  }
  async function loadScenarios(reuse=false){
   if(!isReady())throw Error('rehearsal_incomplete');
-  const candidate=structuredClone(getBundle()),candidateIdentity=JSON.stringify(candidate);
+  const candidate=structuredClone(getBundle()),candidateIdentity=identityOf(candidate);
   if(reuse&&info&&identity===candidateIdentity)return;
+  if(identity&&identity!==candidateIdentity){resume=null;preferredDevices=[];}
   const token=++loadGeneration;info=null;identity=null;choices.replaceChildren();review.replaceChildren();
-  const next=await api({op:'catalog',bundle:candidate});
-  if(token!==loadGeneration||!isReady()||candidateIdentity!==JSON.stringify(getBundle()))throw Error('changed');
+  const next=await api({op:'catalog',bundle:candidate,...(sourceRun?{source_run:sourceRun}:{})});
+  if(token!==loadGeneration||!isReady()||candidateIdentity!==identityOf(getBundle()))throw Error('changed');
   frozen=candidate;identity=candidateIdentity;info=next;showChoices();
  }
  if(onPreview){
@@ -98,5 +159,6 @@ export function setupRehearsal({root,getBundle,isReady,lang,onPreview=null}){
  root.append(button('load',()=>loadScenarios()),button('refresh',refresh),status,choices,review,history);
  if(onPreview)root.append(button('back_preview',onPreview));
  refresh().catch(e=>{status.textContent=t(e.message);status.className='error';});
- return {open:async()=>{status.textContent=t('busy');try{await loadScenarios(true);status.textContent=t('scenarios_ready');status.className='';}catch(e){status.textContent=t(e.message);status.className='error';}}};
+ if(info){showChoices();if(resume?.reviewed)showReview(resume.reviewed.report,resume.reviewed.bundle,resume.reviewed.restore);}
+ return {localize:()=>setupRehearsal({root,getBundle,isReady,lang,onPreview,sourceRun,resume:{info,frozen,identity,preferredDevices,scope:choiceState(),reviewed,selection:reviewSelection()}}),open:async(context=null)=>{status.textContent=t('busy');try{await loadScenarios(true);if(context){const target=rehearsalWallTime(context.at,info.timezone),areas=(context.areas??[]).filter(id=>Object.hasOwn(info.areas,id));if(!Number.isFinite(Date.parse(context.at))||!areas.length)throw Error('rehearsal_invalid');resume={scope:{at:target,target,scenario:info.moments?.[0]?.at,mode:'moment',settings_policy:'preserve',areas}};preferredDevices=[];reviewed=null;review.replaceChildren();showChoices();}status.textContent=t('scenarios_ready');status.className='';}catch(e){status.textContent=t(e.message);status.className='error';}}};
 }

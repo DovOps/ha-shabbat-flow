@@ -1,3 +1,4 @@
+import {platformWords} from './outdoor-climate.mjs';
 import {request} from './transport.mjs';
 export const climateSettingsWords={
  en:{title:'A/C system settings',help:'Define physical outdoor systems once for the house. Choose this Shabbat’s direction on House setup. Existing drafts change only when you apply these settings in Plan. Armed schedules keep their frozen settings. No devices change here.',enabled:'Use saved A/C system setup',scope:'Outdoor-system arrangement',one_system:'All mapped A/Cs share one outdoor system',per_plan:'Configure outdoor groups in each plan',direction:'Temperature control direction',cool:'Cooling only',heat:'Heating only',auto:'Dynamic heating / cooling',conflict:'Scheduled requests in the opposite direction',align:'Use the selected system direction',suppress:'Skip conflicting requests',shared:'One shared system uses one fixed direction for the entire armed period. Each room keeps its own thermostat target, thresholds and timing. Includes mapped units left unchanged; unmapped units are not covered.',independent:'Dynamic is for independent units. Saved outdoor groups restrict their members to that group’s fixed direction. This default changes temperature policies; scheduled On/Off uses the plan’s outdoor policy or remembered mode.',save:'Save A/C settings',saved:'A/C settings saved. Existing drafts and armed schedules are unchanged.',error:'Unable to save or load A/C settings. Refresh Settings and try again.',stale:'Settings changed elsewhere. Refresh Settings before saving.',apply:'Apply A/C settings to this plan',apply_help:'Uses the saved direction for these dates when available, otherwise the instance default. Physical outdoor groups come from Settings; the one-system option includes all mapped A/Cs. Timing, lighting, room behavior and thresholds stay unchanged. Preview again afterward.',missing:'No instance A/C defaults are saved. Configure them in Settings first.',changed:'The draft changed while settings were loading. Apply again to your latest draft.',applied:'A/C settings applied to this draft. Generate Preview to review them.',settings:'Open A/C settings',effective:'Direction governed by shared outdoor system',loading:'Loading A/C settings…'},
@@ -21,7 +22,7 @@ export function renderSystemMembership({root,node,t,draft,units,render}){
 async function api(body){const r=await request('/api/v2/climate_settings',body?{method:'POST',body:JSON.stringify(body)}:undefined);const data=await r.json();if(!r.ok)throw Error(data.error??'invalid_request');return data;}
 export function directionOptions(scope){return scope==='one_system'?['cool','heat']:['cool','heat','auto'];}
 export async function setupClimateSettings({root,node,lang,send=api}){
- const t=k=>climateSettingsWords[lang()][k];root.replaceChildren(node('p',t('loading')));
+ const t=k=>climateSettingsWords[lang()][k]??platformWords[lang()][k];root.replaceChildren(node('p',t('loading')));
  let saved;
  try{saved=await send();}catch{root.replaceChildren(node('p',t('error'),'error'));return;}
  let enabled=saved.defaults!==null,draft=structuredClone(saved.defaults??{scope:'groups',direction:'cool',conflict:'align',systems:{}});
@@ -35,6 +36,7 @@ export async function setupClimateSettings({root,node,lang,send=api}){
    if(draft.scope==='groups')renderSystemMembership({root,node,t,draft,units:saved.units??[],render});
    choose('direction',draft.direction,directionOptions(draft.scope==='one_system'||Object.keys(draft.systems??{}).length?'one_system':'per_plan'),v=>draft.direction=v);
    if(draft.scope==='one_system'||Object.keys(draft.systems??{}).length)choose('conflict',draft.conflict,['align','suppress'],v=>draft.conflict=v);
+   if(draft.scope==='one_system'||Object.keys(draft.systems??{}).length){const label=node('label',undefined,'toggle'),check=node('input');check.type='checkbox';check.checked=!!draft.stop_conflicts;check.onchange=()=>draft.stop_conflicts=check.checked;label.append(check,node('span',t('platform_stop_conflicts')));root.append(label,node('p',t('platform_clearance_help'),'hint'));}
    root.append(node('p',t(draft.scope==='one_system'?'shared':'independent'),'hint'));
   }
   const status=node('p');status.setAttribute('role','status');

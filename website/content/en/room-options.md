@@ -167,3 +167,11 @@ Files stay private behind administrator authentication. Reports include the save
 In **House setup → Edit room → Fans**, select the native fan entities or switches powering fans. Leave the list empty in rooms without fans. Assign the controls to the correct HA area; optionally label those entities or devices **Fans** and select that label under **Use HA labels to simplify setup**. Labels only filter candidates and never select devices. Show all devices for the room when needed.
 
 Save the house setup. New dated plans carry these fan assignments into **Activities, fans and comfort**: add an independent fan activity window, select the room and fan, and choose start/end and release behavior. Fan assignments alone do not create a schedule. Existing dated plans remain unchanged; use their device import or create a new plan. Fan timing is independent of A/C and does not change speed or oscillation. This remains preview/observation-only.
+
+## Temporary sleeping without changing the room type
+
+A common room can be used for sleeping for one dated interval. Add it in the period plan, not House setup. Its permanent category and mappings stay intact. Review the exact From/Until dates, inherited sleeping timing and night-light exceptions. “Send no planner commands” leaves the interval without planner commands; “Follow ordinary room policy” retains the ordinary schedule. Neither option guarantees what external automations do. End-of-interval lighting is shown in Review lighting using the actual compiled commands.
+
+## Check the result before arming
+
+Use Review lighting for Bedrooms, Common areas, Bathrooms or Hallways; select a room and time window. Main lights and night lights stay separate. Inspect a time without changing devices, or carry the rooms and time into an explicitly confirmed rehearsal. Saved-plan review uses frozen events and never recompiles from new house defaults. For edits before execution, use Make changes and the guarded replacement flow; changing a draft alone never updates an armed plan.

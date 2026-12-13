@@ -85,7 +85,9 @@ async def test_unchanged_member_and_late_race_suppress_start(host,monkeypatch,fa
 async def test_thermal_platform_waits_for_peer_then_recovers(host,monkeypatch,strategy,temperature,mode):
     f=await platform_fixture(host,monkeypatch,'align',strategy,True);hass,x,b,p,q,e,peer,c,now,attrs=f;r=await activate(f)
     on=next(a for a in r['events'] if a['action']['state']=='on');start=instant(on['utc'])
-    states(f,start,temp=temperature);await x.tick(start)
+    states(f,start,temp=temperature)
+    hass.states.get(e.entity_id).last_changed=start  # Newly stopped: five minutes remain.
+    await x.tick(start)
     at=start+timedelta(minutes=5);states(f,at,peer='heat' if mode=='cool' else 'cool',temp=temperature);await x.tick(at)
     assert not c and x.data['runs'][r['id']]['thermal'][p]['status']=='platform_busy'
     at+=timedelta(minutes=1);states(f,at,temp=temperature);await x.tick(at)
@@ -143,7 +145,9 @@ async def test_missing_member_mapping_keeps_preview_readable(host,monkeypatch):
 async def test_temperature_late_peer_change_suppressed_after_persist(host,monkeypatch):
     f=await platform_fixture(host,monkeypatch,'align','cool',True);hass,x,b,p,q,e,peer,c,now,attrs=f;r=await activate(f)
     start=instant(next(a for a in r['events'] if a['action']['state']=='on')['utc'])
-    states(f,start);await x.tick(start)
+    states(f,start)
+    hass.states.get(e.entity_id).last_changed=start  # Keep the later dispatch race under test.
+    await x.tick(start)
     at=start+timedelta(minutes=5);states(f,at)
     commit=x.commit
     async def changed(data):
@@ -153,6 +157,18 @@ async def test_temperature_late_peer_change_suppressed_after_persist(host,monkey
     await x.tick(at)
     runtime=x.data['runs'][r['id']]['thermal'][p]
     assert not c and runtime['status']=='platform_busy' and runtime['attempt']['status']=='suppressed'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('peer_mode',['heat','unavailable'])
+async def test_credited_off_time_does_not_bypass_platform_guard(host,monkeypatch,peer_mode):
+    f=await platform_fixture(host,monkeypatch,'align','cool',True)
+    hass,x,b,p,q,e,peer,c,now,attrs=f;r=await activate(f)
+    start=instant(next(a for a in r['events'] if a['action']['state']=='on')['utc'])
+    states(f,start,peer=peer_mode)
+    hass.states.get(e.entity_id).last_changed=start-timedelta(hours=2)
+    await x.tick(start)
+    assert not c and x.data['runs'][r['id']]['thermal'][p]['status'].startswith('platform_')
 
 
 @pytest.mark.asyncio

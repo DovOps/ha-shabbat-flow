@@ -1,3 +1,7 @@
+import {refreshGate,loadingWords} from '../src/shabbat_flow/web/loading.mjs';
+import {journeyWords} from '../src/shabbat_flow/web/journey-words.mjs';
+import {reportPriority} from '../src/shabbat_flow/web/report-priority.mjs';
+import {uxWords,draftState,previewCoverage,renderCoverage} from '../src/shabbat_flow/web/ux-state.mjs';
 import {platformWords,resolvePlatform,updatePlatform,renderPlatforms,groupAllPlatforms} from '../src/shabbat_flow/web/outdoor-climate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -144,11 +148,11 @@ test('household setup has complete English/Hebrew catalogs and versioned bridge 
 test('household polling preserves the form-bound draft until a redraw is needed',async()=>{
   const {runInNewContext}=await import('node:vm');
   const source=fs.readFileSync(new URL('../src/shabbat_flow/web/household.mjs',import.meta.url),'utf8');
-  const refresh=source.slice(source.indexOf('async function refresh('),source.indexOf('async function save('));
+  const refresh=source.slice(source.indexOf('const refresh=refreshGate('),source.indexOf('async function save('));
   const initial={inventory:{revision:'a'},settings:{revision:0,rooms:{}}};
   const context={updatePlannerFeedback:()=>{},updateRoomFeedback:()=>{},staleSettings:false,saveError:null,labelFilters:{...emptyLabelFilters(),bathroom:"draft_label"},emptyLabelFilters,data:structuredClone(initial),next:structuredClone(initial),draft:{room_a:{enabled:false}},dirty:false,saving:false,needsReview:false,offline:false,structuredClone,
     api:async()=>structuredClone(context.next),render:()=>{context.renders++;},renderRooms:()=>{context.renders++;},updateAvailability:()=>{},syncLabel:()=>{},status:value=>{context.message=value;},renders:0};
-  runInNewContext(refresh,context);
+  Object.assign(context,{refreshGate:work=>refreshGate(work,{interval:0,hidden:()=>false}),loadNotice:()=>{},$:()=>({}),language:'en'});runInNewContext(refresh+';globalThis.refresh=refresh;',context);
   const boundRoom=context.draft.room_a;
   await context.refresh();
   assert.equal(context.draft.room_a,boundRoom);
@@ -301,7 +305,7 @@ test('room feedback retains blocking reasons, offers non-destructive refresh and
  const box=element('div');box.dataset.roomFeedback='bath';const error=element('p');
  const room={enabled:true,purposes:[],roles:{main_lights:['lamp'],night_lights:[],hvac:[]},shared_areas:[],hvac:{mode:'none'},setup:{status:'draft',service:true}};
  const context={selectedRooms:()=>[],data:{inventory:{areas:[{id:'bath'}]}},draft:{bath:room},saveError:null,needsReview:false,staleSettings:false,offline:false,language:'en',roomProblems,setup:r=>r.setup,t:k=>k,$:()=>error,el:element,document:{querySelectorAll:()=>[box]},button:(key,action)=>({key,action}),refresh:manual=>{context.refreshed=manual;}};
- runInNewContext(source.slice(source.indexOf('function saveProblems('),source.indexOf('function drawRole(')),context);
+ context.refreshGate=fn=>fn;runInNewContext(source.slice(source.indexOf('function saveProblems('),source.indexOf('function drawRole('))+';renderRoomOverview=()=>{};',context);
  context.updateRoomFeedback();assert.equal(box.className,'room-feedback draft');assert.equal(box.children[1].text,'draft_help');
  context.needsReview=true;context.updateRoomFeedback();assert.equal(box.className,'room-feedback blocked');assert.equal(box.children[1].children[0].text,'changed');box.children[2].action();assert.equal(context.refreshed,true);assert.deepEqual(room.roles.main_lights,['lamp']);
  context.needsReview=false;context.saveError='storage_failed';context.updateRoomFeedback();assert.equal(error.hidden,false);assert.equal(error.textContent,'⚠ storage_failed');assert.equal(box.children[1].children[0].text,'storage_failed');
@@ -619,12 +623,12 @@ test('home overview renders concurrent run links and distinguishes API failure f
  const el=(tag,text)=>({tag,text,dataset:{},children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=[...items];}}),root=el('section');
  const run=(id,kind,status)=>({id,kind,status,start:'2027-01-08T16:00:00+02:00',end:'2027-01-09T18:00:00+02:00',timezone:'Asia/Jerusalem'});
  const context={executionWords,el,$:()=>root,t:k=>k,language:'en',activitySummary,activityError:false,activityData:{runs:[run('a'.repeat(32),'plan','scheduled'),run('b'.repeat(32),'climate_study','observing')]},localStorage:{getItem:()=>null}};
- runInNewContext(source.slice(source.indexOf('function renderActivity('),source.indexOf('async function refreshActivity(')),context);
+ runInNewContext(source.slice(source.indexOf('function renderActivity('),source.indexOf('const refreshActivity=refreshGate(')),context);
  const all=()=>{const walk=n=>[n,...n.children.flatMap(walk)];return walk(root);};
  context.renderActivity();assert.ok(all().some(n=>n.text==='activity_scheduled'));assert.ok(all().some(n=>n.text==='activity_observing'));
  assert.equal(all().filter(n=>n.href?.includes('observation.html?run=')).length,2);
  const preserved=root.children[1];context.renderActivity();assert.equal(root.children[1],preserved);
- context.activityError=true;context.renderActivity();assert.equal(all().filter(n=>n.text==='activity_unavailable').length,2);assert.ok(!all().some(n=>n.href?.includes('observation.html?run=')));
+ context.activityError=true;context.renderActivity();assert.equal(all().filter(n=>n.text==='activity_unavailable').length,3);assert.ok(!all().some(n=>n.href?.includes('observation.html?run=')));
  context.activityError=false;context.activityData={runs:[]};context.renderActivity();assert.equal(all().filter(n=>n.text==='activity_none').length,2);
  context.localStorage.getItem=()=>{throw Error('unavailable');};context.renderActivity();assert.ok(all().some(n=>n.text==='activity_draft_unavailable'));
 });
@@ -736,9 +740,9 @@ test('executable preview arms its exact displayed events with one click and no c
   if(body)calls.push(body);
   return {ok:true,json:async()=>body?.op==='readiness'?report:body?.op==='activate'?{status:'armed',included:body.included}:{runs:[]}};
  };
- const bundle={plan:{snapshot:{timezone:'UTC'}}};
+ const bundle={config:{rooms:{},loads:{}},plan:{snapshot:{timezone:'UTC'}}};
  const context={document:{createElement:tag=>new Element(tag)},root,request,structuredClone,
-  crypto:{randomUUID:()=>'fictional-request'},bundle,climateWords,platformWords,thermalSummary,thermalAction,onRehearse:()=>calls.push({op:'navigate_rehearsal'})};
+  crypto:{randomUUID:()=>'fictional-request'},bundle,uxWords,previewCoverage,renderCoverage,climateWords,platformWords,thermalSummary,thermalAction,onRehearse:()=>calls.push({op:'navigate_rehearsal'})};
  runInNewContext(source+"\nsetupExecution({root,getBundle:()=>bundle,isReady:()=>true,lang:()=> 'en',onRehearse});",context);
  const button=key=>all(root).find(node=>node.tag==='button'&&node.textContent===executionWords.en[key]);
  await button('review').onclick();
@@ -793,7 +797,8 @@ test('weekly outdoor controls edit direction while membership belongs to Setting
   let b=groupAllPlatforms(period,'Example system');const before=structuredClone(b.config.climate_platforms.system_1.members);
   const root=renderPlatforms({bundle:b,zones:weeklyClimateZones(b),node,lang:()=>lang,getBundle:()=>b,onChange:next=>b=next});
   assert.ok(all(root).some(n=>n.tag==='a'&&n.href==='./settings.html#climate-settings'));
-  assert.ok(!all(root).some(n=>n.tag==='input'||n.tag==='button'));
+  assert.ok(!all(root).some(n=>n.tag==='button'));
+  const clearance=all(root).find(n=>n.tag==='input'&&n.type==='checkbox');assert.ok(clearance);clearance.checked=true;clearance.onchange();assert.equal(b.config.climate_platforms.system_1.stop_conflicts,true);
   const direction=all(root).find(n=>n.tag==='select');assert.deepEqual(direction.children.map(n=>n.value),['cool','heat']);
   b.plan.meals[0].choice='hosting';direction.value='heat';direction.onchange();
   assert.equal(b.config.climate_platforms.system_1.strategy,'heat');assert.deepEqual(b.config.climate_platforms.system_1.members,before);assert.equal(b.plan.meals[0].choice,'hosting');
@@ -858,7 +863,7 @@ test('preview stage preserves and focuses the graphical schedule even with no re
  const start=source.indexOf('const flowWords='),end=source.indexOf('function setupControl()',start);
  const nodes={};const make=()=>({hidden:false,children:[],dataset:{},setAttribute(){},replaceChildren(){this.children=[];},append(v){this.children.push(v);},querySelector(){return make();},focus(){this.focused=true;},scrollIntoView(){}});
  const get=id=>nodes[id]??=(make());const chart={kind:'existing graphical preview'};get('schedule-preview').children=[chart];
- const context={householdMode:true,flowStep:'plan',lastMessage:null,lang:()=> 'en',executionWords,$:get,node:make,document:{body:{dataset:{}},querySelector:make}};
+ const context={replacementMode:false,householdMode:true,flowStep:'plan',lastMessage:null,lang:()=> 'en',executionWords,$:get,node:make,document:{body:{dataset:{}},querySelector:make}};
  runInNewContext(source.slice(start,end)+"\nsetFlow('preview',true);",context);
  assert.equal(get('schedule-preview').hidden,false);assert.equal(get('schedule-preview').focused,true);
  assert.deepEqual(get('schedule-preview').children,[chart]);assert.equal(get('period-form').hidden,true);
@@ -930,15 +935,22 @@ test('rehearsal entry loads once, retains scope, clears changed drafts and rejec
  const all=n=>[n,...n.children.flatMap(all)];
  const first=context.ui.open();await Promise.resolve();pending.shift()();await first;
  assert.deepEqual(calls.map(c=>c.op),['catalog']);
+ await context.ui.open({at:'2027-01-08T18:30:00Z',areas:['room_a','invalid-room']});
+ assert.equal(all(root).find(n=>n.tag==='input'&&n.type==='datetime-local').value,'2027-01-08T18:30');
+ assert.equal(all(root).find(n=>n.value==='room_a').checked,true);
+ await context.ui.open({at:'2027-01-08T16:00:00Z',areas:['invalid-room']});
+ assert.ok(!calls.some(c=>c.op==='apply'));
+ all(root).find(n=>n.value==='room_a').checked=false;
+
  const room=all(root).find(n=>n.tag==='input'&&n.value==='room_a');assert.ok(room);assert.ok(!room.checked);
  room.checked=true;room.onchange();await context.ui.open();assert.equal(calls.length,1);assert.equal(room.checked,true);
- const back=all(root).find(n=>n.tag==='button'&&n.textContent==='Back to preview and arm');await back.onclick();assert.equal(returns,1);assert.equal(calls.length,1);
+ const back=all(root).find(n=>n.tag==='button'&&n.textContent===rehearsalWords.en.back_preview);await back.onclick();assert.equal(returns,1);assert.equal(calls.length,1);
  b={revision:2};const stale=context.ui.open();await Promise.resolve();const resolveStale=pending.shift();
  b={revision:3};const current=context.ui.open();await Promise.resolve();pending.shift()();await current;resolveStale();await stale;
  assert.ok(!all(root).find(n=>n.tag==='input'&&n.value==='room_a').checked);
  await context.ui.open();assert.equal(calls.length,3);assert.deepEqual(b,{revision:3});
  assert.ok(calls.every(c=>c.op==='catalog'));
- const simulate=all(root).find(n=>n.tag==='button'&&n.textContent==='Simulate / review changes');await simulate.onclick();
+ const simulate=all(root).find(n=>n.tag==='button'&&n.textContent===rehearsalWords.en.simulate);await simulate.onclick();
  const error=all(root).find(n=>n.className==='error');assert.match(error.textContent,/No devices changed/);assert.ok(error.focused&&error.scrolled);
  assert.equal(calls.at(-1).op,'review');assert.ok(!calls.some(c=>c.op==='apply'||c.op==='activate'));
 
@@ -959,7 +971,7 @@ test('only explicit Generate Preview sends Activity intent; validation leaves th
  assert.ok(!calls[1].body.bundle.activity);assert.equal(JSON.stringify(bundle),before);
 });
 
-test('Plan control link invokes Armed status navigation instead of a hidden fragment',async()=>{
+test('Plan control link identifies the exact saved run independently of the draft',async()=>{
  const {runInNewContext}=await import('node:vm');
  const source=fs.readFileSync(new URL('../src/shabbat_flow/web/plan-status.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
  class Element{constructor(tag){this.tag=tag;this.children=[];this.dataset={};}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(){}}
@@ -971,7 +983,7 @@ test('Plan control link invokes Armed status navigation instead of a hidden frag
    lang:()=>language,onManageControl:()=>opened++};
   runInNewContext(source+'\nglobalThis.ui=setupPlanStatus({root,lang,onManageControl});',context);
   await new Promise(resolve=>setImmediate(resolve));
-  const link=all(root).find(e=>e.tag==='a'&&e.href==='#execution-panel');assert.ok(link);
+  const link=all(root).find(e=>e.tag==='a'&&e.href==='./manage-plan.html?id=fixture&lang='+language);assert.ok(link);
   link.onclick({preventDefault:()=>prevented=true});assert.equal(opened,1);assert.equal(prevented,true);context.ui.dispose();
  }
 });
@@ -989,7 +1001,9 @@ test('Disarm is prominent and preserves its confirmed result when status refresh
   runInNewContext(source+'\nsetupExecution({root,getBundle:()=>({}),isReady:()=>false,lang,integrated:true});',context);
   await new Promise(resolve=>setImmediate(resolve));
   const buttons=all(root).filter(e=>e.tag==='button'),disarm=buttons.find(e=>e.textContent===executionWords[language].disarm);
-  assert.ok(disarm);assert.ok(buttons.indexOf(disarm)<buttons.findIndex(e=>e.textContent===executionWords[language].view_frozen));
+  assert.ok(disarm);assert.ok(all(root).some(e=>e.className==='execution-stop'&&all(e).includes(disarm)));
+  assert.ok(all(root).filter(e=>e.tag==='details').every(e=>!all(e).includes(disarm)));
+  assert.ok(all(root).some(e=>e.className==='execution-tools'&&!e.open));
   assert.ok(all(root).some(e=>e.textContent===executionWords[language].disarm_help));
   await disarm.onclick();assert.equal(calls.length,1);assert.equal(calls[0].revision,2);
   const text=all(root).map(e=>e.textContent??'').join(' ');
@@ -1123,7 +1137,7 @@ test('authenticated panel opens a requested room without resetting ordinary ifra
  assert.equal(panel._frame.src,'https://example.test/shabbat_flow_static/test/household.html?room=example%20hall');
  panel._frame.src='https://example.test/shabbat_flow_static/test/period.html';panel.hass={language:'en'};
  assert.equal(panel._frame.src,'https://example.test/shabbat_flow_static/test/period.html');
- context.location.search='';panel.hass={language:'he'};assert.match(panel._frame.src,/household.html$/);
+ context.location.search='';panel.hass={language:'he'};assert.match(panel._frame.src,/home.html$/);
 });
 
 test('grouped common areas prioritize partial timing without changing schedules or hiding intentional exclusions as issues',()=>{
@@ -1205,7 +1219,7 @@ test('armed panel links validate IDs and stay on the selected frozen run',async(
  const code=fs.readFileSync(new URL('../src/shabbat_flow/ha_panel.js',import.meta.url),'utf8').replaceAll('import.meta.url',JSON.stringify('https://example.test/static/panel.js'));
  runInNewContext(code,context);const panel=new Panel();panel.hass={language:'en'};assert.match(panel._frame.src,/armed-plan.html\?id=a{32}$/);
  context.location.search='?armed='+'b'.repeat(32);panel.hass={language:'he'};assert.match(panel._frame.src,/id=b{32}$/);
- context.location.search='?armed=../secret';panel.hass={language:'en'};assert.match(panel._frame.src,/household.html$/);
+ context.location.search='?armed=../secret';panel.hass={language:'en'};assert.match(panel._frame.src,/home.html$/);
 });
 
 test('armed page refresh reflects disarm and clears stale armed state after read failure',async()=>{
@@ -1215,11 +1229,355 @@ test('armed page refresh reflects disarm and clears stale armed state after read
  class E{constructor(){this.value='';this.children=[];this.disabled=true;}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}get options(){return this.children;}}
  const get=id=>{if(!elements.has(id))elements.set(id,new E());return elements.get(id);};
  const calls=[],draws=[];let status='armed',fail=false,tick;
- const context={URLSearchParams,location:{search:'?id='+'a'.repeat(32)},document:{documentElement:{},hidden:false,getElementById:get,createElement:()=>new E()},fetch:async()=>({json:async()=>words}),request:async(path,options)=>{calls.push([path,JSON.parse(options.body)]);if(fail)throw Error('offline');return {ok:true,json:async()=>({status,devices:[]})};},label:()=>'',renderPlan:(root,data)=>{draws.push(data.status);root.children=[data.status];},savedPdf:()=>{},window:{print(){}},setInterval:f=>tick=f,Date,console};
+ const context={URLSearchParams,location:{search:'?id='+'a'.repeat(32)},document:{documentElement:{},hidden:false,getElementById:get,createElement:()=>new E(),createTextNode:text=>({textContent:text})},fetch:async()=>({json:async()=>words}),request:async(path,options)=>{calls.push([path,JSON.parse(options.body)]);if(fail)throw Error('offline');return {ok:true,json:async()=>({status,devices:[]})};},label:()=>'',savedLighting:v=>v,renderLightingReview:()=>{},renderPlan:(root,data)=>{draws.push(data.status);root.children=[data.status];},savedPdf:()=>{},window:{print(){}},setInterval:f=>tick=f,Date,console};
  const code=fs.readFileSync(new URL('../src/shabbat_flow/web/armed-plan-page.mjs',import.meta.url),'utf8').replace(/^import .*\n/gm,'');
  runInNewContext(code,context);await new Promise(resolve=>setImmediate(resolve));
- assert.equal(draws.at(-1),'armed');assert.equal(get('pdf').disabled,false);
+ assert.equal(draws.at(-1),'armed');assert.equal(get('pdf').disabled,false);assert.ok(get('replacement-links').children.some(n=>n.href==='./saved-rehearsal.html?id='+'a'.repeat(32)+'&lang=en'));
  status='disarmed';tick();await new Promise(resolve=>setImmediate(resolve));assert.equal(draws.at(-1),'disarmed');
  fail=true;tick();await new Promise(resolve=>setImmediate(resolve));assert.equal(get('plan').children.length,0);assert.equal(get('pdf').disabled,true);assert.equal(get('print').disabled,true);assert.equal(get('status').textContent,words.en.error);
  assert.ok(calls.every(([path,p])=>path==='/api/v2/execution'&&p.op==='visual'&&p.id==='a'.repeat(32)));
+});
+
+test('UX draft persistence distinguishes legacy saves, edits, failed writes and stale metadata',()=>{
+ const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const bundle={config:{},plan:{language:'en'}},key='fictional-draft';values.set(key,JSON.stringify(bundle));
+ const state=draftState(storage,key);assert.equal(state.status(bundle).saved,true);assert.equal(state.status(bundle).savedAt,null);
+ bundle.plan.language='he';assert.equal(state.status(bundle).dirty,true);state.save(bundle);const savedAt=state.status(bundle).savedAt;assert.ok(savedAt);assert.equal(state.status(bundle).saved,true);
+ assert.equal(draftState(storage,key).status(bundle).savedAt,savedAt);
+ bundle.plan.extra='new';storage.setItem=()=>{throw Error('quota');};assert.throws(()=>state.save(bundle));assert.equal(state.status(bundle).dirty,true);assert.equal(state.status(bundle).failed,true);
+ assert.equal(JSON.parse(values.get(key)).plan.extra,undefined);state.remove();assert.equal(state.status(bundle).saved,false);
+ values.set(key,JSON.stringify(bundle));values.set(key+'-saved-at',JSON.stringify({draft:'old',at:savedAt}));state.reload();assert.equal(state.status(bundle).savedAt,null);
+ values.set(key+'-saved-at','invalid metadata');state.reload();assert.equal(state.status(bundle).saved,true);assert.equal(state.status(bundle).failed,false);
+ assert.deepEqual(Object.keys(uxWords.en).sort(),Object.keys(uxWords.he).sort());
+});
+
+test('preview coverage deduplicates physical controls and never changes executable events or inclusion',()=>{
+ const bundle={config:{rooms:{bed:{en:'Bedroom',he:'חדר שינה'}},loads:{one:{physical_id:'one',label:{en:'Main'},display:{room:'bed'}},alias:{physical_id:'one'},two:{physical_id:'two'},three:{physical_id:'three'}}}};
+ const report={loads:[{physical_id:'one',first_event:{},reasons:[]},{physical_id:'two',first_event:{},reasons:['execute_unsupported']},{physical_id:'three',first_event:null,reasons:[],planning_hint:'schedule_fan'}],events:[{physical_id:'one',action:{state:'off'}}]};
+ const before=JSON.stringify({bundle,report}),rows=previewCoverage(bundle,report);assert.equal(rows.length,3);assert.deepEqual(rows.map(r=>r.included),[true,false,false]);assert.equal(rows[0].room.he,'חדר שינה');assert.equal(rows[2].hint,'schedule_fan');assert.equal(JSON.stringify({bundle,report}),before);
+});
+
+class UXElement{
+ constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.style={};}
+ append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}setAttribute(k,v){this[k]=v;}
+ focus(){}scrollIntoView(){}prepend(...v){this.children.unshift(...v);}
+}
+const uxAll=n=>[n,...n.children.flatMap(uxAll)];
+async function uxExecution(request,options={}){
+ const {runInNewContext}=await import('node:vm');const root=new UXElement('section');
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/execution.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ const context={root,request,document:{createElement:t=>new UXElement(t)},structuredClone,crypto,uxWords,previewCoverage,renderCoverage,platformWords,climateWords,thermalSummary,thermalAction,options};
+ runInNewContext(source+"\nglobalThis.ui=setupExecution({root,integrated:true,getBundle:()=>({config:{rooms:{},loads:{}},plan:{snapshot:{timezone:'UTC'}}}),isReady:()=>true,lang:()=> 'en',...options});",context);
+ await new Promise(r=>setImmediate(r));return {root,ui:context.ui};
+}
+
+test('readiness failure becomes a localized retry and never arms; obsolete failures cannot repaint',async()=>{
+ const calls=[],pending=[];const {root,ui}=await uxExecution(async(_,opts)=>{if(!opts)return {ok:true,json:async()=>({runs:[]})};const body=JSON.parse(opts.body);calls.push(body);return new Promise(resolve=>pending.push(resolve));});
+ const first=ui.showPreview();pending.shift()({ok:false,json:async()=>({error:'unknown_internal_machine_code'})});await first;
+ assert.ok(uxAll(root).some(n=>n.textContent===uxWords.en.readiness_error));assert.ok(uxAll(root).some(n=>n.tag==='button'&&n.textContent===uxWords.en.retry));assert.ok(!uxAll(root).some(n=>n.textContent==='Working…'||n.textContent==='unknown_internal_machine_code'));
+ const old=ui.showPreview();ui.invalidate();pending.shift()({ok:false,json:async()=>({error:'execute_store'})});await old;
+ assert.ok(!uxAll(root).some(n=>n.textContent===executionWords.en.execute_store));assert.deepEqual(calls.map(c=>c.op),['readiness','readiness']);
+});
+
+test('management shows only its exact run and disarms with its revision without reading a draft',async()=>{
+ const calls=[],run=id=>({id,status:'armed',revision:id==='a'?7:8,start:'2027-01-08',end:'2027-01-09',timezone:'UTC',included:[],excluded:[],mapping:{}});
+ const {root}=await uxExecution(async(_,opts)=>{const body=opts&&JSON.parse(opts.body);if(body){calls.push(body);return {ok:true,json:async()=>({status:'disarmed'})};}return {ok:true,json:async()=>({runs:[run('a'),run('b')]})};},{runId:'b',getBundle:()=>{throw Error('must not read draft');}});
+ const disarm=uxAll(root).filter(n=>n.tag==='button'&&n.textContent===executionWords.en.disarm);assert.equal(disarm.length,1);await disarm[0].onclick();assert.deepEqual(calls,[{op:'disarm',id:'b',revision:8}]);
+ const missing=await uxExecution(async()=>({ok:true,json:async()=>({runs:[run('a')]})}),{runId:'missing',getBundle:()=>{throw Error('must not read draft');}});
+ assert.ok(uxAll(missing.root).some(n=>n.textContent===executionWords.en.execute_missing));assert.ok(!uxAll(missing.root).some(n=>n.textContent===executionWords.en.disarm));
+});
+
+test('rehearsal language change preserves selected scope and actual policy without device calls',async()=>{
+ const {runInNewContext}=await import('node:vm'),root=new UXElement('section'),calls=[];let language='en';
+ const bundle={plan:{language:'en'}},catalog={timezone:'UTC',moments:[{at:'2027-01-08T16:00:00Z',kinds:['candles']}],areas:{room:{en:'Room',he:'חדר'}}};
+ const request=async(_,options)=>{const body=options&&JSON.parse(options.body);if(body)calls.push(body);return {ok:true,json:async()=>body?catalog:{runs:[]}};};
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/rehearsal.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ const context={root,document:{createElement:t=>new UXElement(t)},request,structuredClone,executionWords,crypto,getBundle:()=>bundle,lang:()=>language};
+ runInNewContext(source+'\nglobalThis.ui=setupRehearsal({root,getBundle,isReady:()=>true,lang});',context);await context.ui.open();
+ const selects=uxAll(root).filter(n=>n.tag==='select');assert.equal(selects[1].value,'moment');assert.equal(selects[2].value,'preserve');const target=uxAll(root).find(n=>n.type==='datetime-local');target.value='2027-01-09T12:34';target.oninput();selects[0].value=catalog.moments[0].at;selects[1].value='transition';selects[2].value='remembered';selects[2].onchange();
+ const checkbox=uxAll(root).find(n=>n.tag==='input'&&n.value==='room');checkbox.checked=true;checkbox.onchange();language='he';bundle.plan.language='he';context.ui=context.ui.localize();await context.ui.open();
+ assert.equal(calls.length,1);assert.equal(uxAll(root).find(n=>n.type==='datetime-local').value,'2027-01-09T12:34');assert.equal(uxAll(root).find(n=>n.tag==='input'&&n.value==='room').checked,true);
+ const after=uxAll(root).filter(n=>n.tag==='select');assert.equal(after[1].value,'transition');assert.equal(after[2].value,'remembered');assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.he.remembered_help));
+ after[2].value='preserve';after[2].onchange();assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.he.preserve));assert.ok(!uxAll(root).some(n=>n.tag==='p'&&n.textContent===rehearsalWords.he.remembered_help));
+});
+
+test('unsaved draft guard requests native navigation protection only while dirty',async()=>{
+ const {runInNewContext}=await import('node:vm');const source=fs.readFileSync(new URL('../src/shabbat_flow/web/period.mjs',import.meta.url),'utf8');
+ const code=source.split("    window.addEventListener('beforeunload',")[1].split('\n')[0];let listener,dirty=true;
+ const context={leavingReplacement:false,replacementMode:false,executionUI:{hasPending:()=>true},window:{addEventListener:(_,fn)=>listener=fn},draftTracker:{status:()=>({dirty})},bundle:{}};
+ runInNewContext("window.addEventListener('beforeunload',"+code,context);
+ let prevented=0;const event={preventDefault:()=>prevented++};listener(event);assert.equal(prevented,1);assert.equal(event.returnValue,'');dirty=false;listener({preventDefault:()=>prevented++});assert.equal(prevented,1);
+ dirty=true;context.replacementMode=true;listener({preventDefault:()=>prevented++});assert.equal(prevented,1);
+ context.replacementMode=false;context.leavingReplacement=true;listener({preventDefault:()=>prevented++});assert.equal(prevented,1);
+});
+
+test('paired saved status remains available in every household workflow step',async()=>{
+ const {runInNewContext}=await import('node:vm'),source=fs.readFileSync(new URL('../src/shabbat_flow/web/period.mjs',import.meta.url),'utf8');
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{hidden:false,children:[],dataset:{},setAttribute(){},replaceChildren(){},append(){},querySelector(){return {};}});return nodes.get(id);};
+ const context={replacementMode:false,householdMode:true,flowStep:'plan',lastMessage:null,lang:()=> 'en',executionWords,$:get,node:()=>({setAttribute(){}}),document:{body:{dataset:{}},querySelector:()=>({})}};
+ runInNewContext(source.slice(source.indexOf('const flowWords='),source.indexOf('async function openRehearsal'))+'\nglobalThis.go=setFlow;',context);
+ for(const step of ['plan','preview','armed','tests','observe']){context.go(step);assert.equal(get('plan-operational-status').hidden,false);}
+});
+
+test('refresh bursts share one read, skip hidden tabs, and queue explicit discard after a pending read',async()=>{
+ let now=100,hidden=false,calls=0,finish;const work=[];
+ const refresh=refreshGate((force,discard)=>{calls++;work.push({force,discard});return new Promise(resolve=>finish=resolve);},{now:()=>now,hidden:()=>hidden});
+ const first=refresh();await Promise.resolve();assert.equal(calls,1);assert.equal(refresh(),first);assert.equal(refresh(true),first);
+ const discard=refresh(true,true);finish();await first;await new Promise(r=>setImmediate(r));assert.equal(calls,2);assert.equal(work[1].discard,true);finish();await discard;
+ await refresh();assert.equal(calls,2);now+=5001;hidden=true;await refresh();assert.equal(calls,2);hidden=false;const resumed=refresh();await Promise.resolve();assert.equal(calls,3);finish();await resumed;
+});
+
+test('house initialization renders before slow calendar reads and wires refresh only once',async()=>{
+ const {runInNewContext}=await import('node:vm'),source=fs.readFileSync(new URL('../src/shabbat_flow/web/household.mjs',import.meta.url),'utf8');
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new UXElement(id));return nodes.get(id);};get('language').value='en';
+ const calls=[],calendarReplies={},views=[];let timers=0;
+ const data={settings:{rooms:{bed:{enabled:true,setup:{status:'ready'}}},revision:1},inventory:{revision:'v1'},issues:[]};
+ const context={document:{querySelectorAll:()=>[],addEventListener:()=>{}},window:{addEventListener:()=>{}},navigator:{language:'en'},location:{search:''},URLSearchParams,structuredClone,
+ initialLanguage:()=> 'en',$:get,loadNotice:(_,state)=>views.push(state),api:path=>{calls.push(path);return path==='household'?Promise.resolve(data):new Promise(resolve=>calendarReplies[path]=resolve);},fetch:async()=>({ok:true,json:async()=>({en:{},he:{}})}),selectedRooms:()=>['bed'],emptyLabelFilters:()=>({}),setup:r=>r.setup,refreshCalendar:()=>{},setManualCalendar:()=>{},renderClimateChoice:()=>{},refresh:()=>{},refreshActivity:()=>{},save:()=>{},openPlan:()=>{},render:()=>views.push('house-rendered'),renderDates:()=>views.push('dates-rendered'),renderCalendar:()=>views.push('calendar-rendered'),updatePlannerFeedback:()=>{},setInterval:()=>timers++,manualCalendar:false,dateValues:{},dirty:false};
+ runInNewContext(source.slice(source.indexOf('let booting=')),context);await new Promise(r=>setImmediate(r));
+ assert.deepEqual(calls,['calendar','upcoming','household']);assert.ok(views.includes('house-rendered'));assert.ok(!views.includes('calendar-rendered'));assert.equal(get('save').disabled,false);assert.equal(context.stage,'overview');assert.equal(timers,1);
+ // Dates manually edited while a read is pending must survive the late response.
+ context.manualCalendar=true;context.dateValues={candles:'manual',end:'manual'};
+ calendarReplies.calendar({values:{candle_lighting:{value:'remote'},end:{value:'remote'}}});calendarReplies.upcoming({status:'unavailable'});await new Promise(r=>setImmediate(r));
+ assert.equal(context.dateValues.candles,'manual');assert.ok(views.includes('calendar-rendered'));
+});
+
+test('bridge retries missed handshake, rejects foreign ports, and never replays a timed-out write',async()=>{
+ const {runInNewContext}=await import('node:vm'),source=fs.readFileSync(new URL('../src/shabbat_flow/ha_transport.mjs',import.meta.url),'utf8').replace('export async','async');
+ const listeners=new Set(),timers=new Map(),intervals=new Map(),hello=[],sent=[];let tick=0;
+ const parent={postMessage:(m,origin)=>hello.push({m,origin})},window={parent,addEventListener:(_,fn)=>listeners.add(fn),removeEventListener:(_,fn)=>listeners.delete(fn)};
+ const context={window,location:{origin:'https://fixture.test'},setTimeout:(fn,ms)=>{timers.set(++tick,{fn,ms});return tick;},clearTimeout:id=>timers.delete(id),setInterval:fn=>{intervals.set(++tick,fn);return tick;},clearInterval:id=>intervals.delete(id)};
+ runInNewContext(source,context);const first=context.request('/api/v2/household');assert.equal(hello.length,1);for(const fn of intervals.values())fn();assert.equal(hello.length,2);assert.equal(hello[0].m.connectionId,hello[1].m.connectionId);
+ const port={start(){},close(){this.closed=true;},postMessage:m=>sent.push(m)};
+ for(const fn of listeners)fn({source:parent,origin:'https://foreign.test',data:{type:'shabbat-flow-connect',connectionId:hello[0].m.connectionId},ports:[port]});assert.equal(sent.length,0);
+ for(const fn of [...listeners])fn({source:parent,origin:context.location.origin,data:{type:'shabbat-flow-connect',connectionId:hello[0].m.connectionId},ports:[port]});await new Promise(r=>setImmediate(r));assert.equal(intervals.size,0);assert.equal(sent.length,1);
+ port.onmessage({data:{id:sent[0].id,status:200,body:{ok:'fixture'}}});assert.equal((await(await first).json()).ok,'fixture');
+ const write=context.request('/api/v2/household',{method:'POST',body:'{"revision":1}'}),rejected=assert.rejects(write,/network/);await new Promise(r=>setImmediate(r));
+ [...timers.values()].find(v=>v.ms===20000).fn();await rejected;assert.equal(port.closed,true);assert.equal(sent.filter(m=>m.method==='POST').length,1);
+ const next=context.request('/api/v2/household');assert.notEqual(hello.at(-1).m.connectionId,hello[0].m.connectionId);
+ const recovered={start(){},close(){},postMessage:m=>sent.push(m)};for(const fn of [...listeners])fn({source:parent,origin:context.location.origin,data:{type:'shabbat-flow-connect',connectionId:hello.at(-1).m.connectionId},ports:[recovered]});await new Promise(r=>setImmediate(r));
+ port.onmessage({data:{id:sent[1].id,status:200,body:{stale:true}}});recovered.onmessage({data:{id:sent[2].id,status:200,body:{fresh:true}}});assert.equal((await(await next).json()).fresh,true);assert.equal(sent.filter(m=>m.method==='POST').length,1);
+});
+
+test('landing reads calendar and house independently of exact armed status and never saves on render',async()=>{
+ const {runInNewContext}=await import('node:vm'),source=fs.readFileSync(new URL('../src/shabbat_flow/web/home.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new UXElement(id));return nodes.get(id);},calls=[],deferred={};
+ const context={document:{getElementById:get,createElement:t=>new UXElement(t),documentElement:{},addEventListener(){},hidden:false},window:{addEventListener(){}},navigator:{language:'en'},localStorage:{getItem:()=>'{corrupt'},initialLanguage:()=> 'en',roomProblems,journeyWords,activitySummary,refreshGate,loadNotice:()=>{},setInterval:()=>{},setupPlanStatus:({compact})=>{assert.equal(compact,true);return{render(){}};},request:(path,options)=>{calls.push({path,options});return new Promise(resolve=>deferred[path]=value=>resolve({ok:true,json:async()=>value}));}};
+ runInNewContext(source,context);await new Promise(r=>setImmediate(r));assert.deepEqual(calls.map(c=>c.path).sort(),['/api/v2/household','/api/v2/upcoming']);assert.ok(calls.every(c=>!c.options));
+ deferred['/api/v2/household']({settings:{rooms:{}},issues:[]});await new Promise(r=>setImmediate(r));assert.ok(uxAll(get('house-summary')).some(n=>n.textContent==='0 / 0 rooms configured'));assert.ok(uxAll(get('draft')).some(n=>n.textContent===journeyWords.en.draft_error));assert.ok(uxAll(get('upcoming')).some(n=>n.textContent==='Loading dates…'));
+ deferred['/api/v2/upcoming']({status:'unavailable'});await new Promise(r=>setImmediate(r));assert.ok(uxAll(get('upcoming')).some(n=>n.textContent===journeyWords.en.calendar_unavailable));assert.ok(!uxAll(get('upcoming')).some(n=>n.textContent===journeyWords.en.prepare));assert.equal(calls.length,2);
+});
+
+test('Phase 2 copy has bilingual parity and exception summaries distinguish unknown from zero',()=>{
+ for(const words of [journeyWords,loadingWords]){assert.deepEqual(Object.keys(words.en).sort(),Object.keys(words.he).sort());for(const language of ['en','he'])assert.ok(Object.values(words[language]).every(v=>v.trim()));}
+ const node=(tag,text)=>{const n=new UXElement(tag);n.textContent=text;return n;};
+ for(const language of ['en','he']){const w=journeyWords[language],before={totals:{mismatched:30,unknown:10}},raw=JSON.stringify(before),summary=reportPriority(before,language,node);assert.ok(uxAll(summary).some(n=>n.textContent===w.different+': 30 '+w.minutes));assert.ok(uxAll(summary).some(n=>n.textContent===w.unknown+': 10 '+w.minutes));assert.equal(JSON.stringify(before),raw);assert.ok(uxAll(reportPriority(null,language,node)).some(n=>n.textContent===w.unknown+': —'));}
+});
+
+async function replacementHarness({failure=false,storageFailure=false,saved,apiOverride}={}){
+ const {runInNewContext}=await import('node:vm');
+ class E extends UXElement{constructor(tag){super(tag);this.ownerDocument={createElement:t=>new E(t)};}querySelector(){return null;}}
+ const root=new E('section'),values=saved??new Map(),calls=[];let language='en';
+ const bundle={config:{loads:{one:{physical_id:'one',label:{en:'Example light',he:'תאורה לדוגמה'}}}},plan:{language:'en',snapshot:{timezone:'UTC'}}};
+ const source={source:{id:'a'.repeat(32),revision:2,snapshot_hash:'b'.repeat(64),approval_digest:'c'.repeat(64)},run:{status:'armed'},bundle,included:['one'],excluded:['two'],eligible:true,deadline:'2027-01-08T15:25:00Z'};
+ const reviewed={review_digest:'review',diff:{actions:[{kind:'retimed',before:{physical_id:'one',utc:'2027-01-08T20:00:00Z',action:{state:'off'}},after:{physical_id:'one',utc:'2027-01-08T21:00:00Z',action:{state:'off'}}}],devices:[],unchanged_actions:1},preview:{}};
+ const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('quota');values.set(k,v);},removeItem:k=>values.delete(k)};
+ const api=async p=>{calls.push(structuredClone(p));if(apiOverride){const result=await apiOverride(p);if(result)return result;}if(p.op==='replacement_source')return source;if(p.op==='readiness')return {loads:[{physical_id:'one',name:'Example light',reasons:[]},{physical_id:'two',name:'Example fan',reasons:[]}]};if(p.op==='replacement_review')return reviewed;if(p.op==='replace'){if(failure)throw Error('timeout');return {status:'committed',effects:'done',source_id:source.source.id,successor_id:'d'.repeat(32),run:{status:'armed'}};}if(p.op==='replacement_result')return {status:'unknown'};throw Error(p.op);};
+ const code=fs.readFileSync(new URL('../src/shabbat_flow/web/replacement.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ const context={root,source,getBundle:()=>bundle,lang:()=>language,storageKey:'example-replacement',storage,api,structuredClone,crypto,executionWords,Intl,Date,fetch:async()=>({json:async()=>({en:{},he:{}})}),label:(x,l)=>typeof x==='object'?x[l]:x,renderPlan:()=>{},thermalText:()=>'',window:{confirm:()=>true}};
+ runInNewContext(code+'\nglobalThis.ui=setupReplacement({root,source,getBundle,lang,storageKey,storage,api});globalThis.words=replacementWords;',context);
+ const click=async text=>{const b=uxAll(root).find(n=>n.tag==='button'&&n.textContent===text);assert.ok(b,text);await b.onclick();};
+ return {root,ui:context.ui,calls,values,bundle,source,words:context.words,click,setLanguage:v=>language=v};
+}
+test('replacement preserves included scope, translates both locales and never activates on navigation',async()=>{
+ const h=await replacementHarness();assert.deepEqual(Object.keys(h.words.en).sort(),Object.keys(h.words.he).sort());
+ await h.ui.showPreview();const boxes=uxAll(h.root).filter(n=>n.tag==='input');assert.equal(boxes[0].checked,true);assert.equal(boxes[1].checked,false);
+ h.setLanguage('he');h.ui.localize();assert.ok(!h.calls.some(p=>['activate','arm','disarm','replace'].includes(p.op)));
+ h.setLanguage('en');await h.ui.showPreview();await h.click('Review changes');assert.deepEqual(h.calls.find(p=>p.op==='replacement_review').included,['one']);
+ await h.click('Continue to confirmation');h.bundle.plan.language='he';await h.click('Replace armed schedule');assert.ok(!h.calls.some(p=>p.op==='replace'));
+});
+test('lost replacement response retains operation across reload and only checks its outcome',async()=>{
+ const h=await replacementHarness({failure:true});await h.ui.showPreview();await h.click('Review changes');await h.click('Continue to confirmation');await h.click('Replace armed schedule');
+ assert.equal(h.calls.filter(p=>p.op==='replace').length,1);assert.ok(h.ui.hasPending());
+ await h.click('Check replacement result');assert.equal(h.calls.filter(p=>p.op==='replace').length,1);
+ const restored=await replacementHarness({saved:h.values});await restored.ui.showPreview();assert.deepEqual(restored.calls.map(p=>p.op),['replacement_result']);assert.ok(restored.ui.hasPending());
+});
+test('replacement requires durable browser recovery identity before submitting',async()=>{
+ const h=await replacementHarness({storageFailure:true});await h.ui.showPreview();await h.click('Review changes');await h.click('Continue to confirmation');await h.click('Replace armed schedule');assert.ok(!h.calls.some(p=>p.op==='replace'));assert.ok(uxAll(h.root).some(n=>String(n.textContent).includes('Unable to save recovery')));
+});
+test('committed replacement retains receipt; stale source blocks review without rebasing',async()=>{
+ const h=await replacementHarness();await h.ui.showPreview();await h.click('Review changes');await h.click('Continue to confirmation');await h.click('Replace armed schedule');assert.ok(h.ui.hasPending());assert.ok(uxAll(h.root).some(n=>n.textContent==='View previous schedule'));
+ const stale=await replacementHarness({apiOverride:p=>p.op==='replacement_source'?{eligible:false,reason:'execute_stale',source:{}}:null});await stale.ui.showPreview();assert.ok(!uxAll(stale.root).some(n=>n.tag==='button'&&n.textContent==='Review changes'));assert.ok(!stale.calls.some(p=>p.op==='replace'));
+});
+
+test('rehearsal previews dated room states, invalidates edits and only applies explicit choices',async()=>{
+ const {runInNewContext}=await import('node:vm'),root=new UXElement('section'),calls=[];
+ const catalog={timezone:'America/New_York',start:'2027-01-08T20:00:00Z',end:'2027-01-10T00:00:00Z',moments:[{at:'2027-01-08T21:00:00Z',kinds:['candles']}],areas:{room:{en:'Example room',he:'חדר לדוגמה'}}};
+ const row=(id,reasons=[])=>({physical_id:id,name:id,entity_id:'light.'+id,areas:['room'],before:{state:'off'},event:{utc:catalog.moments[0].at,action:{state:'on'}},reasons,writers:[]});
+ const request=async(_,options)=>{const b=options&&JSON.parse(options.body);if(b)calls.push(b);return {ok:true,json:async()=>!b?{runs:[]}:b.op==='catalog'?catalog:b.op==='review'?{...catalog,selection:b.selection,snapshot_hash:'fixture',review_digest:'fixture-review',reviewed_at:'2027-01-01T00:00:00Z',related_areas:[],can_apply:true,restore_of:null,rows:b.selection.mode==='transition'?[{...row('lamp',['rehearsal_unknown']),event:null}]:[row('lamp'),row('unavailable',['execute_unavailable'])]}:{}};};
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/rehearsal.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ const context={root,document:{createElement:t=>new UXElement(t)},request,structuredClone,executionWords,crypto,itemIcon:()=>new UXElement('i')};
+ runInNewContext(source+"\nglobalThis.ui=setupRehearsal({root,getBundle:()=>({plan:{language:'en'}}),isReady:()=>true,lang:()=> 'en',sourceRun:'saved-fixture'});",context);await context.ui.open();
+ const click=key=>uxAll(root).find(n=>n.tag==='button'&&n.textContent===rehearsalWords.en[key]).onclick();
+ const room=uxAll(root).find(n=>n.value==='room');room.checked=true;room.onchange();
+ const target=uxAll(root).find(n=>n.type==='datetime-local');assert.equal(target.value,'2027-01-08T16:00');target.value='2027-01-09T12:15';target.oninput();await click('simulate');
+ assert.equal(calls[0].source_run,'saved-fixture');assert.equal(calls.at(-1).selection.source_run,'saved-fixture');assert.equal(calls.at(-1).selection.at,'2027-01-09T12:15');assert.equal(calls.at(-1).selection.mode,'moment');assert.ok(!calls.some(c=>c.op==='apply'));
+ const group=uxAll(root).find(n=>n.className==='rehearsal-room');assert.equal(group.children[0].textContent,'Example room');assert.equal(group.children.length,3);
+ const apply=()=>uxAll(root).find(n=>n.tag==='button'&&n.textContent===rehearsalWords.en.apply);assert.equal(apply().disabled,true);
+ await click('select_eligible');assert.equal(apply().disabled,true);
+ const consent=uxAll(root).find(n=>n.tag==='label'&&n.children.some(c=>c.textContent===rehearsalWords.en.confirm)).children[0];consent.checked=true;consent.onchange();assert.equal(apply().disabled,false);
+ await apply().onclick();assert.deepEqual(calls.find(c=>c.op==='apply').payload.included,['lamp']);
+ target.value='2027-01-09T13:15';target.oninput();await click('simulate');assert.equal(apply().disabled,true);assert.ok(uxAll(root).some(n=>n.tag==='input'&&n.type==='checkbox'&&n.checked&&!n.disabled&&n!==room));
+ target.value='2027-01-09T14:15';target.oninput();assert.equal(apply(),undefined);
+ const mode=uxAll(root).filter(n=>n.tag==='select')[1];mode.value='transition';mode.onchange();await click('simulate');assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.en.no_transition));
+ const count=calls.length;await click('try_moment');assert.equal(mode.value,'moment');assert.equal(calls.length,count);assert.equal(apply(),undefined);
+});
+
+ test('rehearsal result counts keep uncertain outcomes separate from confirmations',async()=>{
+ const {rehearsalOutcomes}=await import('../src/shabbat_flow/web/rehearsal.mjs');
+ assert.deepEqual(rehearsalOutcomes({included:['a','b','c','d','e'],excluded:['f'],ledger:{a:{physical_id:'a',status:'confirmed'},b:{physical_id:'b',status:'already_correct'},c:{physical_id:'c',status:'not_dispatched'},d:{physical_id:'d',status:'satisfied_uncertain'}},blocked:{}}),{confirmed:1,already:1,skipped:2,unconfirmed:2});
+});
+
+test('saved rehearsal loader reads only the exact run and rejects inactive or missing source',async()=>{
+ const {runInNewContext}=await import('node:vm');const source=fs.readFileSync(new URL('../src/shabbat_flow/web/saved-rehearsal.mjs',import.meta.url),'utf8');
+ const code=source.slice(source.indexOf('export async function loadSavedRehearsal'),source.indexOf('const query=')).replace('export ','');const id='a'.repeat(32),calls=[];let run={id,status:'armed',bundle:{plan:{language:'en'}}};
+ const context={structuredClone,request:async(path,options)=>{calls.push([path,JSON.parse(options.body)]);return {ok:true,json:async()=>run};}};runInNewContext(code+'\nglobalThis.load=loadSavedRehearsal;',context);
+ const bundle=await context.load(id);assert.deepEqual(bundle,run.bundle);assert.notEqual(bundle,run.bundle);assert.deepEqual(calls,[['/api/v2/rehearsal',{op:'source',id}]]);
+ run.status='replaced';await assert.rejects(context.load(id),/execute_stale/);await assert.rejects(context.load('bad'),/execute_missing/);
+ assert.ok(!source.includes('localStorage')&&!source.includes('sessionStorage'));
+});
+
+test('armed status links rehearsal to its exact saved run',async()=>{
+ const id='b'.repeat(32);const {root}=await uxExecution(async()=>({ok:true,json:async()=>({runs:[{id,status:'armed',start:'2027-01-08',end:'2027-01-09',timezone:'UTC',included:[],excluded:[],mapping:{}}]})}),{runId:id});
+ assert.equal(uxAll(root).find(n=>n.tag==='a'&&n.textContent===executionWords.en.saved_rehearsal).href,'./saved-rehearsal.html?id='+id+'&lang=en');
+});
+
+test('navigation badge counts only active schedules, localizes, and drops stale counts on failure',async()=>{
+ const {runInNewContext}=await import('node:vm');const main=new UXElement('main'),root={lang:'en'},calls=[];let data={runs:[{status:'armed'},{status:'running'},{status:'approved'},{status:'replaced'}]},fail=false;
+ const context={journeyWords,location:{pathname:'/saved-rehearsal.html'},document:{documentElement:root,hidden:false,querySelector:q=>q==='main'?main:null,querySelectorAll:()=>[],createElement:t=>new UXElement(t),createTextNode:text=>Object.assign(new UXElement('#text'),{textContent:text}),addEventListener(){}},window:{addEventListener(){}},MutationObserver:class{constructor(fn){context.localize=fn;}observe(){}},setInterval:fn=>context.tick=fn,request:async(path,options)=>{calls.push({path,options});if(fail)throw Error('offline');return {ok:true,json:async()=>data};},refreshGate:work=>refreshGate(work,{interval:0,hidden:()=>context.document.hidden})};
+ const code=fs.readFileSync(new URL('../src/shabbat_flow/web/navigation.mjs',import.meta.url),'utf8').replace(/^import .*\n/gm,'');runInNewContext(code+'\nglobalThis.refresh=refreshCount;',context);await new Promise(r=>setImmediate(r));
+ const armed=()=>uxAll(main).find(n=>n.href==='./armed-plans.html');const badge=()=>armed().children.find(n=>n.className==='nav-count');
+ assert.equal(badge().textContent,'2');assert.equal(armed()['aria-current'],'page');assert.match(armed()['aria-label'],/2 armed or running/);
+ root.lang='he';context.localize();assert.equal(badge().textContent,'2');assert.match(armed()['aria-label'],/תוכניות/);
+ data={runs:[{status:'disarmed'}]};await context.refresh();assert.equal(badge(),undefined);assert.equal(armed().title,'');
+ data={runs:[{status:'armed'}]};await context.refresh();assert.equal(badge().textContent,'1');fail=true;await context.refresh();assert.equal(badge(),undefined);assert.match(armed().title,/אינו זמין/);
+ const before=calls.length;context.document.hidden=true;await context.refresh();assert.equal(calls.length,before);assert.ok(calls.every(c=>c.path==='/api/v2/execution'&&c.options===undefined));
+});
+
+test('saved rehearsal mode and feedback survive refresh with localized guidance',async()=>{
+ const {runInNewContext}=await import('node:vm'),root=new UXElement('section'),calls=[];
+ const catalog={timezone:'UTC',start:'2027-01-08T15:00:00Z',end:'2027-01-09T18:00:00Z',moments:[{at:'2027-01-08T16:00:00Z',kinds:['candles']}],areas:{room:{en:'Example room',he:'חדר לדוגמה'}}};
+ const record={id:'test',kind:'rehearsal',status:'completed',start:'2027-01-07T12:00:00Z',timezone:'UTC',snapshot_hash:'fictional',selection:{at:'2027-01-08T16:00:00Z'},feedback:'Previously saved note'};
+ let fail=false;
+ const request=async(_,options)=>{const b=options&&JSON.parse(options.body);if(b)calls.push(b);if(b?.op==='feedback'){if(fail)return {ok:false,json:async()=>({error:'execute_store'})};record.feedback=b.value;return {ok:true,json:async()=>structuredClone(record)};}return {ok:true,json:async()=>!b?{runs:[structuredClone(record)]}:b.op==='catalog'?catalog:{...catalog,selection:b.selection,snapshot_hash:'fictional',review_digest:'review',reviewed_at:'2027-01-07T12:00:00Z',can_apply:true,related_areas:[],rows:[{physical_id:'ac',name:'Example A/C',entity_id:'climate.example',areas:['room'],before:{state:'off'},event:{utc:catalog.moments[0].at,action:{state:'on'}},reasons:[],information:['execute_external_off'],writers:[],contract:{domain:'climate',policy:'scheduled',mode:'heat',settings:{temperature:23},platform:{mode:'heat'}}}]}};};
+ const source=fs.readFileSync(new URL('../src/shabbat_flow/web/rehearsal.mjs',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replace(/^export /gm,'');
+ const context={root,document:{createElement:t=>new UXElement(t)},request,structuredClone,executionWords,crypto,itemIcon:()=>new UXElement('i'),language:'en'};
+ runInNewContext(source+"\nglobalThis.ui=setupRehearsal({root,getBundle:()=>({plan:{language:'en'}}),isReady:()=>true,lang:()=>language,sourceRun:'saved-fixture'});",context);await context.ui.open();
+ const button=(key,lang='en')=>uxAll(root).find(n=>n.tag==='button'&&n.textContent===rehearsalWords[lang][key]);
+ assert.equal(uxAll(root).find(n=>n.tag==='textarea').value,'Previously saved note');
+ assert.ok(uxAll(root).some(n=>n.textContent?.startsWith('Target date and time:')));
+ let note=uxAll(root).find(n=>n.tag==='textarea');note.value='Updated note';note.oninput();await button('save').onclick();await button('refresh').onclick();
+ assert.equal(uxAll(root).find(n=>n.tag==='textarea').value,'Updated note');assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.en.feedback_saved));
+ fail=true;note=uxAll(root).find(n=>n.tag==='textarea');note.value='Keep unsaved text';note.oninput();await button('save').onclick();assert.equal(note.value,'Keep unsaved text');assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.en.feedback_failed));
+ const policy=uxAll(root).filter(n=>n.tag==='select')[2];assert.ok(policy.children.some(n=>n.value==='scheduled'));policy.value='scheduled';policy.onchange();
+ const room=uxAll(root).find(n=>n.value==='room');room.checked=true;room.onchange();await button('simulate').onclick();
+ assert.equal(calls.at(-1).selection.settings_policy,'scheduled');assert.ok(uxAll(root).some(n=>n.textContent?.includes('Mode Heating')));assert.ok(uxAll(root).some(n=>n.textContent===executionWords.en.execute_external_off));
+ policy.value='preserve';policy.onchange();assert.equal(button('apply'),undefined);policy.value='scheduled';policy.onchange();
+ context.language='he';context.ui=context.ui.localize();await new Promise(r=>setImmediate(r));assert.equal(uxAll(root).filter(n=>n.tag==='select')[2].value,'scheduled');assert.ok(uxAll(root).some(n=>n.textContent===rehearsalWords.he.scheduled_help));
+ assert.ok(!calls.some(c=>c.op==='apply'));
+});
+
+
+test('daytime presets coexist with evening use and resolve each segment end',()=>{
+ const b=structuredClone(period),room='room_a',segment=b.plan.snapshot.segments[0];
+ b.config.profiles.daytime={label:{en:'Morning',he:'בוקר'},room,purpose:'other',groups:[],window:{start:{anchor:'sunrise',offset_minutes:120},end:{anchor:'end',offset_minutes:0}}};
+ b.plan.room_uses=[];
+ const next=setRoomChoice(b,segment.id,room,'other','daytime');
+ assert.equal(next.plan.room_uses[0].end,resolveWindowTime({anchor:'end',offset_minutes:0},segment,b.plan.snapshot.timezone));
+ assert.equal(next.plan.room_uses[0].start,resolveWindowTime({anchor:'sunrise',offset_minutes:120},segment,b.plan.snapshot.timezone));
+ const withSleep=setRoomChoice(next,segment.id,room,'sleeping','room_a_early');
+ assert.equal(withSleep.plan.room_uses.length,2);
+ const custom=structuredClone(next);custom.plan.room_uses[0].start=segment.sunrise;
+ assert.equal(setRoomChoice(custom,segment.id,room,'other','daytime').plan.room_uses[0].start,segment.sunrise);
+ assert.deepEqual(b.plan.room_uses,[]);
+});
+
+test('climate overview includes unmanaged sources, missing rooms and frozen policy in both languages',async()=>{
+ const {renderClimateSummary}=await import('../src/shabbat_flow/web/climate-summary.mjs');
+ const node=(tag,text='',className='')=>({tag,text,className,children:[],append(...items){this.children.push(...items);}});
+ const stats={minimum:0,maximum:20,mean:10,latest:20,valid:2,expected:3};
+ const data={rows:[{name:'Example A/C',rooms:[{en:'Bedroom',he:'חדר שינה'}],kind:'unit',scope:'managed',temperature:stats,policy:{direction:'heat',target:21,target_source:'frozen',start_delta:2,stop_delta:.5,minimum_on:5,minimum_off:10}},{name:'Unmanaged A/C',rooms:['Other room'],kind:'unit',scope:'other',temperature:stats,policy:null}],outdoor:{source:null,temperature:{valid:0,expected:3}},missing_rooms:['No sensor'],partial:true,truncated:false};
+ const before=structuredClone(data),text=n=>[n.text,...n.children.map(text)].join(' ');
+ for(const lang of ['en','he']){const root=renderClimateSummary(data,{node,t:k=>{assert.ok(catalogs[lang][k],k);return catalogs[lang][k];},lang:()=>lang});const output=text(root);assert.match(output,/0.0–20.0/);assert.match(output,/2\/3/);assert.match(output,/19.0/);assert.match(output,/No sensor/);assert.ok(output.includes(catalogs[lang].cs_other));assert.ok(output.includes(catalogs[lang].cs_no_outdoor));assert.ok(output.includes(catalogs[lang].cs_frozen));}
+ assert.deepEqual(data,before);
+});
+
+test('reports hide replaced versions by default and order same-period history deterministically',async()=>{
+ const {filterReports}=await import('../src/shabbat_flow/web/review-ui.mjs');
+ const old={id:'a',kind:'plan',start:'2027-01-08T14:00:00Z',created_at:'2027-01-06T14:00:00Z',status:'replaced'},done={...old,id:'c',status:'completed',created_at:'2027-01-07T14:00:00Z'},middle={...old,id:'b',created_at:'2027-01-06T15:00:00Z'};
+ const runs=[old,middle,done],before=structuredClone(runs);
+ assert.deepEqual(filterReports(runs,{}),[done]);
+ assert.deepEqual(filterReports(runs,{showReplaced:true}),[done,middle,old]);
+ assert.deepEqual(filterReports(runs,{showReplaced:true,status:'completed'}),[done]);
+ assert.deepEqual(runs,before);
+});
+test('replacement notice links only a valid retained successor in both languages',async()=>{
+ const {renderReplacement,reviewWords}=await import('../src/shabbat_flow/web/review-ui.mjs');
+ const node=(tag,text)=>({tag,text,children:[],append(...items){this.children.push(...items);}}),run={id:'a'.repeat(32),status:'replaced'};
+ for(const language of ['en','he']){
+  const options={node,lang:()=>language};
+  const notice=renderReplacement(run,{state:'available',id:'b'.repeat(32),status:'completed'},options);
+  assert.equal(notice.children.at(-1).href,'./observation.html?run='+'b'.repeat(32));
+  assert.equal(notice.children.at(-1).text,reviewWords[language].replacement_completed);
+  for(const replacement of [null,{state:'unavailable'},{state:'available',id:run.id},{state:'available',id:'javascript:bad'}]){
+   const missing=renderReplacement(run,replacement,options);assert.equal(missing.children.at(-1).text,reviewWords[language].replacement_unavailable);assert.ok(!missing.children.some(n=>n.href));
+  }
+ }
+});
+
+const temporary=await import('../src/shabbat_flow/web/temporary-usage.mjs');
+const temporaryBundle=JSON.parse(fs.readFileSync(new URL('../examples/temporary-usage.json',import.meta.url)));
+test('temporary room choices round trip without changing permanent configuration',()=>{
+ const b=structuredClone(temporaryBundle),before=JSON.stringify(b);const item={...b.plan.temporary_usage[0],end:'2027-01-08T10:00:00+02:00'};
+ const next=temporary.saveTemporaryUsage(b,item);assert.equal(JSON.stringify(b),before);assert.deepEqual(next.config,b.config);assert.equal(next.plan.temporary_usage.length,1);
+ assert.deepEqual(parsePeriodDraft(JSON.stringify(next)),next);assert.equal(next.plan.temporary_usage[0].end,item.end);
+ const removed=temporary.removeTemporaryUsage(next,item.id);assert.equal(removed.plan.temporary_usage,undefined);assert.deepEqual(removed.config,b.config);
+});
+test('temporary defaults use sleeping timing, reject overlap, do not recur on copy day',()=>{
+ const b=structuredClone(temporaryBundle),a=b.plan.temporary_usage[0];
+ const created=temporary.newTemporaryUsage(b,'family','day_1');assert.equal(created.sleep_profile,'sleep');assert.equal(created.lighting,'off');assert.equal(created.hvac,'sleeping');assert.equal(created.start,'2027-01-07T22:40:00+02:00');
+ assert.throws(()=>temporary.saveTemporaryUsage(b,{...a,id:'overlap'}),/temporary_overlap/);
+ const copied=copyPreviousDay(b,'day_2');assert.deepEqual(copied.plan.temporary_usage,b.plan.temporary_usage);
+ const empty=temporary.removeTemporaryUsage(b,a.id);assert.equal(copyPreviousDay(empty,'day_2').plan.temporary_usage,undefined);
+});
+test('temporary words and conditional summary have English Hebrew parity',()=>{
+ assert.deepEqual(Object.keys(temporary.temporaryWords.en).sort(),Object.keys(temporary.temporaryWords.he).sort());
+ for(const lang of ['en','he']){assert.ok(temporary.usageSummary(temporaryBundle.plan.temporary_usage[0],lang));assert.ok(temporary.temporaryWords[lang].thermal);}
+});
+test('exported temporary plan imports without trusting old preview',()=>{
+ const imported=parsePeriodDraft(JSON.stringify({...temporaryBundle,preview:{events:[{invalid:true}]}}));assert.deepEqual(imported,temporaryBundle);assert.equal(imported.preview,undefined);
+});
+test('temporary editor rejects stale saves and exposes localized validation',async()=>{
+ const b=structuredClone(temporaryBundle),state={item:structuredClone(b.plan.temporary_usage[0])};let current=b,changed=0,resolve;
+ const node=(tag,text,cls)=>{const n=new UXElement(tag);n.textContent=text;n.className=cls;n.querySelectorAll=()=>[];return n;};
+ const root=temporary.renderTemporaryUsage({bundle:b,node,lang:()=> 'en',state,onChange:()=>changed++,onOpen:()=>{},onClose:()=>{},validate:()=>new Promise(r=>resolve=r),errorText:x=>x,getBundle:()=>current});
+ const save=uxAll(root).find(n=>n.textContent===temporary.temporaryWords.en.save);const pending=save.onclick();current=structuredClone(b);resolve();await pending;
+ assert.equal(changed,0);assert.ok(uxAll(root).some(n=>n.textContent===temporary.temporaryWords.en.stale));
+});
+
+
+test('lighting review uses exact events, keeps unknown and excluded distinct, and does not mutate sources',async()=>{
+ const {draftLighting,savedLighting,lightingIntervals,lightingState,lightingTarget,lightingWindows,lightingWords}=await import('../src/shabbat_flow/web/lighting-review.mjs');
+ const bundle=JSON.parse(fs.readFileSync(new URL('../examples/temporary-usage.json',import.meta.url)));
+ const start=bundle.plan.snapshot.preparation_start,end=bundle.plan.snapshot.end,load=Object.values(bundle.config.loads).find(l=>l.kind==='binary');
+ const result={complete:true,events:[{physical_id:load.physical_id,local:new Date(Date.parse(start)+3600000).toISOString(),action:{type:'state',state:'on'},reasons:[]}],temporary_usage:{reconciled:[]}};
+ const before=JSON.stringify({bundle,result}),data=draftLighting(bundle,result),d=data.devices.find(v=>v.id===load.physical_id);
+ assert.ok(data.devices.every(d=>d.role!=='appliance'));
+ assert.equal(lightingState(data,d,Date.parse(start)),'unknown');assert.equal(lightingState(data,d,Date.parse(start)+3600000),'on');
+ assert.deepEqual(lightingIntervals(data,d,Date.parse(start),Date.parse(end)).map(v=>v.state),['unknown','on']);
+ assert.equal(lightingState(data,{...d,included:false},Date.parse(end)),'excluded');assert.equal(JSON.stringify({bundle,result}),before);
+ const saved=savedLighting({...data,devices:[d],coverage:[{...d,id:'excluded',category:'lighting'}]});assert.equal(saved.devices.find(v=>v.id==='excluded').included,false);
+ assert.equal(lightingTarget('1900-01-01T10:00',data),null);assert.ok(lightingWindows(data).every(v=>v.end>v.start));
+ assert.deepEqual(Object.keys(lightingWords.en).sort(),Object.keys(lightingWords.he).sort());
+ const dst={start:'2026-10-25T00:00:00+03:00',end:'2026-10-25T04:00:00+02:00',timezone:'Asia/Jerusalem'};assert.equal(lightingTarget('2026-10-25T01:30',dst),null);
 });

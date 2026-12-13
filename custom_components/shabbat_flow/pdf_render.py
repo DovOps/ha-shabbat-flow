@@ -129,7 +129,9 @@ def render_pdf(data,lang,kind):
     for file in ('i18n.json','period-i18n.json'):catalogs.update(json.loads((ROOT/'www'/file).read_text())[lang])
     t=lambda key:words.get(key,catalogs.get(key,key));story=[];out=io.BytesIO()
     def text(value,size=9,bold=False):story.append(Text(value,lang,size,bold));story.append(Spacer(1,5))
-    def title(value):text(value,14,True)
+    def title(value):
+        text(value,14,True)
+        for flowable in story[-2:]:flowable.keepWithNext=True
     def label(value):return value.get(lang,next(iter(value.values()),'')) if isinstance(value,dict) else t(str(value))
     def table(headers,rows,widths=None):
         if not rows:return
@@ -141,6 +143,44 @@ def render_pdf(data,lang,kind):
     start=run['start'] if run else snapshot['preparation_start'];end=run['end'] if run else snapshot['end'];a,b=stamp(start),stamp(end)
     image=Image(str(ROOT/'www/logo.png'),width=210,height=210*100/320,kind='proportional');image.hAlign='RIGHT' if lang=='he' else 'LEFT';story.append(image);story.append(Spacer(1,12));title(t('preview') if not run else t('climate' if run.get('kind')=='climate_study' else 'report'))
     text(f'{fmt(start)} — {fmt(end)} · {snapshot["timezone"]}');text(t('generated')+': '+datetime.now(zone).strftime('%d/%m/%Y %H:%M'));text(('Control and observation — see execution ledger; state agreement is not proof of command success.' if lang=='en' else 'ביצוע ומעקב — עיינו ביומן הביצוע; התאמת מצב אינה הוכחה להצלחת פקודה.') if data.get('execution') else t('notice') if run else t('report_preview'))
+    if plan.get('temporary_usage'):
+        usage_words=json.loads((ROOT/'www/armed-plan-i18n.json').read_text())[lang]
+        title(usage_words['temporary_title'])
+        for item in plan['temporary_usage']:
+            text(label(config['rooms'][item['room']])+' · '+usage_words['temporary_sleeping'],10,True)
+            text(fmt(item['start'])+' - '+fmt(item['end']))
+            text(usage_words['temporary_'+item['lighting']]+' · '+usage_words['temporary_'+('sleeping_hvac' if item['hvac']=='sleeping' else item['hvac'])])
+            if item.get('sleep_profile') in config['profiles']:text(usage_words['temporary_source']+': '+label(config['rooms'][config['profiles'][item['sleep_profile']]['room']]))
+            if item.get('preserve_night'):text(usage_words['temporary_night']+': '+', '.join(label(config['loads'][k]['label']) for k in item['preserve_night']))
+            if item.get('note'):text(item['note'])
+        text(usage_words['temporary_restore'])
+    if run:
+        from .reports import climate_summary
+        climate=data.get('climate_summary') or climate_summary(run,data.get('execution'))
+        title(t('cs_title'));text(t('cs_hint'))
+        if climate['partial']:text(t('cs_partial'))
+        n=lambda v:'—' if v is None else f'{v:.1f}'
+        span=lambda stats:'\u200e'+n(stats['minimum'])+'–'+n(stats['maximum'])+'\u200e' if stats['valid'] else '—'
+        outside=climate['outdoor'];stats=outside['temperature']
+        text(t('cs_outdoor')+': '+span(stats)+' °C · '+t('cs_mean')+': '+n(stats['mean'])+' · '+t('cs_latest')+': '+n(stats['latest'])+' · '+t('cs_samples')+': '+str(stats['valid'])+'/'+str(stats['expected']),10,True)
+        text(t('cs_weather')+': '+str((outside['source'] or {}).get('name') or (outside['source'] or {}).get('entity_id')) if outside['source'] else t('cs_no_outdoor'))
+        table([t('cs_'+k) for k in ('room','scope','range','mean','latest','samples')],
+              [[' / '.join(label(v) for v in row['rooms'])+'\n'+t('cs_'+row['kind'])+' · '+row['name'],t('cs_'+row['scope']),span(row['temperature']),n(row['temperature']['mean']),n(row['temperature']['latest']),str(row['temperature']['valid'])+'/'+str(row['temperature']['expected'])] for row in climate['rows']], [164,75,75,62,62,61])
+        if not climate['rows']:text(t('cs_missing'))
+        if climate['missing_rooms']:text(t('cs_missing_rooms')+': '+', '.join(label(v) for v in climate['missing_rooms']))
+        if climate['truncated']:text(t('cs_truncated'))
+        policies=[row for row in climate['rows'] if row['policy']]
+        if policies:
+            title(t('cs_policies'));text(t('cs_policy_hint'))
+            rows=[]
+            for row in policies:
+                policy=row['policy'];target=policy['target']
+                starts=[]
+                if target is not None:
+                    if policy['direction']!='cool':starts.append(t('cs_heat_below')+' '+n(target-policy['start_delta']))
+                    if policy['direction']!='heat':starts.append(t('cs_cool_above')+' '+n(target+policy['start_delta']))
+                rows.append([' / '.join(label(v) for v in row['rooms']),n(target)+' °C\n'+t('cs_'+policy['target_source']),'\n'.join(starts) or '—',t('cs_start_delta')+': '+n(policy['start_delta'])+'\n'+t('cs_stop_delta')+': '+n(policy['stop_delta']),t('cs_minimum_on')+': '+str(policy['minimum_on'])+'\n'+t('cs_minimum_off')+': '+str(policy['minimum_off'])])
+            table([t('cs_room'),t('cs_target'),t('cs_start_condition'),t('cs_tolerances'),t('cs_dwell')],rows,[134,80,100,90,95])
     if config.get('climate_platforms'):
         from .engine.climate_policy import resolve_platform
         title('Shared outdoor A/C systems' if lang=='en' else 'מערכות מיזוג עם יחידה חיצונית משותפת')
@@ -148,14 +188,8 @@ def render_pdf(data,lang,kind):
             policy=resolve_platform(group,snapshot)
             names={'cool':'Cool','heat':'Heat','suppress':'Skip conflicting requests','align':'Use selected system mode','fixed':'Weekly choice','weather':'Entered forecast reference','fallback':'Fallback: no matching forecast reference'} if lang=='en' else {'cool':'קירור','heat':'חימום','suppress':'דילוג על בקשות סותרות','align':'שימוש במצב המערכת','fixed':'בחירה שבועית','weather':'תחזית שהוזנה','fallback':'ברירת מחדל: אין תחזית תואמת'}
             text(' · '.join([group['name'],names[policy['mode']],names[policy['conflict']],names[policy['basis']]]))
+            if policy.get('stop_conflicts'):text('May stop conflicting mapped units, including excluded units, before a managed start. Verify Off and wait one minute; no automatic restoration.' if lang=='en' else 'ניתן לכבות יחידות משויכות סותרות, כולל יחידות מוחרגות, לפני הפעלה מנוהלת. נדרש אישור כיבוי והמתנה של דקה; אין החזרה אוטומטית.')
         text('Timings below show demand. Outdoor-system policy constrains actual starts; incompatible or unavailable members prevent starts. Off remains scheduled.' if lang=='en' else 'הזמנים להלן מציגים דרישה. מדיניות המערכת מגבילה הפעלות בפועל; יחידות במצב סותר או לא זמינות מונעות הפעלה. הכיבוי נשאר מתוזמן.')
-    if data.get('execution'):
-        execution=data['execution'];title('Execution ledger' if lang=='en' else 'יומן ביצוע')
-        text(execution['status']+' · '+execution['id'])
-        table([t('device'),t('action'),t('time'),'Outcome' if lang=='en' else 'תוצאה'],[[execution['mapping'].get(v['physical_id'],{}).get('entity_id',v['physical_id']),t(v.get('wanted','unknown')),fmt(v['at']),t(v['status'])+(' · '+t(v['reason']) if v.get('reason') else '')] for v in execution['ledger'].values()])
-        for physical,runtime in execution.get('thermal',{}).items():
-            title(t('thermal_history')+' · '+execution['mapping'].get(physical,{}).get('entity_id',physical))
-            table([t('time'),t('reason'),t('current')+' / '+t('target'),t('mode')],[[fmt(v['at']),t(v['status']),str(v.get('measured',''))+' / '+str(v.get('target',''))+' '+v.get('unit',''),t(v.get('mode',''))] for v in runtime.get('history',[])])
     if run:
         text(run['id']+' · '+run.get('snapshot_hash',''),7)
         if run['status']!='completed':text(t('partial'),11,True)
@@ -226,12 +260,24 @@ def render_pdf(data,lang,kind):
             for offset in range(0,len(bands),10):story.append(Chart(a,b,[],bands[offset:offset+10],lang,zone))
             title(t('table'));table([t(k) for k in ('time','power','mode','hvac_action','current','target','reference','outdoor')],rows,[99,48,58,58,59,59,59,59])
         if not targets:text(t('no_data'))
+        if data.get('execution'):
+            execution=data['execution'];title('Execution ledger' if lang=='en' else 'יומן ביצוע')
+            text(execution['status']+' · '+execution['id'])
+            table([t('device'),t('action'),t('time'),'Outcome' if lang=='en' else 'תוצאה'],[[execution['mapping'].get(v['physical_id'],{}).get('entity_id',v['physical_id']),t(v.get('wanted','unknown')),fmt(v['at']),t(v['status'])+(' · '+t(v['reason']) if v.get('reason') else '')] for v in execution['ledger'].values()])
+            for physical,runtime in execution.get('thermal',{}).items():
+                title(t('thermal_history')+' · '+execution['mapping'].get(physical,{}).get('entity_id',physical))
+                table([t('time'),t('reason'),t('current')+' / '+t('target'),t('mode')],[[fmt(v['at']),t(v['status']),str(v.get('measured',''))+' / '+str(v.get('target',''))+' '+v.get('unit',''),t(v.get('mode',''))] for v in runtime.get('history',[])])
         if run.get('comfort'):
             title(t('comfort'));text(t('notice'));conditions={c['id']:c for c in run.get('preview',{}).get('flex',{}).get('conditions',[])}
             table([t(k) for k in ('time','device','current','action','reason')],[[fmt(d['at']),label(config.get('loads',{}).get(conditions.get(d['id'],{}).get('load'),{}).get('label',d.get('source','—'))),str(d.get('temperature','—'))+' '+str(d.get('unit') or ''),t(d.get('intent','unknown')),t(d.get('reason','unknown'))] for d in run['comfort'].get('decisions',[])],[99,130,60,60,150])
     else:
         from .engine.schedule import compile_schedule
         preview=compile_schedule(config,plan)
+        if preview.get('temporary_usage',{}).get('reconciled'):
+            title(usage_words['temporary_reconciled'])
+            for entry in preview['temporary_usage']['reconciled']:
+                load=next(v for v in config['loads'].values() if v['physical_id']==entry['physical_id'])
+                text(label(load['label'])+' · '+fmt(entry['utc']))
         title(t('meals'))
         for segment in snapshot.get('segments',[]):
             text(fmt(segment['start'])+' · '+ ' · '.join(segment.get('calendar_details',[])),11,True)

@@ -1,3 +1,10 @@
+import {draftLighting,renderLightingReview,lightingWords} from './lighting-review.mjs';
+const lightingReviewState={};
+import {renderTemporaryUsage,renderTemporarySummary,newTemporaryUsage,temporaryWords} from './temporary-usage.mjs';
+import {loadNotice} from './loading.mjs';
+import {setupReplacement,replacementApi,replacementDraftKey,replacementWords} from './replacement.mjs';
+import {journeyWords} from './journey-words.mjs';
+import {draftState,uxWords} from './ux-state.mjs';
 import {renderCommonAreas} from './common-areas.mjs';
 import {renderWeeklyClimate,renderWeeklyClimateSummary} from './weekly-climate.mjs';
 import {thermalSummary,thermalAction} from './climate-ui.mjs';
@@ -17,18 +24,26 @@ import {renderPrintReport} from './period-report.mjs';
 import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
 import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
-const householdMode=new URLSearchParams(location.search).get('household')==='1';
+const replaceId=new URLSearchParams(location.search).get('replace');
+const replacementMode=/^[a-f0-9]{32}$/.test(replaceId??'');
+const householdMode=replacementMode||new URLSearchParams(location.search).get('household')==='1';
+let replacementSource=null,leavingReplacement=false;
+const temporaryEditor={item:null};
+function openTemporary(room,item){temporaryEditor.item=item?structuredClone(item):newTemporaryUsage(bundle,room,activeDay);render();document.querySelector('.temporary-editor select')?.focus();document.getElementById('temporary-usage')?.scrollIntoView({block:'center'});}
 let commonAreaCatalog=[],commonAreasLoaded=false;const commonAreaView={};
-let observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,rehearsalUI=null,flowStep='plan';
+let observationUI=null,observationPrint=null,flexInventory=null,operationalStatus=null,executionUI=null,rehearsalUI=null,flowStep='plan';
 let bundle,initial,catalogs,result=null,revision=0,lastMessage=null,activeDay=null,pendingCopy=null,calendarData=null;
-const draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
+let draftKey=householdMode?'shabbat-flow-household-draft-v2':PERIOD_DRAFT_KEY;
+let draftTracker;
 const $=id=>document.getElementById(id);
 const lang=()=>bundle?.plan.language||'en';
 const t=key=>translate(catalogs,lang(),key);
 function node(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;}
 function message(key,error=false){lastMessage={key,error};$('status').textContent=t(key);$('status').className=error?'error':'';}
-function error(error){const key='error_'+error.message;message(Object.hasOwn(catalogs[lang()],key)?key:'error_internal',true);}
-function changed(){executionUI?.invalidate();pendingCopy=null;revision++;result=null;$('export').disabled=true;$('export-pdf').disabled=true;$('print-report').replaceChildren();$('timeline').replaceChildren();message('period_dirty');workflow();}
+function error(error){renderDraft();const key='error_'+error.message;message(Object.hasOwn(catalogs[lang()],key)?key:'error_internal',true);}
+function renderDraft(){if(!bundle||!draftTracker)return;const w=uxWords[lang()],state=draftTracker.status(bundle),root=$('draft-state');root.replaceChildren(node('h2',w.draft),node('strong',w[state.failed?'storage':state.saved?'saved':state.hasSavedDraft?'unsaved':'never']),node('p',w.local,'hint'));if(state.savedAt)root.append(node('p',w.saved_at+': '+new Date(state.savedAt).toLocaleString(lang()),'hint'));}
+function discardAllowed(){return !draftTracker?.status(bundle).dirty||window.confirm(uxWords[lang()].leave);}
+function changed(){if(replacementMode&&draftTracker){try{draftTracker.save(bundle);}catch{}}renderDraft();executionUI?.invalidate();pendingCopy=null;revision++;result=null;$('export').disabled=true;$('export-pdf').disabled=true;$('print-report').replaceChildren();$('timeline').replaceChildren();message('period_dirty');workflow();}
 function button(key,fn){const n=node('button',t(key));n.type='button';n.addEventListener('click',fn);return n;}
 function field(key,value,fn,options,sourceRole){
   const label=node('label',undefined,'field');label.append(node('span',t(key)));
@@ -101,25 +116,35 @@ const flowWords={en:{plan:'1 · Plan',preview:'2 · Preview',armed:'3 · Armed s
 function setFlow(step,focus=false){
  if(!householdMode)return;if(flowStep!==step){$('status').textContent='';lastMessage=null;}flowStep=step;document.body.dataset.householdFlow=step;const w=flowWords[lang()];
  const nav=$('flow-nav');nav.hidden=false;nav.replaceChildren();
- for(const key of ['plan','preview','armed','tests','observe']){const b=node('button',w[key]);b.type='button';b.setAttribute('aria-current',key===step?'step':'false');
-  b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;}}else if(key==='tests'){await openRehearsal();}else setFlow(key,true);};nav.append(b);}
- $('period-form').hidden=step!=='plan';$('plan-command-drawer').hidden=step!=='plan';$('plan-operational-status').hidden=step!=='plan';
+ for(const key of (replacementMode?['plan','preview']:['plan','preview','armed','tests','observe'])){const b=node('button',w[key]);b.type='button';b.setAttribute('aria-current',key===step?'step':'false');
+  b.onclick=async()=>{if(key==='preview'){await preview();}else if(key==='armed'){setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){$('status').textContent=executionWords[lang()][e.message]??uxWords[lang()].unknown;}}else if(key==='tests'){await openRehearsal();}else setFlow(key,true);};nav.append(b);}
+ $('period-form').hidden=step!=='plan';$('plan-command-drawer').hidden=step!=='plan';$('plan-operational-status').hidden=false;
  $('schedule-preview').hidden=step!=='preview';$('execution-panel').hidden=!['preview','armed'].includes(step);$('rehearsal-panel').hidden=step!=='tests';$('observe-panel').hidden=step!=='observe';
- $('workflow-title').textContent=w.help;$('workflow-help').textContent=w.note;$('workflow-note').textContent=step==='armed'?executionWords[lang()].frozen_notice:'';$('workflow-state').textContent='';
- document.querySelector('.planner-intro p').textContent=w.note;
+ $('workflow-title').textContent=w.help;$('workflow-help').textContent='';$('workflow-note').textContent=step==='armed'?executionWords[lang()].frozen_notice:'';$('workflow-state').textContent='';
+ document.querySelector('.planner-intro p').textContent=step==='plan'?w.note:'';
  $('schedule-preview').querySelector('[data-i18n=period_limits]').textContent=executionWords[lang()].planned_notice;
  const badge=document.querySelector('.planner-intro .badge');badge.textContent=step==='preview'?w.review:step==='plan'?w.draft:w[keyForBadge(step)]??w.status_title;
  $('planner-title').textContent=step==='plan'?w.edit:step==='preview'?w.preview_title:step==='armed'?w.status_title:w[step];
- if(focus){const target=$(step==='preview'?'schedule-preview':step==='armed'?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
+ if(replacementMode){
+  const r=replacementWords[lang()];$('workflow-title').textContent=r.title;$('planner-title').textContent=r[step==='plan'?'edit':'review_title'];badge.textContent=r.draft;
+  document.querySelector('.planner-intro p').textContent=r.editing;
+  $('plan-command-drawer').hidden=true;$('schedule-preview').hidden=true;$('rehearsal-panel').hidden=true;$('observe-panel').hidden=true;
+  $('plan-operational-status').textContent=r.cutoff+': '+safeTime(replacementSource.deadline);
+  if(executionUI?.hasPending?.()){$('period-form').hidden=true;$('schedule-preview').hidden=true;$('execution-panel').hidden=false;nav.hidden=true;badge.textContent=r[executionUI.resultStatus?.()==='committed'?'success':'unknown'];$('planner-title').textContent=r.title;document.querySelector('.planner-intro p').textContent='';$('draft-state').hidden=true;$('plan-operational-status').hidden=true;}else $('draft-state').hidden=false;
+ }
+ if(focus){const target=$(step==='preview'?(replacementMode?'execution-panel':'schedule-preview'):step==='armed'?'execution-panel':step==='tests'?'rehearsal-panel':step==='observe'?'observe-panel':'period-form');target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'smooth'});}
 }
 function keyForBadge(step){return step==='armed'?'status_title':step;}
 async function openRehearsal(){setFlow('tests',true);await rehearsalUI?.open();}
-function setupControl(){executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onRehearse:openRehearsal,onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}
-function workflow(){
+function setupControl(){
+ if(replacementMode){executionUI=setupReplacement({root:$('execution-panel'),source:replacementSource,getBundle:()=>structuredClone(bundle),lang,storageKey:draftKey,onState:()=>setFlow('preview'),onEdit:()=>setFlow('plan',true),onCancel:()=>{leavingReplacement=true;location.href='./armed-plan.html?id='+replaceId+'&lang='+lang();}});return;}
+ executionUI=setupExecution({integrated:true,onState:step=>setFlow(step),onEdit:()=>setFlow('plan',true),onRehearse:openRehearsal,onChange:()=>operationalStatus?.refresh(),root:$('execution-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang});}
+function workflow(){renderDraft();
  const actionWords=planStatusWords[lang()];$('command-drawer-title').textContent=actionWords.actions;$('command-drawer-state').textContent=actionWords[result?.complete?'ready':'draft'];$('run-menu').textContent=actionWords.run_menu;operationalStatus?.render();
  $('native-print').textContent=pdfWords[lang()].print;$('native-print').disabled=!result?.complete;
  for(const [id,key]of [['preview-save','save'],['preview-pdf','export_pdf'],['preview-export','export']]){$(id).textContent=t(key);$(id).disabled=id!=='preview-save'&&!result?.complete;}
- $('preview-print').textContent=pdfWords[lang()].print;$('preview-print').disabled=!result?.complete;
+ $('preview-pdf').textContent=uxWords[lang()].pdf;$('preview-export').textContent=uxWords[lang()].json;$('preview-more-exports').textContent=uxWords[lang()].more_exports;$('preview-export-scope').textContent=uxWords[lang()].export_scope;
+ $('preview-print').textContent=uxWords[lang()].print;$('preview-print').disabled=!result?.complete;
  const words=reviewWords[lang()],ready=!!result?.complete;$('planner-title').textContent=words.plan_title;
  for(const [id,key]of [['workflow-title','next'],['workflow-help','guide'],['workflow-note','draft_note'],['more-menu','more'],['export-menu','exports']])$(id).textContent=words[key];
  $('rehearsal-jump').hidden=!householdMode;$('rehearsal-jump').textContent=rehearsalWords[lang()].title;
@@ -133,7 +158,7 @@ function render(){
   document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(householdMode&&n.dataset.i18n==='period_notice'?'household_notice':n.dataset.i18n));
   workflow();if(lastMessage)message(lastMessage.key,lastMessage.error);
   const root=$('period-form');root.replaceChildren();
-  root.append(renderWeeklyClimate({bundle,node,lang,getBundle:()=>bundle,onChange:(next,redraw)=>{bundle=next;changed();if(redraw)render();}}));
+  const journey=journeyWords[lang()];const jump=node('nav',undefined,'section-jump');jump.setAttribute('aria-label',journey.jump);for(const [id,label]of [['day-arrangements',journey.daily],['day-meals',journey.meals],['period-wide',journey.whole]]){const a=node('a',label);a.href='#'+id;jump.append(a);}root.append(jump);
   const segments=bundle.plan.snapshot.segments;
   if(!segments.some(v=>v.id===activeDay))activeDay=segments[0].id;
   const segment=segments.find(v=>v.id===activeDay),index=segments.indexOf(segment);
@@ -142,7 +167,7 @@ function render(){
     const tab=node('button',dayLabel(day,i));tab.type='button';tab.setAttribute('aria-pressed',String(day.id===activeDay));
     tab.addEventListener('click',()=>{activeDay=day.id;pendingCopy=null;render();});nav.append(tab);
   });root.append(nav);
-  const main=section('family_plan');main.querySelector('h2').textContent=`${t(segment.kind)} · ${dayLabel(segment,index)}`;
+  const main=section('family_plan');main.id='day-arrangements';main.querySelector('h2').textContent=`${t(segment.kind)} · ${dayLabel(segment,index)}`;
   main.append(node('p',`${t('candle_lighting')}: ${safeTime(segment.candle_lighting)}`,'hint'));
   if(segment.calendar_details?.length)main.append(node('p',segment.calendar_details.join(' · '),'calendar-details'));
   const state=dayHomeState(bundle.plan,segment),homeOptions=options(['home_state','away_state','unset']).map(([id,label])=>[id.replace('_state',''),label]);
@@ -167,11 +192,15 @@ function render(){
     review.append(button('apply_copy',()=>{const candidate=pendingCopy.candidate;candidate.plan.language=lang();applyChange(candidate);}),button('cancel_copy',()=>{pendingCopy=null;render();}));main.append(review);
   }
   root.append(main);
-  if(householdMode)root.append(renderCommonAreas({bundle,viewState:commonAreaView,catalog:commonAreaCatalog,loaded:commonAreasLoaded,node,lang,getBundle:()=>bundle,onChange:(next,catalog)=>{if(catalog)commonAreaCatalog=catalog;applyChange(next);}}));
+
   const extra=node('details',undefined,'card optional-activities');extra.append(node('summary',reviewWords[lang()].optional),renderFlexible({bundle,segment,node,lang,changed,render,inventory:flexInventory}));
-  for(const purpose of ['sleeping','recreation']){
-    const panel=section(purpose),tiles=node('div',undefined,'room-tiles');
+  for(const purpose of ['sleeping','recreation','other']){
+    const daytime=purpose==='other';
+    if(daytime&&!Object.values(bundle.config.profiles).some(p=>p.purpose==='other'&&p.window?.end?.anchor==='end'))continue;
+    const panel=section(daytime?'daytime_common':purpose),tiles=node('div',undefined,'room-tiles');
+    if(daytime)panel.append(node('p',t('daytime_help'),'hint'));
     for(const [room,label] of Object.entries(bundle.config.rooms)){
+      if(daytime&&!availableProfiles(bundle.config,room,purpose).some(([,p])=>p.window?.end?.anchor==='end'))continue;
       const matches=dayUses.filter(v=>v.room===room&&v.purpose===purpose),use=matches[0];
       if(!matches.length&&!availableProfiles(bundle.config,room,purpose).length)continue;
       const tile=node('div',undefined,'room-tile'+(use?' selected':''));tile.append(node('h3',label[lang()]));tile.querySelector('h3').prepend(itemIcon(room));
@@ -196,7 +225,7 @@ function render(){
     }
     panel.append(tiles);root.append(panel);
   }
-  const napsPanel=section('naps_title');napsPanel.append(node('p',t('naps_help'),'hint'));
+  const napsPanel=section('naps_title');napsPanel.append(node('p',t(bundle.config.nap_nightlights?'naps_nightlights_help':'naps_help'),'hint'));
   const napRooms=Object.entries(bundle.config.rooms).filter(([room])=>availableProfiles(bundle.config,room,'sleeping').length);
   for(const [room,label] of napRooms){const row=node('div',undefined,'room-tile');row.id='nap-room-'+room;const issue=node('p',undefined,'error');issue.setAttribute('role','alert');row.append(node('h3',label[lang()]),button('add_nap',()=>{try{applyChange(addNap(bundle,segment.id,room));const target=document.getElementById('nap-room-'+room);target?.scrollIntoView({block:'center'});target?.querySelector('input')?.focus({preventScroll:true});}catch(e){issue.textContent=t('nap_add_error');error(e);}}),issue);
     for(const nap of (bundle.plan.naps??[]).filter(n=>n.segment===segment.id&&n.room===room)){
@@ -217,7 +246,7 @@ function render(){
   }
   if(state!=='away'&&segment.kind==='shabbat'&&!meals.some(m=>m.kind==='afternoon'))mealPanel.append(button('add_afternoon',()=>applyChange(afternoonActivity(bundle,segment.id))));
   if(state==='away')mealPanel.append(node('p',t('meals_away_auto'),'hint'));
-  mealPanel.append(mealTiles);if(state!=='away'&&!meals.length)mealPanel.append(node('p',t('issue_meals_missing'),'inline-issue'),button('review_custom',openAdvanced));root.append(mealPanel,extra);
+  mealPanel.id='day-meals';mealPanel.append(mealTiles);if(state!=='away'&&!meals.length)mealPanel.append(node('p',t('issue_meals_missing'),'inline-issue'),button('review_custom',openAdvanced));root.append(mealPanel,extra);
   const timing=node('details',undefined,'card');timing.append(node('summary',t('family_timing')),node('p',t('timing_scope'),'hint'));
   const visited=new Set();
   for(const use of dayUses.filter(v=>v.purpose==='sleeping'&&v.control==='planner')){
@@ -238,10 +267,15 @@ function render(){
   for(const nap of (bundle.plan.naps??[]).filter(n=>n.segment===segment.id))summary.append(node('p',`${t('naps_title')}: ${bundle.config.rooms[nap.room][lang()]} · ${safeTime(nap.start)} — ${safeTime(nap.end)} · ${t('nap_lead')}: ${formatOffset(nap.lead_minutes)}`));
   for(const use of sleeping.filter(u=>u.hvac_end))summary.append(node('p',`${bundle.config.rooms[use.room][lang()]} · ${t('wake_time')}: ${safeTime(use.hvac_end)}`));
   for(const meal of meals)summary.append(node('p',`${catalogs[lang()]['meal_'+meal.kind]??meal.kind}: ${t(meal.choice)}`));
-  const extraUses=dayUses.some(v=>v.purpose==='other'),manual=bundle.plan.groups.some(v=>v.segment===segment.id);
+  for(const use of dayUses.filter(v=>v.purpose==='other'&&bundle.config.profiles[v.profile]?.window?.end?.anchor==='end'))summary.append(node('p',`${t('daytime_common')}: ${bundle.config.rooms[use.room][lang()]} · ${safeTime(use.start)} — ${safeTime(use.end)}`));
+  const extraUses=dayUses.some(v=>v.purpose==='other'&&bundle.config.profiles[v.profile]?.window?.end?.anchor!=='end'),manual=bundle.plan.groups.some(v=>v.segment===segment.id);
   if(extraUses||manual)summary.append(node('p',t('additional_custom'),'hint'),button('review_custom',openAdvanced));
   summary.append(node('p',t('summary_hint'),'hint'));root.append(summary);
   const advanced=node('details',undefined,'advanced-setup');advanced.id='advanced-setup';advanced.append(node('summary',t('advanced_setup')));
+  const whole=node('section',undefined,'card period-wide');whole.id='period-wide';whole.append(node('h2',journey.whole),node('p',journey.scope_help,'hint'));
+  if(householdMode)whole.append(renderCommonAreas({onTemporary:openTemporary,bundle,viewState:commonAreaView,catalog:commonAreaCatalog,loaded:commonAreasLoaded,node,lang,getBundle:()=>bundle,onChange:(next,catalog)=>{if(catalog)commonAreaCatalog=catalog;applyChange(next);}}));
+  whole.append(renderTemporaryUsage({bundle,node,lang,state:temporaryEditor,getBundle:()=>bundle,onChange:applyChange,onOpen:openTemporary,onClose:()=>{temporaryEditor.item=null;render();document.querySelector('#temporary-usage button')?.focus();},validate,errorText:code=>catalogs[lang()]['error_'+code]??t('error_internal')}));
+  whole.append(renderWeeklyClimateSummary({bundle,node,lang}));const climate=node('details');climate.append(node('summary',journey.climate),renderWeeklyClimate({bundle,node,lang,getBundle:()=>bundle,onChange:(next,redraw)=>{bundle=next;changed();if(redraw)render();}}));whole.append(climate);root.append(whole);
   const contents=node('div',undefined,'advanced-content');advanced.append(contents);root.append(advanced);renderAdvanced(contents);renderTimeline();
 }
 
@@ -251,7 +285,7 @@ function renderAdvanced(root){
     field('observance_region',snapshot.observance,v=>snapshot.observance=v,options(['israel','diaspora'])),
     field('preparation_start',snapshot.preparation_start,v=>snapshot.preparation_start=v),
     field('window_start',snapshot.start,v=>snapshot.start=v),field('window_end',snapshot.end,v=>snapshot.end=v,undefined,'end'));
-  const addDay=button('add_day',()=>{const id=nextId('day',snapshot.segments);snapshot.segments.push({id,kind:'yom_tov',start:snapshot.end,end:'',candle_lighting:'',sunrise:''});changed();render();});addDay.disabled=snapshot.segments.length>=3;calendar.append(node('p',t('day_edit_hint'),'hint'),addDay);if(calendarData?.source!=='standalone'){const source=node('div',undefined,'calendar-source');source.append(node('h3',t('calendar_source')),node('p',t('calendar_coverage'),'hint'));for(const [key,item] of Object.entries(calendarData?.values??{})){const labelKey=({candle_lighting:'candle_lighting',sunrise:'sunrise_anchor',end:'end',active:'observance_active'})[key];source.append(node('p',`${t(labelKey)}: ${item.value?safeTime(item.value):(catalogs[lang()]['source_'+item.status]??item.status)}`));}calendar.append(source);}root.append(calendar);
+  const addDay=button('add_day',()=>{const id=nextId('day',snapshot.segments);snapshot.segments.push({id,kind:'yom_tov',start:snapshot.end,end:'',candle_lighting:'',sunrise:''});changed();render();});addDay.disabled=snapshot.segments.length>=3;calendar.append(node('p',t('day_edit_hint'),'hint'),addDay);if(calendarData?.source!=='standalone'){const source=node('div',undefined,'calendar-source');source.append(node('h3',t('calendar_source')),node('p',t('calendar_coverage'),'hint'));for(const [key,item] of Object.entries(calendarData?.values??{})){const labelKey=({candle_lighting:'candle_lighting',sunrise:'sunrise_anchor',end:'end',active:'observance_active'})[key];source.append(node('p',`${t(labelKey)}: ${item.value?safeTime(item.value):(catalogs[lang()]['source_'+item.status]??item.status)}`));}calendar.append(source);}if(replacementMode)calendar.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);root.append(calendar);
   const availability=section('availability_title');availability.append(node('p',t('availability_hint'),'hint'));
   for(const item of bundle.plan.availability){const row=node('div',undefined,'period-item');windowFields(row,item);row.append(field('home_status',item.state,v=>item.state=v,options(['home_state','away_state','unset']).map(([key,text])=>[key.replace('_state',''),text])),button('remove_item',()=>remove(bundle.plan.availability,item)));availability.append(row);}
   availability.append(button('add_window',()=>{bundle.plan.availability.push({id:nextId('window',bundle.plan.availability),start:snapshot.start,end:snapshot.end,state:'unset'});changed();render();}));root.append(availability);
@@ -259,7 +293,7 @@ function renderAdvanced(root){
     const day=section('period_day');const removeDay=button('remove_day',()=>{snapshot.segments=snapshot.segments.filter(v=>v.id!==segment.id);for(const key of ['room_uses','meals','groups',...('naps' in bundle.plan?['naps']:[])])bundle.plan[key]=bundle.plan[key].filter(v=>v.segment!==segment.id);changed();render();});removeDay.disabled=snapshot.segments.length<=1;day.append(removeDay);day.querySelector('h2').append(node('bdi',' · '+segment.id));
     day.append(field('day_kind',segment.kind,v=>segment.kind=v,options(['shabbat','yom_tov'])));
     const anchors=node('details');anchors.append(node('summary',t('dated_anchors')));windowFields(anchors,segment);
-    anchors.append(field('candle_lighting',segment.candle_lighting,v=>segment.candle_lighting=v),field('sunrise_anchor',segment.sunrise,v=>segment.sunrise=v));day.append(anchors);
+    anchors.append(field('candle_lighting',segment.candle_lighting,v=>segment.candle_lighting=v),field('sunrise_anchor',segment.sunrise,v=>segment.sunrise=v));day.append(anchors);if(replacementMode)day.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);
     const columns=node('div',undefined,'grid');
     for(const purpose of ['sleeping','recreation','other']){
       const uses=bundle.plan.room_uses.filter(v=>v.segment===segment.id&&v.purpose===purpose);
@@ -289,16 +323,17 @@ function renderTimeline(){
   if(!result.complete){for(const issue of result.issues){const p=node('p',t('issue_'+issue.code));p.append(node('bdi',' · '+(issue.id??issue.room)));root.append(p);}return;}
   for(const warning of result.warnings??[]){const text=node('p',t(warning.code),'hint');text.append(node('bdi',' · '+(bundle.config.groups[warning.group]?.label[lang()]??warning.group)));root.append(text);}
   root.append(renderWeeklyClimateSummary({bundle,node,lang}));
+  root.append(renderTemporarySummary({bundle,result,node,lang}));
   root.append(renderFlexibleSummary({bundle,result,node,lang}));
   root.append(renderHvacMap({bundle,result,node,t,lang}));
-  root.append(renderLightingMap({bundle,result,node,t,lang}));
+  const lighting=node('section');root.append(lighting);renderLightingReview({root:lighting,data:draftLighting(bundle,result),lang:lang(),state:lightingReviewState,onRehearse:householdMode&&!replacementMode?async context=>{setFlow('tests',true);await rehearsalUI?.open(context);}:null});
   root.append(node('p',`${t('event_count')}: ${result.events.length}`));
   if(result.events.some(e=>e.action.type==='hvac_power'))root.append(node('p',t('power_support_notice'),'hint'));
   for(const event of result.events){
     const row=node('div',undefined,'event');const time=node('time',localTime(event.local,lang(),bundle.plan.snapshot.timezone));time.dateTime=event.local;
     const load=Object.values(bundle.config.loads).find(v=>v.physical_id===event.physical_id);
     const description=node('div',load?.label[lang()]??event.physical_id);description.prepend(itemIcon(event.physical_id,load?.kind?.startsWith('hvac')?'mdi:thermostat':'mdi:lightbulb-outline'));
-    const reasons=node('small');for(const reason of event.reasons)reasons.append(node('bdi',`${reason.kind==='nap'?t('naps_title')+' · ':reason.kind==='overnight_hvac'?t('wake_heading')+' · ':''}${dayLabel(bundle.plan.snapshot.segments.find(v=>v.id===reason.segment),0)} · ${(bundle.config.groups[reason.group]?.label[lang()]??bundle.config.rooms[load?.display?.room]?.[lang()]??reason.kind)} `));description.append(reasons);
+    const reasons=node('small');for(const reason of event.reasons)reasons.append(node('bdi',`${reason.kind==='temporary_usage'?temporaryWords[lang()].sleeping+' · ':reason.kind==='temporary_restore'?temporaryWords[lang()].ordinary+' · ':reason.kind==='nap'?t('naps_title')+' · ':reason.kind==='overnight_hvac'?t('wake_heading')+' · ':''}${dayLabel(bundle.plan.snapshot.segments.find(v=>v.id===reason.segment),0)} · ${(bundle.config.groups[reason.group]?.label[lang()]??bundle.config.rooms[load?.display?.room]?.[lang()]??reason.kind)} `));description.append(reasons);
     const action=event.action,badge=actionBadge(event);let value=t(badge.key);
     if(load?.thermal){value=thermalAction(action.state,lang());description.append(node('small',thermalSummary(load.thermal,lang())));}
     else if(badge.preserve)description.append(node('small',t('power_only_preview')));
@@ -314,37 +349,45 @@ async function validate(candidate,activity=null){
   const response=await fetch('/api/v2/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(activity?{...candidate,activity}:candidate)});
   const value=await response.json();if(!response.ok)throw new Error(value.error);if(householdMode){try{const r=await fetch('/api/v2/observe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'forecast',bundle:candidate})});const extra=await r.json();if(r.ok)value.unmanaged=extra;else value.unmanaged={error:extra.error};}catch{value.unmanaged={error:'network'};}}return value;
 }
-async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle),householdMode?{id:crypto.randomUUID(),language:lang()}:null);if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);if(householdMode&&next.complete){setFlow('preview',true);try{await executionUI.showPreview();}catch(e){$('status').textContent=executionWords[lang()][e.message]??e.message;$('status').className='error';}}}catch(e){if(token===revision)error(e);}}
+async function preview(){const token=revision;try{const next=await validate(structuredClone(bundle),householdMode?{id:crypto.randomUUID(),language:lang()}:null);if(token!==revision)return;result=next;$('export').disabled=!next.complete;$('export-pdf').disabled=!next.complete;renderTimeline();message(next.complete?'preview_ready':'period_incomplete',!next.complete);if(householdMode&&next.complete){setFlow('preview',true);try{await executionUI.showPreview();}catch(e){$('status').textContent=executionWords[lang()][e.message]??uxWords[lang()].unknown;$('status').className='error';}}}catch(e){if(token===revision)error(e);}}
 async function boot(){
   try{
-    await loadIcons();
-    const responses=await Promise.all([fetch('/api/v2/example'),fetch('/api/v2/i18n'),fetch('/api/v2/calendar')]);
+    const householdJob=householdMode?fetch('/api/v2/household').then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null);
+    const responses=await Promise.all([fetch('/api/v2/example'),fetch('/api/v2/i18n'),replacementMode?Promise.resolve({ok:true,json:async()=>null}):fetch('/api/v2/calendar')]);
     if(responses.some(r=>!r.ok))throw new Error('load_failed');
-    [bundle,catalogs,calendarData]=await Promise.all(responses.map(r=>r.json()));if(householdMode)bundle=parsePeriodDraft(new URLSearchParams(location.search).get('saved')==='1'?localStorage.getItem(draftKey):sessionStorage.getItem('shabbat-flow-household-workspace'));initial=structuredClone(bundle);
-    $('language').addEventListener('change',()=>{bundle.plan.language=$('language').value;revision++;render();if(householdMode){rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:preview});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});if(householdMode)setFlow('plan');});
+    [bundle,catalogs,calendarData]=await Promise.all(responses.map(r=>r.json()));
+    if(replacementMode){replacementSource=await replacementApi({op:'replacement_source',id:replaceId});draftKey=replacementDraftKey(replacementSource.source);bundle=structuredClone(replacementSource.bundle);try{const raw=localStorage.getItem(draftKey);if(raw){const saved=JSON.parse(raw);if(JSON.stringify(saved.plan.snapshot)===JSON.stringify(bundle.plan.snapshot))bundle=saved;}}catch{}const requestedLanguage=new URLSearchParams(location.search).get('lang');if(['en','he'].includes(requestedLanguage))bundle.plan.language=requestedLanguage;calendarData=null;}
+    else if(householdMode)bundle=parsePeriodDraft(new URLSearchParams(location.search).get('saved')==='1'?localStorage.getItem(draftKey):sessionStorage.getItem('shabbat-flow-household-workspace'));initial=structuredClone(bundle);
+    draftTracker=draftState({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)},draftKey);
+    window.addEventListener('beforeunload',event=>{if(!leavingReplacement&&!(replacementMode&&executionUI?.hasPending())&&draftTracker.status(bundle).dirty){event.preventDefault();event.returnValue='';}});
+    $('language').addEventListener('change',async()=>{const step=flowStep;bundle.plan.language=$('language').value;revision++;executionUI?.invalidate();executionUI?.localize();render();if(rehearsalUI)rehearsalUI=rehearsalUI.localize();if(observationUI)observationUI=observationUI.localize();if(householdMode){setFlow(step);if(step==='preview'&&result?.complete)await executionUI.showPreview();else if(step==='armed')await executionUI.showStatus();}renderDraft();});
+    const lightingJump=node('button',lightingWords[lang()].title);lightingJump.type='button';lightingJump.onclick=async()=>{await preview();document.getElementById('lighting-review')?.scrollIntoView({block:'start'});};$('preview').after(lightingJump);const previewLighting=node('button',lightingWords[lang()].title);previewLighting.type='button';previewLighting.onclick=()=>document.getElementById('lighting-review')?.scrollIntoView({block:'start'});$('preview-save').before(previewLighting);$('language').addEventListener('change',()=>{lightingJump.textContent=lightingWords[lang()].title;previewLighting.textContent=lightingWords[lang()].title;});
     $('preview').addEventListener('click',async()=>{await preview();if(result&&!householdMode){$('schedule-preview').focus({preventScroll:true});$('schedule-preview').scrollIntoView({block:'start',behavior:'smooth'});}});
     window.addEventListener('beforeprint',printReport);
     window.addEventListener('afterprint',()=>{observationPrint=null;});
     $('export-pdf').addEventListener('click',()=>{if(!result?.complete)return;if(householdMode)savedPdf({kind:'preview',bundle:structuredClone(bundle)},lang());else{observationPrint=null;printReport();window.print();}});
-    $('save').addEventListener('click',async()=>{const token=revision;try{const candidate=structuredClone(bundle);await validate(candidate);if(token!==revision)return;localStorage.setItem(draftKey,JSON.stringify(candidate));message('saved');}catch(e){if(token===revision)error(e);}});
-    $('load').addEventListener('click',async()=>{const token=revision;try{const candidate=parsePeriodDraft(localStorage.getItem(draftKey));await validate(candidate);if(token!==revision)return;bundle=candidate;changed();render();message('loaded');}catch(e){if(token===revision)error(e);}});
+    $('save').addEventListener('click',async()=>{const token=revision;try{const candidate=structuredClone(bundle);await validate(candidate);if(token!==revision)return;draftTracker.save(candidate);renderDraft();message('saved');}catch(e){if(token===revision)error(e);}});
+    $('load').addEventListener('click',async()=>{if(!discardAllowed())return;const token=revision;try{const candidate=parsePeriodDraft(localStorage.getItem(draftKey));await validate(candidate);if(token!==revision)return;bundle=candidate;draftTracker.reload();changed();render();message('loaded');}catch(e){if(token===revision)error(e);}});
     $('rehearsal-jump').onclick=openRehearsal;
     $('execution-jump').onclick=()=>{setFlow('armed');executionUI?.showStatus().catch(error);$('execution-panel').scrollIntoView({block:'start',behavior:'smooth'});$('execution-panel').querySelector('button')?.focus();};
     $('observe-jump').onclick=()=>{setFlow('observe');const target=$('observe-panel');target.scrollIntoView({block:'start',behavior:'smooth'});target.querySelector('button')?.focus();};
-    $('delete').addEventListener('click',()=>{revision++;try{localStorage.removeItem(draftKey);message('deleted');}catch(e){error(e);}});
-    $('reset').addEventListener('click',()=>{const language=lang();bundle=structuredClone(initial);bundle.plan.language=language;changed();render();message('reset_done');});
+    $('delete').addEventListener('click',()=>{if(!discardAllowed())return;revision++;try{draftTracker.remove();renderDraft();message('deleted');}catch(e){error(e);}});
+    $('reset').addEventListener('click',()=>{if(!discardAllowed())return;const language=lang();bundle=structuredClone(initial);bundle.plan.language=language;changed();render();message('reset_done');});
     $('export').addEventListener('click',()=>{if(!result?.complete)return;const blob=new Blob([JSON.stringify({...bundle,preview:result},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const link=node('a');link.href=url;link.download='shabbat-flow-period-preview.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    if(householdMode){try{const r=await fetch('/api/v2/household');if(r.ok){const household=await r.json();flexInventory=household.inventory;commonAreaCatalog=household.common_areas??[];commonAreasLoaded=Array.isArray(household.common_areas);}}catch{}}
+    const household=await householdJob;if(household){flexInventory=household.inventory;commonAreaCatalog=household.common_areas??[];commonAreasLoaded=Array.isArray(household.common_areas);loadIcons(household.inventory);}
     const drawer=$('plan-command-drawer'),mobile=()=>window.matchMedia('(max-width:600px)').matches;
     let savedBar=null;try{savedBar=sessionStorage.getItem('sf-command-bar');}catch{}
     drawer.open=commandBarOpen(savedBar,mobile());let explicitBarToggle=false;drawer.querySelector('summary').addEventListener('click',()=>{explicitBarToggle=true;});drawer.addEventListener('toggle',()=>{if(!explicitBarToggle)return;explicitBarToggle=false;try{sessionStorage.setItem('sf-command-bar',drawer.open?'open':'closed');}catch{}});
     $('plan-commands').addEventListener('click',event=>{if(mobile()&&['observe-jump','rehearsal-jump','execution-jump'].includes(event.target.closest('button')?.id)){explicitBarToggle=true;drawer.open=false;}});
-    if(householdMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang,onManageControl:async()=>{setFlow('armed',true);try{await executionUI?.showStatus();}catch(e){error(e);}}});
-    window.addEventListener('pagehide',()=>operationalStatus?.dispose(),{once:true});
-    render();
-    if(householdMode){rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:preview});setupControl();setFlow('plan');}if(householdMode)setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
+    if(householdMode&&!replacementMode)operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang,compact:true});
+    window.addEventListener('pagehide',()=>operationalStatus?.dispose());
+    window.addEventListener('pageshow',event=>{if(event.persisted&&householdMode){if(replacementMode){executionUI?.showPreview().catch(error);}else{operationalStatus?.dispose();operationalStatus=setupPlanStatus({root:$('plan-operational-status'),lang,compact:true});}draftTracker.reload();renderDraft();}});
+    window.addEventListener('storage',event=>{if(event.key===draftKey||event.key===draftKey+'-saved-at'){draftTracker.reload();renderDraft();}});
+    document.querySelectorAll('[data-load-disabled]').forEach(b=>b.disabled=false);$('language').disabled=false;render();loadNotice($('planner-loading'),'ready',lang());
+    if(householdMode){if(!replacementMode)rehearsalUI=setupRehearsal({root:$('rehearsal-panel'),getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPreview:()=>setFlow('plan',true)});setupControl();setFlow('plan');}if(householdMode&&!replacementMode)observationUI=setupObservation({root:$('observe-panel'),fetch,node,t,getBundle:()=>structuredClone(bundle),isReady:()=>!!result?.complete,lang,onPrint:data=>{savedPdf({kind:'report',id:data.run.id},lang());}});
     if(householdMode)setFlow('plan');
-  }catch(e){$('status').textContent='Unable to load preview. / לא ניתן לטעון תצוגה מקדימה.';}
+    if(replacementMode&&executionUI.hasPending())await executionUI.showStatus();
+  }catch(e){loadNotice($('planner-loading'),'failed',document.documentElement.lang,()=>location.reload());$('status').textContent='Unable to load preview. / לא ניתן לטעון תצוגה מקדימה.';}
 }
 boot();
 

@@ -16,7 +16,7 @@ SC-NFR-001: EN/HE, RTL, accessible controls; fictional fixtures; legacy frozen-r
 SC-NFR-002: Acceptance tests cover room overlap, independent light timings, threshold boundaries/hysteresis, °C/°F, stale/unavailable sensor, target/mode changes, short-cycle protection, reversal cooldown, restart, immutable rules, already-running units, disarm and external intervention. No production pilot or arming implied.
 
 ## Implementation decisions
-Live thermostat target is the default; frozen target is an explicit optional setting. Cooling only is the default, automatic heat/cool is opt-in. Use the native climate entity's current_temperature and temperature attributes; no new sensor/provider or temperature-setting command. Fan-only on entry pauses the window. Each window begins with a minimum dwell wait; the window end overrides minimum On time but respects a manual pause. Missed window-end Off is not replayed beyond 120 seconds. Restart respects the existing five-minute boot guard, retained transition timers and pending intent; uncertain commands pause rather than retry. Disarm cancels future decisions without changing hardware.
+Live thermostat target is the default; frozen target is an explicit optional setting. Cooling only is the default, automatic heat/cool is opt-in. Use the native climate entity's current_temperature and temperature attributes; no new sensor/provider or temperature-setting command. Fan-only on entry pauses the window. Window-entry dwell now follows SC-FR-014 below; the window end overrides minimum On time but respects a manual pause. Missed window-end Off is not replayed beyond 120 seconds. Restart respects the existing five-minute boot guard, retained transition timers and pending intent; uncertain commands pause rather than retry. Disarm cancels future decisions without changing hardware.
 
 Conditional windows remain compiled On/Off boundaries with a sealed thermal policy; runtime interprets those boundaries as permission windows, never as unconditional On. Visual, chronological and PDF previews must label them as conditional. Observation power agreement is unplanned for conditional windows; use the temperature decision log for control evidence. Decisions retain the latest 200 entries per physical unit, plus a durable total dispatch count.
 
@@ -37,3 +37,18 @@ SC-NFR-003: Tests cover shared aliases, unchanged/no-final-Off, independent ligh
 
 
 SC-FR-013: Heating only is available alongside Cooling only and Dynamic. It uses below-target hysteresis and requires Heat/Off support without requiring Cool. Instance defaults and explicit existing-draft application are specified in Feature 026; shared-system direction remains fixed for each armed period.
+
+
+## 0.36.5 — credit established mode time at window entry
+
+Owner requested correction of the window-opening timer and authorized deployment while preserving the armed schedule.
+
+- SC-FR-014: Opening a conditional window must credit the current native mode’s established duration from HA `last_changed`, not reset minimum Off/On time to window entry. A unit already Off for the minimum rest may start on the first evaluation inside its allowed preconditioning window when demand and all existing guards permit. Attribute-only temperature/fan updates must not reset this duration.
+- SC-FR-015: A recent Off transition waits only its remaining minimum rest. Across windows, use the later of the reported transition and a matching persisted transition; do not credit a different mode or backdate a newer saved command. During a window, newer reported mode timing must not inherit an older timer.
+- SC-FR-016: Unknown/unavailable/restored state or missing, naive, invalid or future timing provides no prior dwell credit. Sensor freshness, target validity, fixed shared-system direction, manual-override pause, uncertain-command handling and restart boot delay remain in force. Persistence retains existing runtime timers; a fresh post-restart mode transition limits credit conservatively. No recorder dependency or reconstruction across an unobserved outage.
+- SC-FR-017: Minimum On remains a minimum enabled-mode duration, not a maximum session or continuous compressor demand. Continue below target after that minimum; end-of-window Off still takes precedence unless manually paused. Never start before an allowed window.
+- SC-NFR-004: No frozen bundle, inclusion, events, target, fan setting, mapping or plan status migration. No new services or dependencies; no controller-generated target/fan commands. Verify fictional mode/service-spy cases on both supported HA versions and preserve the exact production armed schedule through rollout.
+
+Acceptance: a two-hour Off unit with a one-hour rest can start at window entry; a 40-minute Off unit waits 20 minutes; attribute updates do not erase rest; no start at the threshold or outside the window; stale/restored/invalid evidence grants no premature start; newer transitions and restart boot guards are respected; minimum On can extend past an hour while below target; window end still closes control.
+
+Feature 035 amendment: SC-FR-011 still excludes ordinary scheduled, thermal and final-Off control. An explicitly enabled frozen shared-system `stop_conflicts` option adds only the narrow Off authority in RU-FR-003–006; it does not enroll that room in normal control.

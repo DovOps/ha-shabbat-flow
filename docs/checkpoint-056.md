@@ -1,0 +1,5 @@
+# Checkpoint 056 — report replacement navigation
+
+0.38.1 corrects the report list selecting an empty replaced version before its completed successor. Replaced entries are available through an explicit history checkbox; cards and detail pages link through retained replacement lineage. Missing or cyclic lineage yields an unavailable notice, never a date-based guess. Archived observations, review editing, PDFs and controls remain intact.
+
+Requirements: feature 036 CR-FR-005. Verification: 113 core tests, 125 browser tests, 418 integration tests on each supported HA environment (2026.8.2 and 2026.11.2); repository hygiene, generated package and whitespace checks passed. EN/HE keyboard navigation and 390px Hebrew RTL layout checked with fictional reports. Patch installed on HA 2026.12.2 with a component/store backup. Verified all 115 installed files and 70 served assets, byte-identical saved stores, exact execution/rehearsal exports and unchanged household/climate/notification settings. Live replacement projection resolves to the retained completed successor. Home Assistant completed startup and reported RUNNING after the single restart.

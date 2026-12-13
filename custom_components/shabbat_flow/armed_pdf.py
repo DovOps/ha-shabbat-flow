@@ -44,13 +44,24 @@ def render(data,lang):
     story=[];out=io.BytesIO();width=A4[0]-72
     def text(v,size=9,bold=False):return Text(v,lang,size,bold)
     def add(v,size=9,bold=False):story.extend([text(v,size,bold),Spacer(1,7)])
-    add('Shabbat Flow',12,True);add(w[data['status']],12,True);add(w['title'],25,True);add(w['subtitle'],11)
+    add('Shabbat Flow',12,True);add(w[data['status']],12,True);add(w['history_title'] if data['status']=='replaced' else w['title'],25,True);add(w['history_subtitle'] if data['status']=='replaced' else w['subtitle'],11)
     add(f"{fmt(data['start'])} - {fmt(data['end'])} | {data['timezone']}",11,True)
     add(w['captured']+': '+datetime.now(zone).strftime('%d/%m/%Y %H:%M'));add(w['static_hint']);add(w['frozen'])
     metrics=Table([[text(str(len(data['events']))+' '+w['actions'],12,True),text(str(len(data['devices']))+' '+w['devices'],12,True),text(str(len({label(d['room'],lang) for d in data['devices']}))+' '+w['rooms'],12,True)]],colWidths=[width/3]*3)
     metrics.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#e6f2ef')),('TOPPADDING',(0,0),(-1,-1),12),('BOTTOMPADDING',(0,0),(-1,-1),12)]));story.extend([metrics,Spacer(1,13)])
     for anchor in data.get('anchors',[]):
         add(' | '.join(w[k]+': '+fmt(anchor[k]) for k in ('candle_lighting','sunrise') if anchor.get(k)),9,True)
+    for item in data.get('temporary_usage',[]):
+        add(w['temporary_title']+' · '+label(item['room_label'],lang),12,True)
+        add(w['temporary_sleeping']+' · '+fmt(item['start'])+' - '+fmt(item['end']))
+        add(w['temporary_'+item['lighting']]+' · '+w['temporary_'+('sleeping_hvac' if item['hvac']=='sleeping' else item['hvac'])])
+        if item.get('sleep_source_label'):add(w['temporary_source']+': '+label(item['sleep_source_label'],lang))
+        if item.get('preserve_night'):add(w['temporary_night']+': '+', '.join(label(item.get('night_labels',{}).get(k,k),lang) for k in item['preserve_night']))
+        if item.get('note'):add(item['note'])
+        add(w['temporary_restore'])
+    if data.get('temporary_reconciled'):
+        add(w['temporary_reconciled'],11,True)
+        for entry in data['temporary_reconciled']:add(label(entry['label'],lang)+' · '+fmt(entry['utc']))
     add(w['intent']);add(w['timeline'],17,True);add(w['legend'])
     devices=sorted(data['devices'],key=lambda d:(label(d['room'],lang),label(d['label'],lang)));last_room=None
     for d in devices:
@@ -70,7 +81,10 @@ def render(data,lang):
     if any(d['thermal'] for d in devices):add(w['thermal_hint'])
     platforms={d['platform'].get('name'):d['platform'].get('mode') for d in devices if d['platform']}
     for name,mode in platforms.items():add(w['shared']+': '+name+' | '+w.get(mode,mode),9,True)
-    story.append(PageBreak());add(w['chronological'],19,True)
+    if any(d['platform'].get('stop_conflicts') for d in devices):add(w['stop_conflicts'],9)
+    if not data.get('temporary_usage'):story.append(PageBreak())
+    else:story.append(Spacer(1,16))
+    add(w['chronological'],19,True)
     by_id={d['id']:d for d in devices};rows=[[w['time'],w['room'],w['device'],w['action']]]
     for e in data['events']:
         d=by_id[e['device']];action=w[e['kind']]+(' · '+w['outcome']+': '+e['outcome'] if e['outcome'] else '')

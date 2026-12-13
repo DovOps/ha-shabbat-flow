@@ -53,12 +53,22 @@ async def tick(notifier,now):
 
 
 def armed_key(event):
-    return event['run_id']+':'+event['event']+':'+event['channel']+':'+digest({'candle':event['candle'],'target':event['target']})[:32]
+    return event.get('lineage_id',event['run_id'])+':'+event['event']+':'+event['channel']+':'+digest({'candle':event['candle'],'target':event['target']})[:32]
+
+
+def current_run(executor, rid):
+    """Follow retained provenance, without changing old notification evidence."""
+    for _ in range(21):
+        run=executor.data['runs'].get(rid)
+        if not run or run['status']!='replaced':return run
+        rid=run.get('replaced_by')
+    return None
 
 
 def validate_armed_event(event):
     import re
     from .notifications import PHONE
+    if 'lineage_id' in event and not re.fullmatch(r'[a-f0-9]{32}',event['lineage_id']):raise ValueError()
     if event['event'] not in ('friday_morning','before_candles'):raise ValueError()
     pattern=PHONE.pattern if event['channel']=='sms' else r'mobile_app_[a-z0-9_]+'
     if not isinstance(event['target'],str) or not re.fullmatch(pattern,event['target']):raise ValueError()
@@ -87,7 +97,7 @@ def armed_allowed(notifier,event,now):
     if not cfg['armed_reminder_enabled'] or not executor or executor.closed or executor.error:return False
     targets=cfg['armed_sms_recipients' if event['channel']=='sms' else 'armed_push_services']
     if event['revision']!=notifier.data['revision'] or event['target'] not in targets:return False
-    run=executor.data['runs'].get(event['run_id'])
+    run=current_run(executor,event['run_id'])
     if not run:return False
     try:
         due=datetime.fromisoformat(event['due']);candle=datetime.fromisoformat(event['candle'])
@@ -107,6 +117,7 @@ async def armed_tick(notifier,now):
                     for channel,targets in [('push',cfg['armed_push_services']),('sms',cfg['armed_sms_recipients'])]:
                         for target in targets:
                             event={**slot,'run_id':rid,'kind':'armed','channel':channel,'target':target,'status':'pending','revision':data['revision'],'at':now.isoformat()}
+                            if run.get('lineage_id'):event['lineage_id']=run['lineage_id']
                             event['key']=armed_key(event)
                             if armed_allowed(notifier,event,now) and not any(e['key']==event['key'] for e in data['events']):
                                 data['events'].append(event);changed=True

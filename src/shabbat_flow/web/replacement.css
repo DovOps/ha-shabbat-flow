@@ -1,0 +1,14 @@
+/* Replacement review reuses the frozen timeline without changing other pages. */
+#execution-panel .replacement-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-block:1rem}
+#execution-panel .replacement-table th,#execution-panel .replacement-table td{text-align:start;padding:.7rem;border-bottom:1px solid var(--line,#d6e3e8);overflow-wrap:anywhere;vertical-align:top}
+#execution-panel .armed-hero{background:var(--panel,#fff);padding:1rem;border:1px solid var(--line,#d6e3e8);border-radius:12px}
+#execution-panel .armed-metrics,#execution-panel .armed-device-title,#execution-panel .armed-sequence,#execution-panel .armed-anchors{display:flex;gap:1rem;flex-wrap:wrap}
+#execution-panel .armed-metrics>div{display:flex;gap:.5rem}
+#execution-panel .armed-device{padding:1rem;margin-block:1rem;border:1px solid var(--line,#d6e3e8);border-radius:12px}
+#execution-panel .armed-rail{position:relative;height:24px;overflow:hidden;border-radius:5px;background:#eef3f5}
+#execution-panel .armed-band{position:absolute;height:100%;background:#cdd9df}
+#execution-panel .armed-band.on{background:#087d7b}#execution-panel .armed-band.window_on{background:#b8a0dc}#execution-panel .armed-band.suppressed{background:#f7d3c5}
+#execution-panel .armed-ticks{display:flex;justify-content:space-between;gap:.5rem;font-size:.75rem}
+#execution-panel .armed-event{display:flex;gap:.7rem;flex-wrap:wrap}
+#execution-panel a{display:inline-block;margin:.5rem;padding:.4rem}
+@media(max-width:600px){#execution-panel .replacement-table th,#execution-panel .replacement-table td{padding:.4rem}#execution-panel .armed-ticks span:nth-child(2),#execution-panel .armed-ticks span:nth-child(4){display:none}}

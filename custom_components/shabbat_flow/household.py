@@ -321,7 +321,7 @@ def workspace(settings, inv, snapshot):
     calendar = validate_calendar(snapshot)
     entities = {e['id']: e for e in inv['entities']}
     areas = {a['id']: a for a in [*inv['areas'],*planning_areas(settings['rooms'])]}
-    config = {'post_shutoff': settings.get('post_shutoff', False), 'schema_version': 2, 'rooms': {}, 'loads': {}, 'groups': {}, 'profiles': {}}
+    config = {'nap_nightlights': True, 'post_shutoff': settings.get('post_shutoff', False), 'schema_version': 2, 'rooms': {}, 'loads': {}, 'groups': {}, 'profiles': {}}
     label = lambda text: {'en': text[:100], 'he': text[:100]}
     rooms = {a: r for a, r in settings['rooms'].items() if ready(r)}
 
@@ -392,7 +392,7 @@ def workspace(settings, inv, snapshot):
                      {'type': 'hvac', 'mode': h['mode'], 'temperature': h['temperature'], 'unit': c['unit'], 'fan_mode': h['fan_mode']},
                      {'type': 'hvac_power', 'state': 'off'} if power_only else {'type': 'hvac', 'mode': 'off'})
             config['groups'][gid] = {'label': label(areas[aid]['name']), 'track_only': False, 'rules': rules}
-            variants = [('early', 240, 60, 'Early', 'מוקדם'), ('standard', 360, 120, 'Standard', 'רגיל'), ('late', 480, 180, 'Late', 'מאוחר')] if purpose == 'sleeping' else [('evening', 0, 360, 'Evening', 'ערב')]
+            variants = [('early', 240, 60, 'Early', 'מוקדם'), ('standard', 360, 120, 'Standard', 'רגיל'), ('late', 480, 180, 'Late', 'מאוחר')] if purpose == 'sleeping' else [('evening', 0, 360, 'Evening', 'ערב'), ('late_evening', 0, 420, 'Late evening', 'ערב מאוחר')]
             for name, delay, duration, en, he in variants:
                 window = {'start': {'anchor': 'candle_lighting', 'offset_minutes': delay},
                           'end': {'anchor': 'sunrise' if purpose == 'sleeping' else 'candle_lighting', 'offset_minutes': duration}}
@@ -400,6 +400,20 @@ def workspace(settings, inv, snapshot):
                     'purpose': purpose, 'groups': [gid], 'window': window}
                 if purpose == 'sleeping':
                     config['profiles'][internal_id('profile_', aid + purpose + name)]['rest_defaults'] = deepcopy(room.get('setup', {}).get('rest_defaults', {'nap_after_sunrise':480,'nap_duration':120,'lead_minutes':room['hvac']['lead_minutes'],'late_wake_after_sunrise':240}))
+            if purpose == 'recreation':
+                # Daytime is independent of the evening selection. Preserve the
+                # room's main/HVAC/bathroom policies, excluding its night handoff.
+                daytime = internal_id('daytime_', aid)
+                daytime_rules = []
+                for original in rules:
+                    selected = [t for t in original['targets'] if t not in night]
+                    if selected:
+                        daytime_rules.append({**deepcopy(original), 'targets': selected})
+                config['groups'][daytime] = {'label': label(areas[aid]['name']), 'track_only': False, 'rules': daytime_rules}
+                for name, offset, en, he in [('morning',120,'Morning','בוקר'), ('late_morning',240,'Late morning','בוקר מאוחר'), ('all_day',0,'All day','כל היום')]:
+                    config['profiles'][internal_id('profile_', aid + 'daytime' + name)] = {
+                        'label': {'en':en,'he':he}, 'room':room_id, 'purpose':'other', 'groups':[daytime],
+                        'window': {'start':{'anchor':'sunrise','offset_minutes':offset}, 'end':{'anchor':'end','offset_minutes':0}}}
         if room.get('setup', {}).get('home') and phase['night'] == 'none' and not phase['morning'] and not phase['constant_main']:
             allowed, warnings = bathroom_windows(room, calendar)
             home_rules = []

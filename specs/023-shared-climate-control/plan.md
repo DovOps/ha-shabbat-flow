@@ -9,3 +9,10 @@
 Delivery checkpoint: steps 1–6 completed in 0.25.0, including both HA matrices, bilingual browser checks, signed publication, backed-up installation and read-only live validation. Hardware acceptance remains separate.
 
 Weekly override increment: extend the existing frozen load configuration with an optional disabled climate flag and room labels; retain dormant mapped units in new workspaces. Add a dedicated Plan section that edits that local snapshot, reusing the thermal policy and existing preview invalidation. Validate suppression in the compiler, immutable execution contracts and draft round trips before bilingual browser checks and non-actuating deployment. No new dependency or service adapter.
+
+
+## 0.36.5 correction plan
+1. Isolate trustworthy mode-age calculation from attribute/report freshness.
+2. Credit mode age at entry and recovery; preserve later persisted/reported transitions.
+3. Exercise preconditioning, remaining dwell, missing evidence, restart and closing boundaries with fictional service spies.
+4. Run core/web/HA matrices and package checks; deploy with code/store backup and exact armed-schedule preservation verification.

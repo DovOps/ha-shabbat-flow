@@ -61,3 +61,17 @@ async def test_reject_dynamic_shared_and_malformed_settings(host):
     for body in [{},[],None,{'op':'apply','bundle':{}},{'op':'save','revision':False,'defaults':None}]:
         assert (await view.post(request(body))).status==400
     assert hass.data[DOMAIN]['household']['revision']==0
+
+
+@pytest.mark.asyncio
+async def test_clearance_defaults_explicit_application_and_false_validation(host):
+    hass,_=host;view=ClimateSettingsView(hass)
+    value={**DEFAULTS,'stop_conflicts':True}
+    assert decoded(await view.post(request({'op':'save','revision':0,'defaults':value})))['defaults']==value
+    b=json.loads((ROOT/'examples/period-preview.json').read_text());before=deepcopy(b)
+    result=decoded(await view.post(request({'op':'apply','bundle':b})))['bundle']
+    assert result['config']['climate_platforms']['whole_home']['stop_conflicts'] is True
+    assert b==before and result['plan']==b['plan']
+    invalid={**value,'stop_conflicts':'yes'}
+    assert (await view.post(request({'op':'save','revision':1,'defaults':invalid}))).status==400
+    assert hass.data[DOMAIN]['household']['climate_defaults']==value

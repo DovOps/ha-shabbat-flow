@@ -23,12 +23,16 @@ async def thermal_fixture(host,monkeypatch,**policy):
     assert not c and load_store(x.path)['runs'][run['id']]['contracts'][p]['thermal']==b['config']['loads'][p]['thermal']
     assert run['events'][-1]['action']['state']=='off'
     start=instant(next(e for e in run['events'] if e['action']['state']=='on')['utc'])
+    hass.states.get(e.entity_id).last_changed=start
     async def tick(minutes,temperature=26,mode=None,target=23,fresh=True):
         at=start+timedelta(minutes=minutes)
         state=hass.states.get(e.entity_id)
         hass.states.async_set(e.entity_id,mode or state.state,{**attrs,'current_temperature':temperature,'temperature':target},force_update=True)
+        hass.states.get(e.entity_id).last_changed=state.last_changed if (mode or state.state)==state.state else at
         hass.states.get(e.entity_id).last_reported=at if fresh else at-timedelta(hours=2)
         await x.tick(at)
+        if hass.states.get(e.entity_id).state != (mode or state.state):
+            hass.states.get(e.entity_id).last_changed=at
         return x.data['runs'][run['id']].get('thermal',{}).get(p,{})
     return hass,x,b,p,e,c,run,start,tick
 
@@ -260,3 +264,100 @@ async def test_heating_only_contract_accepts_heat_without_cool(host):
     assert reason is None and contract['mode']=='heat'
     assert tc.contract(hass,target,DEFAULT_THERMAL)[1]=='execute_service'
     assert tc.contract(hass,target,{**DEFAULT_THERMAL,'direction':'auto'})[1]=='execute_service'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('off_minutes,remaining', [(120, 0), (60, 0), (40, 20), (0, 60)])
+async def test_window_credits_existing_off_time(host,monkeypatch,off_minutes,remaining):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(
+        host,monkeypatch,direction='heat',start_delta=1,stop_delta=0,minimum_on=60,minimum_off=60)
+    hass.states.get(e.entity_id).last_changed=start-timedelta(minutes=off_minutes)
+    await tick(0,18,target=20)
+    if remaining:
+        assert not c
+        await tick(remaining-1,18,target=20);assert not c
+        await tick(remaining,18,target=20)
+    assert [call.data['hvac_mode'] for call in c]==['heat']
+    await tick(remaining+1,20,target=20);assert len(c)==1
+    # The minimum On period is not a maximum: stay enabled while below target.
+    await tick(remaining+60,19.5,target=20);assert len(c)==1
+    await tick(remaining+61,20,target=20)
+    assert [call.data['hvac_mode'] for call in c]==['heat','off']
+
+
+@pytest.mark.asyncio
+async def test_preconditioning_still_obeys_window_and_temperature(host,monkeypatch):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(
+        host,monkeypatch,direction='heat',start_delta=1,stop_delta=0,minimum_off=60)
+    hass.states.get(e.entity_id).last_changed=start-timedelta(hours=2)
+    await tick(-1,18,target=20);assert not c
+    await tick(0,19,target=20);assert not c  # Strictly below 19, not at 19.
+    await tick(1,18.5,target=20)
+    assert [call.data['hvac_mode'] for call in c]==['heat']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('fault',['missing','stale','restored','future','naive','absent'])
+async def test_window_cannot_credit_untrusted_evidence(host,monkeypatch,fault):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(
+        host,monkeypatch,direction='heat',minimum_off=60)
+    state=hass.states.get(e.entity_id)
+    stamp=start-timedelta(hours=2)
+    if fault=='future':stamp=start+timedelta(hours=1)
+    if fault=='naive':stamp=start.replace(tzinfo=None)
+    if fault=='absent':stamp=None
+    state.last_changed=stamp
+    if fault=='restored':
+        hass.states.async_set(e.entity_id,'off',{**dict(state.attributes),'restored':True})
+        hass.states.get(e.entity_id).last_changed=stamp
+        hass.states.get(e.entity_id).last_reported=start
+        await x.tick(start)
+    else:
+        await tick(0,temperature=None if fault=='missing' else 18,target=20,fresh=fault!='stale')
+    assert not c
+
+
+@pytest.mark.asyncio
+async def test_new_window_credits_gap_but_not_old_transition(host,monkeypatch):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,minimum_off=60)
+    state=hass.states.get(e.entity_id)
+    # A saved Off command predates the next window, but a newer mode transition
+    # shows that only 15 minutes of rest can be credited.
+    state.last_changed=start-timedelta(minutes=15)
+    previous={'expected':'off','transition':(start-timedelta(hours=2)).isoformat()}
+    assert tc.window_transition(state,previous,start)==state.last_changed
+    state.last_changed=start-timedelta(hours=2)
+    previous['transition']=(start-timedelta(minutes=30)).isoformat()
+    assert tc.window_transition(state,previous,start)==start-timedelta(minutes=30)
+    # Once the full rest is established, opening another window does not reset it.
+    previous['transition']=(start-timedelta(hours=1)).isoformat()
+    assert tc.window_transition(state,previous,start)==start-timedelta(hours=1)
+
+
+@pytest.mark.asyncio
+async def test_restart_preserves_remaining_rest_and_boot_guard(host,monkeypatch):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(
+        host,monkeypatch,direction='heat',start_delta=1,stop_delta=0,minimum_off=60)
+    hass.states.get(e.entity_id).last_changed=start-timedelta(minutes=30)
+    await tick(0,18,target=20);assert not c
+    await x.close();restored=Executor(hass);await restored.load()
+    restored.boot=start+timedelta(minutes=28)
+    for minute in (29,30,32):
+        hass.states.get(e.entity_id).last_reported=start+timedelta(minutes=minute)
+        await restored.tick(start+timedelta(minutes=minute));assert not c
+    hass.states.get(e.entity_id).last_reported=start+timedelta(minutes=33)
+    await restored.tick(start+timedelta(minutes=33))
+    assert [call.data['hvac_mode'] for call in c]==['heat']
+    await restored.close()
+
+
+@pytest.mark.asyncio
+async def test_window_end_overrides_minimum_run_after_credited_start(host,monkeypatch):
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(
+        host,monkeypatch,direction='heat',start_delta=1,stop_delta=0,minimum_on=60,minimum_off=60)
+    hass.states.get(e.entity_id).last_changed=start-timedelta(hours=2)
+    end=instant(r['events'][-1]['utc']);minutes=(end-start).total_seconds()/60
+    await tick(minutes-10,18,target=20)
+    assert [call.data['hvac_mode'] for call in c]==['heat']
+    await tick(minutes,18,target=20)
+    assert [call.data['hvac_mode'] for call in c]==['heat','off']

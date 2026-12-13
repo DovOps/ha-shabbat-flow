@@ -1,0 +1,375 @@
+{
+  "config": {
+    "schema_version": 2,
+    "post_shutoff": true,
+    "rooms": {
+      "family": {
+        "en": "Family room",
+        "he": "חדר משפחה"
+      },
+      "bedroom": {
+        "en": "Guest room",
+        "he": "חדר אורחים"
+      },
+      "study": {
+        "en": "Study",
+        "he": "חדר עבודה"
+      }
+    },
+    "loads": {
+      "main": {
+        "label": {
+          "en": "main",
+          "he": "main"
+        },
+        "physical_id": "main",
+        "owner": "planner",
+        "kind": "binary",
+        "capabilities": {},
+        "display": {
+          "room": "family",
+          "area_type": "common",
+          "role": "main_lights"
+        }
+      },
+      "night": {
+        "label": {
+          "en": "night",
+          "he": "night"
+        },
+        "physical_id": "night",
+        "owner": "planner",
+        "kind": "binary",
+        "capabilities": {},
+        "display": {
+          "room": "family",
+          "area_type": "common",
+          "role": "night_lights"
+        }
+      },
+      "outlet": {
+        "label": {
+          "en": "outlet",
+          "he": "outlet"
+        },
+        "physical_id": "outlet",
+        "owner": "planner",
+        "kind": "binary",
+        "capabilities": {},
+        "display": {
+          "room": "family",
+          "area_type": "common",
+          "role": "appliance"
+        }
+      },
+      "ac": {
+        "label": {
+          "en": "ac",
+          "he": "ac"
+        },
+        "physical_id": "ac",
+        "owner": "planner",
+        "kind": "hvac_power",
+        "capabilities": {},
+        "display": {
+          "room": "family",
+          "area_type": "common",
+          "role": "hvac"
+        }
+      },
+      "bed_ac": {
+        "label": {
+          "en": "bed_ac",
+          "he": "bed_ac"
+        },
+        "physical_id": "bed_ac",
+        "owner": "planner",
+        "kind": "hvac_power",
+        "capabilities": {},
+        "display": {
+          "room": "bedroom",
+          "area_type": "room",
+          "role": "hvac"
+        }
+      }
+    },
+    "groups": {
+      "ordinary": {
+        "label": {
+          "en": "Family room",
+          "he": "Family room"
+        },
+        "track_only": false,
+        "rules": [
+          {
+            "id": "evening",
+            "targets": [
+              "main"
+            ],
+            "start": {
+              "at": "2027-01-07T18:00:00+02:00"
+            },
+            "end": {
+              "at": "2027-01-07T23:00:00+02:00"
+            },
+            "action": {
+              "type": "state",
+              "state": "on"
+            },
+            "release": {
+              "type": "state",
+              "state": "off"
+            }
+          },
+          {
+            "id": "morning",
+            "targets": [
+              "main"
+            ],
+            "start": {
+              "at": "2027-01-08T08:00:00+02:00"
+            },
+            "end": {
+              "at": "2027-01-08T12:00:00+02:00"
+            },
+            "action": {
+              "type": "state",
+              "state": "on"
+            },
+            "release": {
+              "type": "state",
+              "state": "off"
+            }
+          },
+          {
+            "id": "night",
+            "targets": [
+              "night"
+            ],
+            "start": {
+              "at": "2027-01-07T18:00:00+02:00"
+            },
+            "end": {
+              "at": "2027-01-08T10:00:00+02:00"
+            },
+            "action": {
+              "type": "state",
+              "state": "on"
+            },
+            "release": {
+              "type": "state",
+              "state": "off"
+            }
+          },
+          {
+            "id": "climate",
+            "targets": [
+              "ac"
+            ],
+            "start": {
+              "at": "2027-01-08T08:00:00+02:00"
+            },
+            "end": {
+              "at": "2027-01-08T12:00:00+02:00"
+            },
+            "action": {
+              "type": "hvac_power",
+              "state": "on"
+            },
+            "release": {
+              "type": "hvac_power",
+              "state": "off"
+            }
+          }
+        ]
+      },
+      "sleep": {
+        "label": {
+          "en": "Sleep",
+          "he": "Sleep"
+        },
+        "track_only": false,
+        "rules": [
+          {
+            "id": "climate",
+            "targets": [
+              "bed_ac"
+            ],
+            "start": {
+              "anchor": "use_start",
+              "offset_minutes": -30,
+              "not_before": "preparation_start"
+            },
+            "end": {
+              "anchor": "use_end",
+              "offset_minutes": 0
+            },
+            "action": {
+              "type": "hvac_power",
+              "state": "on"
+            },
+            "release": {
+              "type": "hvac_power",
+              "state": "off"
+            }
+          }
+        ]
+      }
+    },
+    "profiles": {
+      "sleep": {
+        "label": {
+          "en": "Standard",
+          "he": "Standard"
+        },
+        "room": "bedroom",
+        "purpose": "sleeping",
+        "groups": [
+          "sleep"
+        ],
+        "window": {
+          "start": {
+            "anchor": "candle_lighting",
+            "offset_minutes": 360
+          },
+          "end": {
+            "anchor": "sunrise",
+            "offset_minutes": 120
+          }
+        }
+      }
+    }
+  },
+  "plan": {
+    "schema_version": 2,
+    "language": "en",
+    "snapshot": {
+      "schema_version": 2,
+      "period_id": "illustrative_period",
+      "timezone": "Asia/Jerusalem",
+      "observance": "diaspora",
+      "source": {
+        "id": "fictional_supplied_calendar",
+        "version": "1"
+      },
+      "preparation_start": "2027-01-07T16:00:00+02:00",
+      "start": "2027-01-07T17:00:00+02:00",
+      "end": "2027-01-10T17:00:00+02:00",
+      "segments": [
+        {
+          "id": "day_1",
+          "kind": "yom_tov",
+          "start": "2027-01-07T17:00:00+02:00",
+          "end": "2027-01-08T17:00:00+02:00",
+          "candle_lighting": "2027-01-07T16:40:00+02:00",
+          "sunrise": "2027-01-08T06:00:00+02:00"
+        },
+        {
+          "id": "day_2",
+          "kind": "yom_tov",
+          "start": "2027-01-08T17:00:00+02:00",
+          "end": "2027-01-09T17:00:00+02:00",
+          "candle_lighting": "2027-01-08T18:00:00+02:00",
+          "sunrise": "2027-01-09T06:00:00+02:00"
+        },
+        {
+          "id": "day_3",
+          "kind": "shabbat",
+          "start": "2027-01-09T17:00:00+02:00",
+          "end": "2027-01-10T17:00:00+02:00",
+          "candle_lighting": "2027-01-09T16:40:00+02:00",
+          "sunrise": "2027-01-10T06:00:00+02:00"
+        }
+      ]
+    },
+    "availability": [
+      {
+        "id": "home",
+        "start": "2027-01-07T16:00:00+02:00",
+        "end": "2027-01-10T17:00:00+02:00",
+        "state": "home"
+      }
+    ],
+    "room_uses": [],
+    "meals": [
+      {
+        "id": "evening_1",
+        "segment": "day_1",
+        "kind": "evening",
+        "choice": "none",
+        "start": "2027-01-07T19:00:00+02:00",
+        "end": "2027-01-07T22:00:00+02:00",
+        "groups": []
+      },
+      {
+        "id": "daytime_1",
+        "segment": "day_1",
+        "kind": "daytime",
+        "choice": "none",
+        "start": "2027-01-08T12:00:00+02:00",
+        "end": "2027-01-08T14:00:00+02:00",
+        "groups": []
+      },
+      {
+        "id": "evening_2",
+        "segment": "day_2",
+        "kind": "evening",
+        "choice": "none",
+        "start": "2027-01-08T19:00:00+02:00",
+        "end": "2027-01-08T22:00:00+02:00",
+        "groups": []
+      },
+      {
+        "id": "daytime_2",
+        "segment": "day_2",
+        "kind": "daytime",
+        "choice": "none",
+        "start": "2027-01-09T12:00:00+02:00",
+        "end": "2027-01-09T14:00:00+02:00",
+        "groups": []
+      },
+      {
+        "id": "evening_3",
+        "segment": "day_3",
+        "kind": "evening",
+        "choice": "none",
+        "start": "2027-01-09T19:00:00+02:00",
+        "end": "2027-01-09T22:00:00+02:00",
+        "groups": []
+      },
+      {
+        "id": "daytime_3",
+        "segment": "day_3",
+        "kind": "daytime",
+        "choice": "none",
+        "start": "2027-01-10T12:00:00+02:00",
+        "end": "2027-01-10T14:00:00+02:00",
+        "groups": []
+      }
+    ],
+    "groups": [
+      {
+        "id": "ordinary",
+        "segment": "day_1",
+        "group": "ordinary",
+        "start": "2027-01-07T17:00:00+02:00",
+        "end": "2027-01-08T17:00:00+02:00"
+      }
+    ],
+    "temporary_usage": [
+      {
+        "id": "sleepover",
+        "room": "family",
+        "profile": "sleeping",
+        "segment": "day_1",
+        "start": "2027-01-07T22:30:00+02:00",
+        "end": "2027-01-08T09:00:00+02:00",
+        "lighting": "off",
+        "hvac": "sleeping",
+        "sleep_profile": "sleep",
+        "preserve_night": [],
+        "note": "Fictional guests"
+      }
+    ]
+  }
+}

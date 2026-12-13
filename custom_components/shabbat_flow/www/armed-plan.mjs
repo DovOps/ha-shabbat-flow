@@ -1,3 +1,5 @@
+import {renderTemporarySummary} from './temporary-usage.mjs';
+import {renderCoverage} from './ux-state.mjs';
 export const label=(value,lang='en')=>typeof value==='object'&&value!==null?(value[lang]??value.en??Object.values(value)[0]??''):String(value??'');
 export function intervals(data,id){
  const events=data.events.filter(e=>e.device===id).sort((a,b)=>Date.parse(a.utc)-Date.parse(b.utc)),rows=[];
@@ -17,9 +19,11 @@ export function renderPlan(root,data,w,lang='en',filters={}){
  const node=(tag,text,cls)=>{const e=root.ownerDocument.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const fmt=(v,full=true)=>new Intl.DateTimeFormat(lang,{timeZone:data.timezone,...(full?{weekday:'short',day:'numeric',month:'short'}:{}),hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v));
  const {devices,events}=model(data,lang,filters.room,filters.category);root.replaceChildren();
- const hero=node('section',undefined,'armed-hero');hero.append(node('p',w[data.status]??data.status,'armed-status'),node('h1',w.title),node('p',w.subtitle),node('p',`${fmt(data.start)} — ${fmt(data.end)} · ${data.timezone}`,'armed-dates'),node('p',w.frozen));
+ const hero=node('section',undefined,'armed-hero');hero.append(node('p',w[data.status]??data.status,'armed-status'),node('h1',data.status==='replaced'?w.history_title:w.title),node('p',data.status==='replaced'?w.history_subtitle:w.subtitle),node('p',`${fmt(data.start)} — ${fmt(data.end)} · ${data.timezone}`,'armed-dates'),node('p',w.frozen));
  const metrics=node('div',undefined,'armed-metrics');for(const [n,key]of [[data.events.length,'actions'],[data.devices.length,'devices'],[new Set(data.devices.map(d=>label(d.room,lang))).size,'rooms']]){const m=node('div');m.append(node('strong',String(n)),node('span',w[key]));metrics.append(m);}hero.append(metrics);for(const anchor of data.anchors??[]){const a=node('p',undefined,'armed-anchors');for(const key of ['candle_lighting','sunrise'])if(anchor[key])a.append(node('span',`${w[key]}: ${fmt(anchor[key])}`));hero.append(a);}root.append(hero);
+ root.append(renderTemporarySummary({node,lang,assignments:data.temporary_usage??[],timezone:data.timezone,result:{temporary_usage:{assignments:data.temporary_usage??[],reconciled:data.temporary_reconciled??[]}}}));
  root.append(node('p',w.intent,'armed-note'));
+ if(data.coverage)root.append(renderCoverage(data.coverage,lang,node,undefined,true));
  if(!devices.length){root.append(node('p',w.empty));return;}
  const timeline=node('section');timeline.append(node('h2',w.timeline),node('p',w.legend,'armed-note'));
  const start=Date.parse(data.start),duration=Date.parse(data.end)-start;
@@ -32,6 +36,7 @@ export function renderPlan(root,data,w,lang='en',filters={}){
   const ticks=node('div',undefined,'armed-ticks');ticks.dir='ltr';for(let i=0;i<=4;i++)ticks.append(node('span',fmt(start+duration*i/4,i===0||i===4)));row.append(rail,ticks);
   const schedule=node('p',undefined,'armed-sequence');const es=events.filter(e=>e.device===d.id);for(const e of es)schedule.append(node('span',`${fmt(e.utc)}  ${w[e.kind]??e.kind}`,'armed-step '+e.kind));row.append(schedule);
   const policy=thermalText(d,w);if(policy)row.append(node('p',policy,'armed-policy'));if(d.platform?.name)row.append(node('p',`${w.shared}: ${d.platform.name} · ${w[d.platform.mode]??d.platform.mode}`,'armed-policy'));
+  if(d.platform?.stop_conflicts)row.append(node('p',w.stop_conflicts,'armed-policy'));
   if(d.blocked)row.append(node('p',w.blocked_device+' · '+d.blocked,'armed-warning'));
   if(d.external_off)row.append(node('p',w.external_off,'armed-policy'));
   if(es.at(-1)?.state==='on'&&!d.suppressed&&!d.external_off)row.append(node('p',w.no_off,'armed-warning'));timeline.append(row);

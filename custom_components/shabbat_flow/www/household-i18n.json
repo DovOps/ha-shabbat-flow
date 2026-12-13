@@ -1,8 +1,8 @@
 {
   "en": {
     "language": "Language",
-    "title": "Your house in Home Assistant",
-    "intro": "Live HA rooms and devices. Choose their planning roles once; nothing here controls devices. New entities are never assigned automatically.",
+    "title": "House setup",
+    "intro": "Choose your rooms and their usual lighting, A/C and comfort settings. Prepare this week’s arrangements on This period.",
     "refresh": "Refresh inventory",
     "save": "Save progress",
     "discard": "Reload saved setup",
@@ -332,12 +332,14 @@
     "planner_check_calendar": "Review calendar and dates",
     "planning_area_name": "Planning area name",
     "planning_area_add": "Add separate planning area",
-    "planning_area_help": "Split lighting plans within a large room. This creates a Shabbat Flow area only; Home Assistant device and area assignments stay unchanged. Select its switches from all areas."
+    "planning_area_help": "Split lighting plans within a large room. This creates a Shabbat Flow area only; Home Assistant device and area assignments stay unchanged. Select its switches from all areas.",
+    "area_daylight_suitability": "Natural daylight in this room",
+    "other_activity": "Other activity"
   },
   "he": {
     "language": "שפה",
-    "title": "הבית שלכם ב־Home Assistant",
-    "intro": "חדרים ומכשירים מעודכנים מ־HA. בחרו את תפקידיהם בתכנון פעם אחת. אין כאן הפעלת מכשירים ואין שיוך אוטומטי של ישויות חדשות.",
+    "title": "הגדרת הבית",
+    "intro": "בחרו חדרים ואת הגדרות התאורה, המיזוג והנוחות הרגילות. את סידורי השבוע מכינים בעמוד התקופה הקרובה.",
     "refresh": "רענון רשימת המכשירים",
     "save": "שמירת התקדמות",
     "discard": "טעינת ההגדרות השמורות",
@@ -667,6 +669,8 @@
     "planner_check_calendar": "בדיקת לוח השנה והתאריכים",
     "planning_area_name": "שם אזור התכנון",
     "planning_area_add": "הוספת אזור תכנון נפרד",
-    "planning_area_help": "הפרדת תוכניות תאורה בתוך חדר גדול. האזור נוצר רק בשבת פלואו; שיוכי המכשירים והאזורים בהום אסיסטנט נשארים ללא שינוי. בחרו מתגים מכל האזורים."
+    "planning_area_help": "הפרדת תוכניות תאורה בתוך חדר גדול. האזור נוצר רק בשבת פלואו; שיוכי המכשירים והאזורים בהום אסיסטנט נשארים ללא שינוי. בחרו מתגים מכל האזורים.",
+    "area_daylight_suitability": "אור טבעי בחדר זה",
+    "other_activity": "פעילות נוספת"
   }
 }

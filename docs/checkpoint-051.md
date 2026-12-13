@@ -1,0 +1,9 @@
+# Checkpoint 051 — rehearsal navigation
+
+## Navigation follow-up — 0.36.3 local candidate
+Added a bilingual active-count badge to shared Armed plans navigation, counting only armed/running schedules. It refreshes on visible polling and resume, coalesces requests, and removes stale counts on read failure. Saved rehearsal retains shared navigation and exact-source Return to armed plan links. Draft rehearsal returns directly to the existing draft without recompiling.
+
+112 core and 120 web tests pass; repository hygiene and generated package checks pass. A fictional browser walkthrough verified English navigation, Hebrew 390px layout without horizontal overflow, and return to the exact saved plan with language preserved. Backend scheduling and saved stores are unchanged. No live HA access or device operations; production remains 0.36.2. Deployment is pending.
+
+## 0.36.3 authorized rollout — 2026-12-10
+Owner authorized deployment of the reviewed navigation update. Verified the on-host code/store backup and installed all 113 package files; backend Python matches 0.36.2 except the version constant. One restart was requested. Home Assistant 2026.8.2 reached RUNNING; 13 served frontend assets match 0.36.3, including navigation and saved rehearsal. Both complete saved-run exports exactly match the fresh pre-upgrade baseline; the active schedule remains armed. Frozen source, events, inclusion/exclusion, mapping and sealed fields are preserved. Five saved stores match the backup byte for byte. Household settings, rehearsal history and notification settings/history are unchanged. Read-only saved-source/catalog/review checks pass; no Apply, device command, arm/disarm or replacement occurred. Phone acceptance remains with the owner. Package SHA-256: `d53d18fd6686c0b436113706e098d1e809c0307824de1cb5575884cd3b4d6495`.

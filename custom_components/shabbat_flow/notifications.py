@@ -178,13 +178,16 @@ class Notifications:
                 except ValueError:return
             if event['status']!='dispatching':continue
             if event['kind']=='armed':
-                from .reminders import armed_allowed
+                from .reminders import armed_allowed, current_run
                 if not armed_allowed(self,event,datetime.now(timezone.utc)):
                     async with self.lock:
                         data=deepcopy(self.data)
                         next(e for e in data['events'] if e['key']==event['key'])['status']='cancelled'
                         await self.save(data)
                     continue
+                # Retarget only this delivery copy; persisted claim/key/history stay intact.
+                event=deepcopy(event)
+                event['run_id']=current_run(self.hass.data['shabbat_flow']['executor'],event['run_id']).get('id',event['run_id'])
                 from zoneinfo import ZoneInfo
                 candle=datetime.fromisoformat(event['candle']).astimezone(ZoneInfo(event['timezone'])).strftime('%Y-%m-%d %H:%M')
                 message=(f'ShabbatFlow: תזכורת — התוכנית דרוכה ותפעיל את הפעולות המתוזמנות. הדלקת נרות: {candle} ({event["timezone"]}). לעצירת פעולות עתידיות יש לבטל דריכה בתצוגה המקדימה.' if cfg['language']=='he' else f'ShabbatFlow: Reminder — your schedule is armed and will run its scheduled actions. Candle lighting: {candle} ({event["timezone"]}). To stop future actions, open Preview and disarm.')

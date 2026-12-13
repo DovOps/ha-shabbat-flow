@@ -1,0 +1,15 @@
+# Verification
+
+2026-12-12 — automated, browser and deployment verification complete. Physical acceptance remains pending.
+
+| Requirement | Evidence |
+|---|---|
+| RU-FR-001 | `test_common_areas.py` verifies new daytime profiles, segment-end anchors, Evening +360/Late evening +420, independent daytime/evening choices and no daytime nightlight handoff. `web.test.mjs` verifies end-anchor resolution, separate purposes, preserved custom times and immutable input. |
+| RU-FR-002 | `test_schedule.py` verifies own-room nightlights, overlapping nap union, no unrelated lighting changes, explicit exclusion and absent/false legacy compatibility. New household workspaces explicitly carry `nap_nightlights: true`. |
+| RU-FR-003 | `test_climate_settings.py` verifies saved/apply propagation, immutable drafts and invalid boolean rejection; shared-system and retained-run suites validate frozen contracts and legacy loading. |
+| RU-FR-004–006 | `test_platform_clearance.py` verifies scheduled and temperature starts with excluded peers, observed Off/60-second settling, no demand/dwell/sensor faults, stale/unavailable/remapped/unsupported members, disarm and persistence races, storage failure, false acknowledgments, exceptions/reload, changed demand, concurrent requests and one stop per peer per run. No physical device calls. |
+| RU-NFR-001 | 113 core tests; 122 browser tests; repository hygiene passes; 411 HA tests on each of HA 2026.8.2 and 2026.11.2 / Python 3.14. Existing pytest fixture-scope and library deprecation warnings remain. |
+| RU-NFR-001 UI | Fictional browser fixture at 390×844: English and Hebrew, RTL, native keyboard focus, no horizontal overflow, Late morning and Late evening choices retained across language changes; explicit excluded-unit clearance scope visible. |
+| RU-NFR-002 | Verified 0.37.0 archive SHA-256 `e7cc24bf1ab85460adbb76802dddd88fd92541910ebe3adc103422e99f19aa14`; private backup created before installation. Home Assistant 2026.12.2 reached RUNNING after restart, with Shabbat Flow loaded. All 114 installed files and 69 served assets match. All five private stores were byte-identical after restart. The separately authorized saved `stop_conflicts: true` change then altered only that household-default flag and its revision; the other four stores remained byte-identical. Existing execution/rehearsal exports and frozen bundles/contracts were unchanged. New live workspace generation confirms nap capability, all accepted preset offsets and clearance propagation without changing timing or thermostat thresholds. |
+
+Limitations: registration/labeling alone does not assign bedroom Nightlights roles; room configuration remains an owner task. Existing frozen runs and drafts do not gain new behavior automatically. Stops require fresh, supported state and real eligible demand; repeated peer reactivation blocks rather than repeatedly overriding an external controller. Physical clearance/comfort acceptance and device-specific reversal behavior remain untested live; native equipment protections and managed-unit dwell remain active. No plan was armed or supervised device test requested by this release.

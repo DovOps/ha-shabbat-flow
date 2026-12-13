@@ -9,14 +9,14 @@ from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 WORDS = {
-    'en': {'preview_generated':'Schedule preview generated — not armed.', 'preview_incomplete':'Incomplete schedule preview generated — not armed.', 'preview_failed':'Schedule preview could not be generated.',
+    'en': {'replaced':'Armed schedule replaced before execution; previous schedule retained in history.', 'preview_generated':'Schedule preview generated — not armed.', 'preview_incomplete':'Incomplete schedule preview generated — not armed.', 'preview_failed':'Schedule preview could not be generated.',
            'armed':'Schedule armed; linked observation enabled.', 'disarmed':'Schedule disarmed. Future commands canceled; devices left as they are. Linked observation continues. Already-dispatched commands may finish.',
            'observation_scheduled':'Observation scheduled — no device control.', 'observation_started':'Observation started — no device control.', 'observation_stopped':'Observation stopped. This does not disarm a schedule.',
            'study_started':'Climate study started — no device control.', 'study_stopped':'Climate study stopped.',
            'rehearsal_started':'Supervised rehearsal started; device changes are not yet confirmed.', 'restore_started':'Supervised restore started; device changes are not yet confirmed.',
            'rehearsal_stopped':'Rehearsal/restore stopped. Devices left as they are; already-dispatched commands may finish.',
            'run':'Run', 'period':'Period', 'events':'Planned events', 'devices':'Selected devices', 'plan':'Plan fingerprint'},
-    'he': {'preview_generated':'נוצרה תצוגה מקדימה לתוכנית — לא נדרכה.', 'preview_incomplete':'נוצרה תצוגה מקדימה לא שלמה — לא נדרכה.', 'preview_failed':'לא ניתן היה ליצור תצוגה מקדימה לתוכנית.',
+    'he': {'replaced':'התוכנית הדרוכה הוחלפה לפני הביצוע; התוכנית הקודמת נשמרת בהיסטוריה.', 'preview_generated':'נוצרה תצוגה מקדימה לתוכנית — לא נדרכה.', 'preview_incomplete':'נוצרה תצוגה מקדימה לא שלמה — לא נדרכה.', 'preview_failed':'לא ניתן היה ליצור תצוגה מקדימה לתוכנית.',
            'armed':'התוכנית נדרכה; המעקב המקושר הופעל.', 'disarmed':'דריכת התוכנית בוטלה. הפקודות העתידיות בוטלו ללא שינוי במכשירים. המעקב המקושר ממשיך. פקודות שכבר נשלחו עשויות להסתיים.',
            'observation_scheduled':'תוזמן מעקב — ללא שליטה במכשירים.', 'observation_started':'התחיל מעקב — ללא שליטה במכשירים.', 'observation_stopped':'המעקב נעצר. פעולה זו אינה מבטלת דריכת תוכנית.',
            'study_started':'התחיל מחקר אקלים — ללא שליטה במכשירים.', 'study_stopped':'מחקר האקלים נעצר.',

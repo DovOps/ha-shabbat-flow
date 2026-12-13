@@ -10,3 +10,10 @@
 - [x] Implement snapshot controls, reversible disabled candidates and conditional settings.
 - [x] Verify compiler, browser, persistence and both HA versions.
 - [x] Publish/deploy and read-only verify without arming.
+
+
+## 0.36.5 dwell correction
+- [x] Specify mode-age evidence, conservative fallback and unchanged plan boundaries.
+- [x] Implement timestamp credit and regression scenarios.
+- [x] Complete automated compatibility verification.
+- [x] Back up and deploy; verify installed code and armed-schedule preservation.

@@ -211,7 +211,7 @@ async def test_personalized_workspace_and_shared_identity(host):
     snapshot=json.loads((ROOT/'examples/period-preview.json').read_text())['plan']['snapshot']
     b=workspace(saved,inv,snapshot)
     assert 'Example bedroom' in [v['en'] for v in b['config']['rooms'].values()]
-    assert len(b['config']['loads'])==2 and len(b['config']['profiles'])==4
+    assert len(b['config']['loads'])==2 and len(b['config']['profiles'])==8
     assert b['plan']['room_uses']==[] and b['plan']['availability'][0]['state']=='unset'
     from custom_components.shabbat_flow.engine.schedule import compile_schedule
     result=compile_schedule(b['config'],b['plan']);assert not result['complete']

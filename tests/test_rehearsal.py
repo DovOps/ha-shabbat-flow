@@ -35,3 +35,22 @@ class RehearsalTests(unittest.TestCase):
         for areas in ([],['unknown'],['room_a','room_a']):
             with self.assertRaises(PlanError):project(self.bundle,at,'moment',areas)
         with self.assertRaises(PlanError):project(self.bundle,'2027-01-01T00:00:00Z','moment',['room_a'])
+
+    def test_arbitrary_times_are_scoped_last_states_and_leave_bundle_unchanged(self):
+        from datetime import timedelta
+        original=deepcopy(self.bundle);info=catalog(self.bundle)
+        for at in (instant(info['start'])+timedelta(minutes=17),instant(info['end'])-timedelta(minutes=23)):
+            result=project(self.bundle,at.isoformat(),'moment',['room_a'])
+            for row in result['rows']:
+                prior=[e for e in compile_schedule(**self.bundle)['events'] if e['physical_id']==row['physical_id'] and instant(e['utc'])<=at]
+                self.assertEqual(row['event'],prior[-1] if prior else None)
+            self.assertNotIn('bath',[r['physical_id'] for r in result['rows']])
+            with self.assertRaises(PlanError):project(self.bundle,at.isoformat(),'transition',['room_a'])
+        self.assertEqual(self.bundle,original)
+
+    def test_plan_timezone_bounds_and_dst_are_explicit(self):
+        from shabbat_flow.rehearsal import resolve_moment
+        info={'timezone':'America/New_York','start':'2027-01-01T00:00:00Z','end':'2027-12-31T23:59:59Z'}
+        self.assertEqual(resolve_moment('2027-01-08T20:30',info).isoformat(),'2027-01-09T01:30:00+00:00')
+        for value in ('2027-03-14T02:30','2027-11-07T01:30','2026-12-31T00:00','invalid',None):
+            with self.assertRaises(PlanError):resolve_moment(value,info)

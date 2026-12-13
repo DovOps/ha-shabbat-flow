@@ -171,7 +171,7 @@ details.command-bar{display:block}details.command-bar>summary{cursor:pointer;min
 @media(max-width:600px){.executable-timeline li{grid-template-columns:1fr auto}.executable-timeline time{grid-column:1/-1}.flow-nav{gap:.35rem}.flow-nav button{padding:.5rem .7rem}}
 @media print{.flow-nav,.flow-actions{display:none!important}}
 
-body[data-household-flow]:not([data-household-flow="plan"]) #plan-operational-status{display:none!important}
+
 
 .rehearsal-invitation{margin-block:1.5rem;padding:1.25rem;border:1px solid #b4cfcb;border-inline-start:5px solid #397a78;border-radius:12px;background:#f2f8f7}
 .rehearsal-invitation h3,.rehearsal-walkthrough h2{margin-top:0}
@@ -188,3 +188,101 @@ body[data-household-flow]:not([data-household-flow="plan"]) #plan-operational-st
 .outdoor-climate>button{margin-inline-end:.5rem;margin-block-end:.5rem;max-width:100%;white-space:normal}
 
 .common-filter{display:flex;align-items:center;gap:.6rem;margin-block:1rem}.common-filter input{width:auto}.common-area-group{border-top:1px solid var(--line);padding-block:.6rem}.common-area-group>summary,.common-area-room>summary{padding:.6rem;min-height:44px;box-sizing:border-box;overflow-wrap:anywhere}.common-area-room{margin-inline:1rem}.common-area-room .room-tile{margin-block:.4rem}
+
+/* Phase 1: distinguish the editable browser draft from saved control. */
+.plan-state-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;margin-block:1rem}
+.plan-state-pair .card{margin:0;min-width:0}.plan-state-pair .operational-cards{display:block}.plan-state-pair .activity-tile{border:0;padding:0}
+.plan-state-pair h2{font-size:1.1rem}.plan-state-pair h3{font-size:1rem}.plan-state-pair p{overflow-wrap:anywhere}
+.coverage-card{border:1px solid var(--border,#cbd5d1);border-radius:12px;padding:1rem;margin-block:1rem}
+.coverage-card details{padding-block:.5rem;border-bottom:1px solid var(--border,#cbd5d1)}.coverage-card summary{cursor:pointer;font-weight:600}.coverage-card li{margin-block:.65rem}.coverage-card li p{margin-block:.2rem}
+.preview-actions{align-items:start}.preview-actions #preview-export-scope{flex-basis:100%}.workflow-guide p:empty,.planner-intro p:empty{display:none}
+@media(max-width:600px){.plan-state-pair{grid-template-columns:1fr}.coverage-card{padding:.75rem}.preview-actions{flex-wrap:wrap}}
+
+/* Phase 2: task-oriented navigation, responsive loading and grouped room setup. */
+[hidden]{display:none!important}
+.journey-nav{flex-wrap:wrap;gap:.35rem}.journey-nav a{padding:.65rem .9rem;font-size:1rem}
+.load-notice{display:flex;align-items:center;gap:.8rem;padding:.85rem 1rem;border:1px solid #c6dae2;border-radius:12px;background:#edf6fa;min-height:2.8rem;margin:1rem 0}
+.load-notice.loading::before,.load-notice.refreshing::before{content:'';flex:none;width:1rem;height:1rem;border:3px solid #b9d8e1;border-top-color:#007d91;border-radius:50%;animation:sf-loading 1s linear infinite}
+.load-notice.failed{background:#fff3df;border-color:#e7c990}
+@keyframes sf-loading{to{transform:rotate(360deg)}}
+.home-columns{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}.home-columns>.card{margin:0}.home-columns .operational-cards{display:block}.home-columns .activity-tile{border:0;padding:0}
+.period-hero{border-top:4px solid #008ea7;background:linear-gradient(115deg,#fffaf0,#f0fafb)}.period-dates{font-size:1.3rem;font-weight:650}.period-anchors{display:flex;gap:2rem;flex-wrap:wrap;margin:1rem 0}
+#house-summary .command-link,#upcoming .command-link{display:inline-block;margin-inline-end:1rem;margin-block:.5rem}
+#room-overview .room-status-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem}
+#room-overview .room-status{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;text-align:start;padding:1rem;background:white;min-height:110px;border:1px solid #bfd3da;border-inline-start:4px solid #a3bbc6;border-radius:14px}
+#room-overview .room-status.ready{border-inline-start-color:#208151}#room-overview .room-status.blocked{border-inline-start-color:#b77612}
+#room-overview .room-status span:last-of-type,#room-overview .room-status small{flex-basis:100%}
+#room-search{min-width:0;flex:1}#room-overview .toolbar{flex-wrap:wrap}#room-overview .toolbar input{max-width:100%}
+.room-control-group{padding-block:1rem;border-block:1px solid #d7e3e7}.room-control-group h3{margin-top:0}
+.section-jump{display:flex;flex-wrap:wrap;gap:1.2rem;margin:1rem 0;padding:.8rem;background:#edf5f8;border-radius:10px}
+#period-form .day-tabs{position:sticky;top:0;z-index:2;background:#f4f7f8;padding:.7rem;border-bottom:1px solid #bfd3da}
+[id^="day-"],#period-wide,#room-lighting{scroll-margin-top:5rem}
+.notification-group{padding:1rem;border:1px solid #d1e0e5;border-radius:14px;margin:1rem 0}.notification-group h3{margin-top:0}
+.report-priority{border-inline-start:4px solid #b77612;padding:1rem;background:#fffaf0}.report-priority h2{margin-top:0}
+@media(max-width:700px){.home-columns{grid-template-columns:1fr}.journey-nav a{font-size:.9rem;padding:.55rem}.period-anchors{gap:1rem}.room-control-group fieldset{min-width:0}.section-jump{gap:.8rem}.load-notice{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.load-notice::before{animation:none!important}html{scroll-behavior:auto}}
+@media print{.journey-nav,.section-jump,.load-notice,.report-priority{display:none!important}}
+
+#room-search{padding:.65rem;border:1px solid #b8cdd5;border-radius:10px;font:inherit}
+#report-priority{max-width:1100px;margin:1rem auto;padding-inline:1rem}
+#print-report{overflow-wrap:anywhere}
+@media screen and (max-width:700px){#room-search{flex-basis:100%;width:100%;min-height:44px}#print-report table{display:block;max-width:100%;overflow-x:auto}#report-priority{padding-inline:.5rem}}
+
+/* Compact saved execution summaries: presentation only. */
+.execution-summary{display:grid;gap:1rem;padding:1.25rem;margin-block:.75rem;overflow-wrap:anywhere}
+.execution-summary.armed-card{background:#fff;border:1px solid #bdd6c9;border-inline-start:4px solid #27835b}
+.execution-summary .execution-heading h2{font-size:1.1rem;line-height:1.4;margin:0 0 .5rem}
+.execution-summary p{margin:0;line-height:1.5}
+.execution-summary .execution-dates{font-size:.95rem}.execution-zone{font-size:.8rem;color:#526774}
+.execution-next{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;background:#f1f7f6;border-radius:10px;padding:.85rem 1rem;font-size:.95rem}
+.execution-eyebrow{grid-column:1/-1;font-size:.75rem;font-weight:700;color:#526774}
+.execution-next time{grid-column:1/-1;font-variant-numeric:tabular-nums}
+.execution-action{align-self:start;font-weight:600;color:#285b4f}
+.execution-coverage{display:flex;align-items:flex-start;gap:.75rem;flex-wrap:wrap}
+.execution-devices{flex:1 1 17rem;min-width:0;background:#f5f8fa;border:1px solid var(--line);border-radius:10px}
+.execution-devices summary{padding:.65rem .8rem;min-height:44px;cursor:pointer;font-size:.9rem}
+.execution-devices summary strong,.execution-excluded strong{font-variant-numeric:tabular-nums;margin-inline-end:.4rem}
+.execution-disclosure-hint{display:inline-block;font-size:.8rem;color:#526774;margin-inline-start:.7rem}
+.execution-summary .execution-excluded{padding:.65rem .8rem;min-height:44px;border:1px solid var(--line);border-radius:10px;font-size:.9rem}
+.execution-device-list{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.4rem 1rem;padding:.75rem 1rem;margin:0;border-top:1px solid var(--line);font-size:.9rem}
+.execution-device-list li{padding-block:.25rem;unicode-bidi:plaintext}
+.execution-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.execution-summary .execution-actions>a,.execution-summary .execution-actions>button{margin:0;min-height:44px;font-size:.9rem}
+.execution-summary .execution-primary{background:#087d7b;border-color:#087d7b;color:#fff}
+.execution-tools>summary{padding:.45rem 0;min-height:44px;cursor:pointer;font-size:.9rem;color:#365768}
+.execution-tools .execution-actions{margin-top:.4rem}
+.execution-stop{border-top:1px solid var(--line);padding-top:1rem;display:flex;align-items:start;gap:.8rem;flex-wrap:wrap}
+.execution-stop>button{flex:0 1 auto;min-height:44px;margin:0;font-size:.85rem;color:#78452d;border-color:#cbbbad;background:#fff}
+.execution-summary .execution-stop>.hint{flex:1 1 19rem;margin:0;font-size:.8rem}
+.execution-summary summary:focus-visible,.execution-summary a:focus-visible,.execution-summary button:focus-visible{outline:3px solid #008bb9;outline-offset:3px}
+@media(max-width:600px){.execution-summary{padding:1rem;gap:.85rem}.execution-next{grid-template-columns:1fr}.execution-action{grid-column:1}.execution-actions>*{max-width:100%;white-space:normal;text-align:center}.execution-stop>button{width:100%}.execution-coverage{gap:.5rem}}
+
+/* Rehearsal keeps exclusions beside the room they belong to. */
+.rehearsal-room { margin-block: 1rem; min-width: 0; }
+.rehearsal-room .card { overflow-wrap: anywhere; }
+.rehearsal-room .toggle { align-items: flex-start; }
+.rehearsal-room small { overflow-wrap: anywhere; }
+.rehearsal-panel { min-width: 0; overflow-wrap: anywhere; }
+.rehearsal-panel select, .rehearsal-panel input[type="datetime-local"] { max-width: 100%; min-width: 0; }
+
+.app-nav .nav-count{display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;padding:.1em .4em;margin-inline-start:.45em;border-radius:999px;background:#176e47;color:#fff;font-size:.8em;font-weight:750;line-height:1.3}
+
+.climate-summary { margin-block: 1.4rem; }
+.climate-summary-scroll { overflow-x: auto; max-width: 100%; }
+.climate-summary table { width: 100%; font-size: .88rem; }
+.climate-summary th, .climate-summary td { padding: .6rem; text-align: start; vertical-align: top; }
+.climate-summary small { display: block; font-weight: normal; overflow-wrap: anywhere; }
+.climate-policy-summary { border-inline-start: 3px solid #087d7b; padding-inline-start: .8rem; margin-block: 1rem; }
+.climate-policy-summary h4 { margin-block: .4rem; }
+@media (max-width: 600px) { .climate-summary table { min-width: 620px; } }
+@media print { .climate-summary-scroll { overflow: visible; } .climate-summary table { min-width: 0; font-size: 8pt; } .climate-summary thead { display: table-header-group; } .climate-summary tr, .climate-policy-summary { break-inside: avoid; } }
+
+/* Dated optional room assignments share the existing planner disclosures. */
+.temporary-usage { margin-block: 1rem; }
+.temporary-editor { border: 1px solid var(--border, #b8ccd1); border-radius: .8rem; padding: 1rem; margin-block: 1rem; min-width: 0; }
+.temporary-editor .field { max-width: 32rem; }
+.temporary-editor input, .temporary-editor select, .temporary-editor textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.temporary-item { border-inline-start: 3px solid #087d7b; padding-inline-start: .8rem; margin-block: .8rem; }
+.temporary-item bdi { display: block; margin-block: .35rem; }
+.temporary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .5rem; }
+.temporary-summary { overflow-wrap: anywhere; }

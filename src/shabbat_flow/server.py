@@ -15,7 +15,7 @@ STATIC = {'/':('index.html','text/html'),'/app.mjs':('app.mjs','text/javascript'
 
 STATIC['/guide.css']=('guide.css','text/css')
 STATIC['/adoption-guide.json']=('adoption-guide.json','application/json')
-for name in ('climate-settings.mjs','outdoor-climate.mjs','weekly-climate.mjs','climate-ui.mjs','guide.html','guide.mjs','rehearsal.mjs','execution.mjs','pdf-download.mjs','reports.html','reports.mjs','review-ui.mjs','navigation.mjs','observation.html','observation.mjs'):
+for name in ('saved-rehearsal.html','saved-rehearsal.mjs','language.mjs','report-priority.mjs','loading.mjs','journey-words.mjs','home.html','home.mjs','armed-plans.html','armed-plans.mjs','ux-state.mjs','manage-plan.html','manage-plan.mjs','climate-settings.mjs','outdoor-climate.mjs','weekly-climate.mjs','climate-ui.mjs','guide.html','guide.mjs','rehearsal.mjs','execution.mjs','pdf-download.mjs','reports.html','reports.mjs','review-ui.mjs','navigation.mjs','observation.html','observation.mjs'):
     STATIC['/'+name]=(name,'text/html' if name.endswith('.html') else 'text/javascript')
 STATIC['/flexible.mjs']=('flexible.mjs','text/javascript')
 STATIC['/ha-icons.mjs']=('ha-icons.mjs','text/javascript')

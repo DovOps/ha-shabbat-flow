@@ -30,10 +30,12 @@ export function updatePlatform(bundle,id,patch){
 }
 export function platformSummary(group,snapshot,lang){
  const t=k=>platformWords[lang][k],r=resolvePlatform(group,snapshot);
- return `${group.name}: ${t('platform_'+r.mode)} · ${t('platform_'+group.conflict)} · ${t(r.basis==='fixed'?'platform_fixed':'platform_'+r.basis+'_basis')}`;
+ return `${group.name}: ${t('platform_'+r.mode)} · ${t('platform_'+group.conflict)} · ${t(r.basis==='fixed'?'platform_fixed':'platform_'+r.basis+'_basis')}${group.stop_conflicts?' · '+t('platform_stop_conflicts'):''}`;
 }
 Object.assign(platformWords.en,{platform_settings:'Manage outdoor systems in Settings',platform_topology:'Physical membership comes from Settings. For this plan, choose a fixed direction and room participation. Apply saved A/C settings explicitly to update this draft’s membership.',platform_no_groups:'No shared outdoor systems in this draft. Set them up in Settings, then apply A/C settings to this plan.'});
 Object.assign(platformWords.he,{platform_settings:'ניהול מערכות חיצוניות בהגדרות',platform_topology:'השיוך הפיזי מגיע מההגדרות. בתוכנית זו בוחרים כיוון קבוע והשתתפות חדרים. לעדכון השיוך בטיוטה, החילו במפורש את הגדרות המיזוג השמורות.',platform_no_groups:'אין מערכות חיצוניות משותפות בטיוטה. הגדירו אותן בהגדרות, ואז החילו את הגדרות המיזוג על התוכנית.'});
+Object.assign(platformWords.en,{platform_stop_conflicts:'Stop conflicting units before a managed start',platform_clearance_help:'When a managed unit needs to run, this plan may turn off any conflicting mapped unit on this outdoor system, including units left unchanged. It verifies Off and waits one minute before starting. It never changes their target/fan settings or turns them back on. Unavailable units, unconfirmed stops or a renewed conflict block the start.',platform_stop_pending:'Waiting for a conflicting unit to report Off.',platform_settling:'Conflicting units are Off; waiting one minute before starting.',platform_stop_failed:'Start blocked — a conflicting unit did not confirm Off. No automatic stop retry.',platform_stop_unsupported:'Start blocked — a conflicting unit does not support a known Off command.',platform_reactivated:'Start blocked — a stopped unit was turned on again. Review the external controller.',platform_waiting:'Waiting for shared-system clearance'});
+Object.assign(platformWords.he,{platform_stop_conflicts:'כיבוי יחידות סותרות לפני הפעלה מנוהלת',platform_clearance_help:'כאשר יחידה מנוהלת צריכה לפעול, התוכנית רשאית לכבות כל יחידה משויכת שסותרת את הכיוון במערכת זו, כולל יחידות שנבחר עבורן ללא שינוי. היא מוודאת כיבוי וממתינה דקה לפני הפעלה. יעד הטמפרטורה והמאוורר אינם משתנים והיחידות אינן מופעלות מחדש. יחידה לא זמינה, כיבוי שלא אושר או סתירה חוזרת חוסמים הפעלה.',platform_stop_pending:'ממתין לדיווח כיבוי מהיחידה הסותרת.',platform_settling:'היחידות הסותרות כבויות; ממתין דקה לפני הפעלה.',platform_stop_failed:'ההפעלה נחסמה — לא התקבל אישור כיבוי. אין ניסיון כיבוי אוטומטי נוסף.',platform_stop_unsupported:'ההפעלה נחסמה — יחידה סותרת אינה תומכת בפקודת כיבוי מוכרת.',platform_reactivated:'ההפעלה נחסמה — יחידה שכובתה הופעלה שוב. בדקו את הבקר החיצוני.',platform_waiting:'ממתין להסרת הסתירה במערכת המשותפת'});
 export function renderPlatforms({bundle,zones,node,lang,getBundle,onChange,summary=false}){
  const locale=lang(),t=k=>platformWords[locale][k],root=node('section',undefined,'card outdoor-climate');
  root.append(node('h3',t('platform_title')));
@@ -42,11 +44,12 @@ export function renderPlatforms({bundle,zones,node,lang,getBundle,onChange,summa
  if(!Object.keys(groups).length)root.append(node('p',t('platform_no_groups'),'hint'));
  const title=z=>z.rooms.map(r=>bundle.config.rooms[r]?.[locale]??r).join(' + ')||z.load.label[locale];
  for(const [id,group] of Object.entries(groups)){
-  const box=node('div',undefined,'card');box.append(node('h4',group.name),node('p',platformSummary(group,bundle.plan.snapshot,locale)),node('p',zones.filter(z=>group.members.includes(z.physical)).map(title).join(', ')),node('p',t('platform_effect'),'hint'));
+  const box=node('div',undefined,'card');box.append(node('h4',group.name),node('p',platformSummary(group,bundle.plan.snapshot,locale)),node('p',zones.filter(z=>group.members.includes(z.physical)).map(title).join(', ')),node('p',t(group.stop_conflicts?'platform_clearance_help':'platform_effect'),'hint'));
   if(!summary){
    const select=(key,value,values,fn)=>{const label=node('label',undefined,'field'),input=node('select');for(const v of values){const o=node('option',t('platform_'+v));o.value=v;input.append(o);}input.value=value;input.onchange=()=>fn(input.value);label.append(node('span',t(key)),input);box.append(label);};
    select('platform_strategy',resolvePlatform(group,bundle.plan.snapshot).mode,['cool','heat'],strategy=>onChange(updatePlatform(getBundle(),id,{strategy,weather:null}),true));
    select('platform_conflict',group.conflict,['align','suppress'],conflict=>onChange(updatePlatform(getBundle(),id,{conflict}),true));
+   const label=node('label',undefined,'toggle'),check=node('input');check.type='checkbox';check.checked=!!group.stop_conflicts;check.onchange=()=>onChange(updatePlatform(getBundle(),id,{stop_conflicts:check.checked}),true);label.append(check,node('span',t('platform_stop_conflicts')));box.append(label);
   }
   root.append(box);
  }

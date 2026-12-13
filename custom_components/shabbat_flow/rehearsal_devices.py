@@ -27,7 +27,7 @@ def active_baseline(state,target,now):
     return {'target':deepcopy(target),'at':now.isoformat(),**snap}
 
 
-def eligible(hass,target,baseline,now,wanted,policy="preserve"):
+def eligible(hass,target,baseline,now,wanted,policy="preserve",mode_override=None):
     """Return review contract, or an explicit reason. Never issue service calls."""
     state=hass.states.get(target['entity_id']);domain=target['entity_id'].split('.')[0];before=snapshot(state)
     if not state or state.state in ('unknown','unavailable') or state.attributes.get('restored'):return None,'execute_unavailable'
@@ -42,9 +42,9 @@ def eligible(hass,target,baseline,now,wanted,policy="preserve"):
         modes=state.attributes.get('hvac_modes',[])
         if not hass.services.has_service('climate','set_hvac_mode') or 'off' not in modes:return None,'execute_service'
         if not any(type(before['settings'].get(k)) in (int,float) for k in ('temperature','target_temp_low','target_temp_high')):return None,'rehearsal_settings_unknown'
-        mode=active['state'] if active else None
+        mode=mode_override if mode_override is not None else active['state'] if active else None
         if wanted=='on' and (mode not in MODES or mode not in modes):return None,'rehearsal_capture_on'
-        return {'domain':domain,'mode':mode,'settings':before['settings'],'baseline_at':baseline['at'] if active is not None and active is baseline else None},None
+        return {'domain':domain,'mode':mode,'settings':before['settings'],'baseline_at':baseline['at'] if mode_override is None and active is not None and active is baseline else None},None
     if domain=='fan':
         features=state.attributes.get('supported_features',0)
         if any(not hass.services.has_service('fan',s) for s in ('turn_on','turn_off')) or not features & FanEntityFeature.TURN_ON or not features & FanEntityFeature.TURN_OFF:return None,'execute_service'

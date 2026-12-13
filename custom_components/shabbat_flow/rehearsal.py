@@ -14,6 +14,15 @@ from .rehearsal_devices import snapshot, power, eligible, active_baseline, comma
 from .household import internal_id
 from homeassistant.helpers import entity_registry as er
 from .reminders import status as calendar_status
+from . import platform_control
+
+
+def on_only_nightlight(bundle,physical):
+    aliases=[l for l in bundle['config']['loads'].values() if l['physical_id']==physical]
+    external=[rule for group in bundle['config']['groups'].values() for rule in group['rules']
+              if rule.get('external_release') and any(bundle['config']['loads'][t]['physical_id']==physical for t in rule['targets'])]
+    return ({l.get('display',{}).get('role') for l in aliases}=={'night_lights'} and bool(external)
+            and all(rule['action']=={'type':'state','state':'on'} and rule['end'] is None and rule['release'] is None for rule in external))
 
 
 def read_store(path):
@@ -53,6 +62,13 @@ class Rehearsal(Executor):
     def public(self,r):
         return {**super().public(r),**{k:deepcopy(r[k]) for k in ('kind','selection','before','contracts','feedback','restore_of') if k in r}}
 
+    def listing(self):
+        result=super().listing()
+        for row in result['runs']:
+            run=self.data['runs'][row['id']]
+            row.update({k:deepcopy(run[k]) for k in ('kind','selection','feedback','restore_of') if k in run})
+        return result
+
     def export(self,rid):
         if rid not in self.data['runs']:raise ValueError('execute_missing')
         r=self.data['runs'][rid]
@@ -81,6 +97,10 @@ class Rehearsal(Executor):
         contract=r.get('contracts',{}).get(physical)
         return command(contract,wanted,r['mapping'][physical]['entity_id']) if contract else super().service_command(r,physical,wanted)
 
+    def satisfied(self,r,physical,wanted,observed):
+        contract=r.get('contracts',{}).get(physical)
+        return matches(contract,wanted,self.hass.states.get(r['mapping'][physical]['entity_id'])) if contract else super().satisfied(r,physical,wanted,observed)
+
     async def capture(self,bundle,physical):
         base=await self.hass.data['shabbat_flow']['executor'].review(bundle)
         target=base['mapping'].get(physical)
@@ -104,12 +124,38 @@ class Rehearsal(Executor):
         if any((old['status'] in ACTIVE or any(k[0]==old['id'] for k in executor.inflight)) and physical in old['included'] and instant(old['start'])<=now_utc()+timedelta(minutes=2) and instant(old['end'])>=now_utc() for old in executor.data['runs'].values()):return 'execute_overlap'
         return None
 
+    def source_export(self,rid):
+        if not isinstance(rid,str):raise ValueError('rehearsal_invalid')
+        executor=self.hass.data['shabbat_flow']['executor']
+        if executor.error:raise ValueError('execute_store')
+        run=executor.data['runs'].get(rid)
+        if not run:raise ValueError('execute_missing')
+        if run['status'] not in ('armed','running'):raise ValueError('execute_stale')
+        return {'id':run['id'],'status':run['status'],'bundle':deepcopy(run['bundle'])}
+
+    def saved_source(self,bundle,rid,restore=False):
+        executor=self.hass.data['shabbat_flow']['executor']
+        if executor.error:raise ValueError('execute_store')
+        if not isinstance(rid,str):raise ValueError('rehearsal_invalid')
+        run=executor.data['runs'].get(rid)
+        if not run:raise ValueError('execute_missing')
+        if digest(bundle)!=run['snapshot_hash'] or (not restore and run['status'] not in ('armed','running')):raise ValueError('execute_stale')
+        return deepcopy(run)
+
+    async def saved_catalog(self,bundle,rid):
+        run=self.saved_source(bundle,rid)
+        events=[e for e in run['events'] if e['physical_id'] in run['included']]
+        return await self.hass.async_add_executor_job(catalog,bundle,events)
+
     async def review_test(self,bundle,selection,restore_of=None,issue=True):
         if self.error or self.closed:raise ValueError('execute_store')
-        if not isinstance(selection,dict) or set(selection) not in ({'at','mode','areas'},{'at','mode','areas','settings_policy'}):raise ValueError('rehearsal_invalid')
+        if not isinstance(selection,dict) or set(selection)-{'source_run'} not in ({'at','mode','areas'},{'at','mode','areas','settings_policy'}):raise ValueError('rehearsal_invalid')
         policy=selection.get('settings_policy','preserve')
-        if policy not in ('preserve','remembered'):raise ValueError('rehearsal_invalid')
-        projection=await self.hass.async_add_executor_job(project,bundle,selection['at'],selection['mode'],selection['areas'])
+        if policy not in ('preserve','remembered','scheduled'):raise ValueError('rehearsal_invalid')
+        source=self.saved_source(bundle,selection['source_run'],bool(restore_of)) if 'source_run' in selection else None
+        if policy=='scheduled' and source is None:raise ValueError('rehearsal_saved_mode_required')
+        events=[e for e in source['events'] if e['physical_id'] in source['included']] if source else None
+        projection=await self.hass.async_add_executor_job(project,bundle,selection['at'],selection['mode'],selection['areas'],events)
         base=await self.hass.data['shabbat_flow']['executor'].review(bundle)
         by_id={l['physical_id']:l for l in base['loads']}
         rows=[];original=self.data['runs'].get(restore_of) if restore_of else None
@@ -117,7 +163,13 @@ class Rehearsal(Executor):
         if original and (digest(bundle)!=original['snapshot_hash'] or selection!=original['selection']):raise ValueError('execute_stale')
         for row in projection['rows']:
             physical=row['physical_id'];load=by_id[physical];reasons=[reason for reason in load['reasons'] if reason!='execute_writer']
+            information=[]
+            if on_only_nightlight(bundle,physical):
+                reasons=[reason for reason in reasons if reason!='execute_handoff']
+                information.append('execute_external_off')
             if row['reason']:reasons.append(row['reason'])
+            if source and physical not in source['included']:reasons.append('rehearsal_saved_excluded')
+            if source and physical in source['included'] and base['mapping'].get(physical)!=source['mapping'].get(physical):reasons.append('execute_mapping')
             event=row['event'];state=self.hass.states.get(load['entity_id']) if load['entity_id'] else None
             before=snapshot(state);target=base['mapping'].get(physical);role=self.extra_role(bundle,physical,target)
             contract=None;capture_available=bool(role and state and power(state.state,state.domain)=='on')
@@ -125,7 +177,19 @@ class Rehearsal(Executor):
                 wanted=event['action'].get('state') or ('off' if event['action'].get('mode')=='off' else 'on')
                 if wanted in ('on','off') and event['action']['type'] in ('state','hvac','hvac_power'):
                     reasons=[r for r in reasons if r not in ('execute_unsupported','execute_no_events','execute_service')]
-                    contract,reason=eligible(self.hass,target,self.data.get('baselines',{}).get(physical),now_utc(),wanted,policy)
+                    device=source.get('contracts',{}).get(physical,{}) if source else {}
+                    mode=None
+                    scheduled=policy=='scheduled' and role=='hvac' and not original
+                    if scheduled and wanted=='on':
+                        mode=device.get('mode')
+                        if device.get('domain')!='climate' or mode not in ('heat','cool','heat_cool','auto','dry','fan_only') or (device.get('thermal',{}).get('direction')=='auto' and not device.get('platform')):
+                            reasons.append('rehearsal_saved_mode_unknown')
+                    contract,reason=eligible(self.hass,target,self.data.get('baselines',{}).get(physical),now_utc(),wanted,policy,mode_override=mode)
+                    if contract and scheduled:
+                        contract['policy']='scheduled'
+                        if device.get('platform'):
+                            contract['platform']=deepcopy(device['platform'])
+                            contract['on_suppressed']=bool(device.get('on_suppressed') or (device['platform']['conflict']=='suppress' and device.get('thermal',{}).get('direction') not in (None,'auto',device['platform']['mode'])))
                     if reason:reasons.append(reason)
                     event={**event,'original_action':deepcopy(event['action']),'action':{'type':'state','state':wanted}}
             if not contract and not role and target:contract={'domain':target['entity_id'].split('.')[0],'settings':{}}
@@ -141,12 +205,20 @@ class Rehearsal(Executor):
                     event={**event,'action':{'type':'state','state':wanted}}
                     if role:
                         prior={**original['before'][physical],'target':target,'at':original['start']}
-                        contract,reason=eligible(self.hass,target,prior if wanted=='on' else None,now_utc(),wanted)
+                        contract,reason=eligible(self.hass,target,prior if wanted=='on' else None,now_utc(),wanted,mode_override=prior['state'] if role=='hvac' and wanted=='on' else None)
+                        previous=original.get('contracts',{}).get(physical,{})
+                        if contract and previous.get('platform'):
+                            contract['platform']=deepcopy(previous['platform'])
+                            contract['on_suppressed']=wanted=='on' and contract.get('mode')!=previous['platform']['mode']
                         reasons=[r for r in reasons if r not in ('rehearsal_capture_on','rehearsal_settings_unknown')]
                         if reason:reasons.append(reason)
                 else:reasons.append('rehearsal_unknown')
-            rows.append({**row,'writer_names':[self.hass.states.get(w).attributes.get('friendly_name',w) if self.hass.states.get(w) else w for w in load['writers']],'event':event,'entity_id':load['entity_id'],'before':before,'reasons':sorted(set(reasons)),'writers':load['writers'],'contract':contract,'capture_available':capture_available})
+            if contract and contract.get('platform') and event:
+                reason=platform_control.guard(self,{'contracts':{physical:contract}},physical,event['action']['state'],now_utc())
+                if reason:reasons.append(reason)
+            rows.append({**row,'writer_names':[self.hass.states.get(w).attributes.get('friendly_name',w) if self.hass.states.get(w) else w for w in load['writers']],'event':event,'entity_id':load['entity_id'],'before':before,'reasons':sorted(set(reasons)),'information':information,'writers':load['writers'],'contract':contract,'capture_available':capture_available})
         result={'snapshot_hash':digest(bundle),'selection':deepcopy(selection),'timezone':projection['timezone'],'related_areas':projection['related_areas'],'areas':projection['areas'],'rows':rows,'mapping':base['mapping'],'source_fingerprint':base['source_fingerprint'],'unknown_sources':base['unknown_sources'],'can_apply':calendar_status(self.hass)['issur_off'],'restore_of':restore_of}
+        if source:result['saved_source']={'id':source['id'],'status':source['status'],'revision':source['revision']}
         result['review_digest']=digest(result)
         # Expiry is explicit but is not part of the digest (repeat read must remain comparable).
         result['reviewed_at']=now_utc().isoformat()

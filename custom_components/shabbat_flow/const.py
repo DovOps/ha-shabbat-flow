@@ -1,5 +1,5 @@
 DOMAIN = "shabbat_flow"
 PANEL = "shabbat-flow"
-STATIC = "/shabbat_flow_static/0.32.1"
-VERSION = "0.32.1"
+STATIC = "/shabbat_flow_static/0.39.0"
+VERSION = "0.39.0"
 CALENDAR_FIELDS = ("candle_lighting", "sunrise", "end", "active")

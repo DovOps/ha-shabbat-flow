@@ -255,3 +255,81 @@ Feature 029 / AR-FR-001–005 and AR-NFR-001 add Friday 09:00 and candle-minus-t
 0.32.1 corrects the On-only nightlight eligibility mismatch. Existing armed plans remain immutable; an owner-reviewed replacement is required to add formerly excluded lights. Other unscheduled devices are not automatically enrolled. Whole-app UX review requested separately; recommendations do not authorize live setup changes.
 
 0.32.1 is deployed and live-validated (checkpoint 042). Package, restart, saved-state preservation and read-only readiness checks pass. The existing armed run remains unchanged; the owner must review and explicitly replace it to include the corrected nightlights. The independent UX recommendations are recorded in `docs/ux-review-2026-12.md` and are not implemented changes.
+
+## Phase 1 UX clarity — Feature 031
+Approved for local implementation: existing-journey clarity, coverage, draft/save status, exact-run management, EN/HE continuity and recoverable errors. Preserve scheduling and armed plans. Larger navigation/forms, shared drafts and safe replacement remain deferred. No production rollout is implied by local completion.
+
+Feature 031 is now implemented and locally tested as candidate 0.33.0. The existing planner and scheduling semantics are preserved; rollout and physical acceptance remain pending separate authorization.
+
+Feature 031 rollout is now deployed and live-verified under explicit owner authorization. The existing armed schedule is unchanged after restart, including its exact export and frozen source. Larger UX phases and physical acceptance remain separate. See checkpoint 043.
+
+## Phase 2 — Feature 032 implementation
+Owner approved loading improvements and the mockup's main-page/House setup direction. Implement presentation changes to weekly preparation, room setup, report priority and Settings grouping locally. Rehearsal default changes, Phase 3 replacement/shared drafts, new reminders and rollout remain separate. Preserve the deployed armed schedule.
+
+Feature 032 is implemented and locally verified as candidate 0.34.0: period-first landing, stable navigation, searchable room setup, daily versus whole-period planning, grouped Settings/alerts and exception-first reports. Loading now has readable fallback labels, explicit feedback, concurrent reads and throttled refresh. The authenticated bridge recovers without replaying writes. Production remains on deployed Phase 1 (0.33.0); phone resume performance and candidate deployment are not yet live-validated. See checkpoint 044.
+
+Feature 032 / 0.34.0 is now deployed and API/file-verified under explicit authorization. The existing armed schedule is unchanged after restart, including its full export and raw frozen source. Phone loading/resume acceptance remains with the owner; live browser verification was unavailable. Phase 3 replacement/shared drafts, rehearsal-default changes and new reminder policies remain deferred. See checkpoint 045.
+
+## Phase 3A — Feature 033, safe pre-execution replacement (local implementation complete)
+The owner approved the journey and local implementation/testing. Review candidate 0.35.0 adds exact frozen-source drafts, explicit comparison/confirmation, atomic pre-execution replacement, recoverable observer effects, durable operation receipts and reminder deduplication across replacement lineage. Compiler timing, device adapters and rehearsal defaults are preserved. See feature 033 verification and checkpoint 046. Deployment is explicitly held for review; installed 0.34.0 and the existing armed schedule were not accessed. Running-plan replacement, shared drafts, new-period reuse and new reminder policies remain deferred.
+
+Feature 033 / 0.35.0 has subsequently been deployed under explicit authorization. Upgrade/API/file verification and exact armed-schedule preservation passed (checkpoint 047). The existing plan remains armed with the same 88 actions; no replacement was exercised. Phone acceptance remains with the owner.
+
+## 0.35.1 — compact armed summary (packaged, not deployed)
+The owner-requested incremental presentation patch puts dates and next action first, collapses long included-device lists and groups secondary evidence tools. Counts and Disarm stay visible; all exact-run operations retain their behavior. RP-FR-013/014 and RP-NFR-005 pass local EN/HE mobile/keyboard verification, 110 core and 115 web tests. Package comparison proves scheduling/storage/device code unchanged from 0.35.0. See checkpoint 048. Production remains on 0.35.0 with its existing armed schedule untouched.
+
+## Next UX priority — rehearsal before shared drafts
+Owner reprioritized rehearsal ahead of shared drafts to keep the next slice small. Next review journey: choose a scheduled moment → choose rooms → simulate the room state and inspect exact device changes → explicitly apply the selected test → inspect results → separately review restoration. Propose full-moment as the initial selection, retaining transition-only as an explicit alternative and preserving an already selected mode on language changes. Keep existing A/C preservation policy, observance guards, overlapping armed-plan restrictions and separate restoration. No automatic device selection, application, restoration or arming.
+
+Implement only this focused rehearsal slice after its concrete journey/default review; defer shared draft persistence, reusable plans and new reminder policies. Existing deployed armed-plan replacement can reopen an approved schedule on another device before its cutoff, but it is not draft synchronization: the original remains armed and unfinished edits remain local. Do not recommend arming unfinished work as a storage mechanism.
+
+## Feature 034 — focused rehearsal (0.36.0 candidate, not deployed)
+Implemented/tested: arbitrary dated as-of time in the plan timezone plus exact changeover mode; selected rooms and explicitly selected devices persist across target changes, with fresh eligibility/review/confirmation. Room-grouped previews retain visible exclusions; results summarize confirmed, already correct, skipped and unconfirmed outcomes. A/C preservation and separate restore safeguards remain unchanged. 112 core, 117 web and 36 rehearsal/HVAC tests on each supported HA version pass; EN/HE 320px browser checks pass. See `specs/034-rehearsal-ux/verification.md`. Package includes the pending 0.35.1 compact summary. Production remains 0.35.0; no live access or deployment. Owner review precedes rollout. Shared drafts remain next/deferred.
+
+## Authorized 0.36.0 rollout — verified
+Owner authorized deployment on 2026-12-09. The exact reviewed ZIP was installed after verifying an on-host code/store backup. All 111 files match the archive; all five saved stores remain byte-identical after restart. Home Assistant 2026.8.2 reached RUNNING; ShabbatFlow is loaded and eight served frontend assets match 0.36.0. Both complete saved-run exports match the private baseline, including the current armed schedule, frozen bundle, sealed fields, dates, actions, mappings, inclusion/exclusion and status. Household/rehearsal data and notification settings/history are unchanged. No rehearsal, arm/disarm, replacement or notification was invoked. Physical-phone rehearsal acceptance remains with the owner. See checkpoint 049.
+
+## Saved-schedule rehearsal — 0.36.2 deployed and verified
+Owner authorized implementation and deployment. Armed status and the saved visual plan now link directly to “Rehearse this saved schedule,” using an authenticated frozen-source read and saved events/inclusions. Drafts remain untouched. 112 core, 119 web and 353 full HA tests on each supported version pass; EN/HE mobile navigation is verified. The initial 0.36.1 source-loading mismatch was caught in live verification and corrected in 0.36.2, with an API regression added.
+
+Home Assistant 2026.8.2 reached RUNNING after the final installation. Live source/catalog/review verification passes without Apply. Complete saved-run exports match the initial pre-upgrade baseline; the existing plan remains armed with unchanged schedule contents. All 113 installed files match the exact package and five saved stores remain byte-identical across the corrective installation. Household/rehearsal data and notification settings/history are preserved. Phone acceptance remains with the owner. See checkpoint 050.
+
+## Navigation follow-up — 0.36.3 local candidate
+Added a bilingual active-count badge to shared Armed plans navigation, counting only armed/running schedules. It refreshes on visible polling and resume, coalesces requests, and removes stale counts on read failure. Saved rehearsal retains shared navigation and exact-source Return to armed plan links. Draft rehearsal returns directly to the existing draft without recompiling.
+
+112 core and 120 web tests pass; repository hygiene and generated package checks pass. A fictional browser walkthrough verified English navigation, Hebrew 390px layout without horizontal overflow, and return to the exact saved plan with language preserved. Backend scheduling and saved stores are unchanged. No live HA access or device operations; production remains 0.36.2. Deployment is pending.
+
+## 0.36.3 authorized rollout — 2026-12-10
+Owner authorized deployment of the reviewed navigation update. Verified the on-host code/store backup and installed all 113 package files; backend Python matches 0.36.2 except the version constant. One restart was requested. Home Assistant 2026.8.2 reached RUNNING; 13 served frontend assets match 0.36.3, including navigation and saved rehearsal. Both complete saved-run exports exactly match the fresh pre-upgrade baseline; the active schedule remains armed. Frozen source, events, inclusion/exclusion, mapping and sealed fields are preserved. Five saved stores match the backup byte for byte. Household settings, rehearsal history and notification settings/history are unchanged. Read-only saved-source/catalog/review checks pass; no Apply, device command, arm/disarm or replacement occurred. Phone acceptance remains with the owner. Package SHA-256: `d53d18fd6686c0b436113706e098d1e809c0307824de1cb5575884cd3b4d6495`.
+
+## 0.36.4 rehearsal correctness — tested; authorized rollout pending
+
+RH-FR-009–012 / RH-NFR-004 implemented and tested: persisted feedback history, On-only external-Off nightlights, explicit frozen HVAC mode, shared-system interlocks and correct mode restoration/no-op checks. 112 core, 121 web and 372 HA tests on each supported runtime pass; bilingual mobile/keyboard review passes. No scheduler/configuration changes. See `specs/034-rehearsal-ux/verification.md` and checkpoint 052. Live rollout and owner physical acceptance remain pending.
+
+## 0.36.4 — authorized deployment verified
+
+The owner-authorized package was installed with an on-host code and data-store backup and one Home Assistant restart. Home Assistant 2026.8.2 reached RUNNING with ShabbatFlow 0.36.4 loaded. All 113 installed files match the package; served frontend modules match local sources. Existing saved-run exports, frozen schedule content, inclusion/exclusion, mappings and status remain unchanged. All rehearsal exports and saved feedback match the private baseline; history now returns the previously omitted fields. Household settings and notification settings/history are unchanged. Five saved stores remain byte-identical to the backup.
+
+Live read-only saved-source, catalog and preview checks confirm frozen HVAC direction/settings and On-only nightlight eligibility without applying a test. No rehearsal Apply, device command, arming, replacement or notification was invoked by this rollout. Actual supervised physical-device acceptance remains with the owner. Household lighting configuration was not changed.
+
+
+### Temperature-window dwell correction — 0.36.5
+Feature 023 SC-FR-014–017 credits established native mode duration when a control window opens. Minimum On/Off and restart/manual-override boundaries remain; no armed-plan migration. 112 core, 121 web and 388 HA tests on each supported runtime pass. Authorized deployment and read-only live verification completed: version 0.36.5 is loaded, all 113 installed files match, and all five saved stores remain byte-identical after restart. The existing plan remains armed without changing its frozen schedule or settings. Physical heating acceptance remains with the owner. See `specs/023-shared-climate-control/verification.md` and checkpoint 053.
+
+## Feature 035 — room use and conflict clearance
+Accepted scope: sunrise-based common-area daytime windows, Late evening at candle lighting +7 hours, mapped nap nightlights and explicit Off-only clearance of incompatible shared-system members before an eligible managed start. Thermostat thresholds remain unchanged. Implemented and deployed in 0.37.0; package, served assets, saved-data preservation and new-workspace generation verified. Future physical acceptance must use a newly reviewed plan. See [requirements](../specs/035-room-use-and-conflicts/spec.md) and [verification](../specs/035-room-use-and-conflicts/verification.md).
+
+## Feature 036 — readable climate reporting
+Implemented/tested/deployed in 0.38.0: whole-house room/outdoor temperature overview before detailed activity and decision histories; future area-sensor collection with provenance and missing-source coverage. No automatic tolerance tuning or retrospective sensor backfill. Deployment tracked in [verification](../specs/036-climate-summary/verification.md).
+
+Report navigation patch 0.38.1 (CR-FR-005): implemented current-first same-period sorting, opt-in replaced history and explicit retained-successor links. Synthetic lineage and EN/HE keyboard/mobile RTL navigation verified; deployed and live-validated on HA 2026.12.2, with startup RUNNING and saved-data preservation checks. Historical records and control settings are unchanged.
+
+## Feature 037 — temporary sleeping areas in a dated plan
+Implemented and locally verified: optional room action plus consolidated summary, bounded lighting Off/restoration, preserved night lighting, inherited sleep timing with existing zone climate policy, multiple rooms/intervals, deterministic conflict validation, saved draft/export and frozen review/PDF integration. Existing shared HVAC governance remains authoritative; no independent live override framework or permanent room reclassification. [Specification](../specs/037-temporary-room-usage/spec.md) · [Verification](../specs/037-temporary-room-usage/verification.md).
+
+No release/deployment or household activation is authorized by this work. Physical acceptance and native phone/WebView validation remain pending. Additional usage profiles, reusable preset management and bounded controller-type transitions are future scope.
+
+## Feature 038 — lighting review
+Specified and authorized: shared draft/frozen lighting review, temporary-use outcomes, read-only moment inspection and rehearsal handoff, bilingual brochure refresh, full regression checks and subsequent preservation-verified deployment. Implementation/verification pending.
+
+Feature 038 / 0.39.0 implementation verified: 137 core, 131 web and 422 HA tests per supported runtime; bilingual website build/link checks and fictional mobile journeys pass. Owner authorized whole-package HA deployment and commit/push for GitHub Pages publication. Rollout evidence pending. See specs/038-lighting-review/verification.md.

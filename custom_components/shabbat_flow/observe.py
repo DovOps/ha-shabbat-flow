@@ -31,7 +31,7 @@ def policy(value):
     return deepcopy(value)
 
 
-def atomic_save(path, data):
+def atomic_save(path, data, *, not_after=None, clock=None):
     """Explicit error propagation; HA Store currently logs some write failures."""
     path.parent.mkdir(parents=True, exist_ok=True)
     raw = json.dumps({'checksum':digest(data),'data':data}, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
@@ -40,6 +40,8 @@ def atomic_save(path, data):
     try:
         with os.fdopen(fd, 'wb') as stream:
             stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+        if not_after is not None and (clock() if clock else datetime.now(timezone.utc)) >= not_after:
+            raise ValueError('execute_deadline')
         os.replace(name, path)
         parent = os.open(path.parent, os.O_RDONLY)
         try: os.fsync(parent)
@@ -59,7 +61,7 @@ def read_store(path):
     for rid, run in data['runs'].items():
         if run['id'] != rid or run['mode'] != 'observe' or digest(run['bundle']) != run['snapshot_hash']:
             raise ValueError('observe_store')
-        if run['status'] not in ACTIVE | {'completed','stopped'}: raise ValueError('observe_store')
+        if run['status'] not in ACTIVE | {'completed','stopped','staged','replaced'}: raise ValueError('observe_store')
         if not isinstance(run['mapping'],dict) or len(run['mapping']) > (200 if run.get('kind')=='climate_study' else 100): raise ValueError('observe_store')
         from .reports import validate_review
         if run.get('review') is not None: validate_review(run['review'])
@@ -188,7 +190,7 @@ class Observer:
             try: await notifications.record(previous,candidate)
             except Exception: notifications.error='store'
 
-    async def start(self, bundle, options, request_id, actor, now=None, weather_entity_id=None, *, activity_context=None):
+    async def start(self, bundle, options, request_id, actor, now=None, weather_entity_id=None, *, activity_context=None, staged_for=None):
         now = now or datetime.now(timezone.utc)
         if set(bundle) != {'config','plan'}: raise ValueError('invalid_request')
         options = policy(options)
@@ -204,11 +206,14 @@ class Observer:
         snapshot_hash = digest(bundle)
         async with self.lock:
             if self.error or self.closed: raise ValueError('observe_store')
+            if staged_for is not None:
+                source = self.data['runs'].get(staged_for)
+                if not source or source['status'] != 'scheduled': raise ValueError('observe_conflict')
             for run in self.data['runs'].values():
                 if run['request_id'] == request_id:
                     if run['snapshot_hash'] != snapshot_hash or run['policy'] != options or run.get('weather_selection') != weather_entity_id: raise ValueError('observe_conflict')
                     return deepcopy(run)
-                if run.get('kind')!='climate_study' and run['status'] in ACTIVE and start < instant(run['end']) and end > instant(run['start']) and set(mapping)&set(run['mapping']):
+                if run['id'] != staged_for and run.get('kind')!='climate_study' and run['status'] in ACTIVE and start < instant(run['end']) and end > instant(run['start']) and set(mapping)&set(run['mapping']):
                     raise ValueError('observe_conflict')
             candidate = deepcopy(self.data)
             candidate['runs'] = {k:r for k,r in candidate['runs'].items() if r['status'] in ACTIVE or (now-instant(r.get('finished_at',r['end']))).days < 90}
@@ -223,11 +228,35 @@ class Observer:
                    'summary':{p:{k+'_seconds':0 for k in ('matched','mismatched','unknown','unplanned','settings_matched','settings_mismatched','settings_unknown','settings_unplanned')} for p in mapping},
                    'checks':[],'event_checks':{},'last_check':None,'source_changed':False}
             candidate['runs'][rid] = run
+            if staged_for is not None:
+                run.update(status='staged', staged_for=staged_for)
             await self.commit(candidate)
-            record_activity(self.hass,'observation_scheduled' if run['status']=='scheduled' else 'observation_started',activity_context,run=run)
-        await self.tick(now)
+            if staged_for is None:
+                record_activity(self.hass,'observation_scheduled' if run['status']=='scheduled' else 'observation_started',activity_context,run=run)
+        if staged_for is None: await self.tick(now)
         if self.error: raise ValueError(self.error)
         return deepcopy(self.data['runs'][rid])
+
+    async def replace_staged(self, old_id, new_id, at):
+        """Idempotent effect of a committed execution replacement; no alert emitted."""
+        async with self.lock:
+            if self.error or self.closed: raise ValueError('observe_store')
+            old, new = self.data['runs'].get(old_id), self.data['runs'].get(new_id)
+            if not old or not new or new.get('staged_for') != old_id: raise ValueError('observe_conflict')
+            if old['status'] == 'replaced' and new['status'] != 'staged': return
+            if old['status'] != 'scheduled' or new['status'] != 'staged': raise ValueError('observe_conflict')
+            candidate = deepcopy(self.data)
+            candidate['runs'][old_id].update(status='replaced', replaced_by=new_id, finished_at=at)
+            candidate['runs'][new_id].update(status='scheduled', replaces=old_id)
+            await self.commit(candidate)
+
+    async def discard_staged(self, keep):
+        async with self.lock:
+            if self.error or self.closed: return
+            if not any(r['status']=='staged' and k not in keep for k,r in self.data['runs'].items()): return
+            candidate = deepcopy(self.data)
+            candidate['runs'] = {k:r for k,r in candidate['runs'].items() if r['status'] != 'staged' or k in keep}
+            if candidate != self.data: await self.commit(candidate)
 
     async def start_study(self, selection, request_id, actor, now=None, *, activity_context=None):
         from .study import snapshot, validate
@@ -265,6 +294,9 @@ class Observer:
             if self.closed or self.error: return
             candidate = deepcopy(self.data); changed = False; resumed_done = set()
             for rid, run in list(candidate['runs'].items()):
+                executor = self.hass.data.get('shabbat_flow', {}).get('executor')
+                if executor and any(r.get('observer_id') == rid and r['status'] == 'replaced' for r in executor.data['runs'].values()):
+                    continue  # Pending replacement effects retire this observer without collection.
                 if run['status'] not in ACTIVE and (now-instant(run.get('finished_at',run['end']))).days >= 90:
                     del candidate['runs'][rid]; changed=True; continue
                 if run['status'] not in ACTIVE or now < instant(run['start']): continue
@@ -360,12 +392,14 @@ class Observer:
             return review_state(run)
 
     def reports(self):
-        from .reports import performance
+        from .reports import performance, climate_summary, replacement_summary
+        executor=self.hass.data.get('shabbat_flow',{}).get('executor')
         return {'mode':'observe','error':self.error,'retention_days':90,'max_runs':20,'runs':[
             {k:r[k] for k in ('id','status','start','end','snapshot_hash')} |
             {'kind':r.get('kind','plan'),'timezone':r['bundle']['plan']['snapshot']['timezone'],
+             'created_at':r.get('created_at'),'replacement':replacement_summary(self.data['runs'],r['id']),
              'reviewed':r.get('review') is not None,'review_revision':r.get('review_revision',0),
-             'performance':performance(r)['totals']}
+             'performance':performance(r)['totals'], 'climate_summary':climate_summary(r,executor.for_observation(r['id']) if executor else None)}
             for r in sorted(self.data['runs'].values(),key=lambda r:r['start'],reverse=True)]}
 
     def listing(self,compact=False):
@@ -374,7 +408,7 @@ class Observer:
 
     def export(self,rid):
         if rid not in self.data['runs']: raise ValueError('observe_missing')
-        from .reports import performance, review_state
+        from .reports import performance, review_state, climate_summary, replacement_summary
         run=deepcopy(self.data['runs'][rid]); run.pop('actor',None); run.pop('request_id',None)
         executor=self.hass.data.get('shabbat_flow',{}).get('executor')
         execution=executor.for_observation(rid) if executor else None
@@ -382,4 +416,4 @@ class Observer:
         if execution: sent+=sum(t.get('dispatch_count',0) for t in execution.get('thermal',{}).values())
         return {'execution':execution,'schema_version':1,'collection_error':self.error,'sample_seconds':60,'mode':'control_and_observe' if execution else 'observe','device_commands_sent':None if execution else 0,'dispatch_attempts':sent,
                 'limitations':['sampled_not_exact_history','no_occupancy_inference','preserve_settings_baseline_may_be_unknown','unmanaged_forecast_not_guaranteed','thermal_reports_not_verified_room_temperatures','weather_report_not_local_outdoor_sensor','state_update_time_not_measurement_time','no_automatic_thermostat_calibration'],
-                'performance':performance(run),'review':review_state(run),'run':run}
+                'replacement':replacement_summary(self.data['runs'],rid),'climate_summary':climate_summary(run,execution),'performance':performance(run),'review':review_state(run),'run':run}

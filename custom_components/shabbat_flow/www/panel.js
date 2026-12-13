@@ -29,7 +29,7 @@ class ShabbatFlowPanel extends HTMLElement{
     const query=new URLSearchParams(location.search);
     const room=query.get('setup_room');const setupRoom=room&&room.length<=200?room:null;
     const armedRaw=query.get('armed');const armedId=armedRaw&&/^[a-f0-9]{32}$/.test(armedRaw)?armedRaw:null;
-    const home=armedId?'./armed-plan.html?id='+armedId:'./household.html'+(setupRoom?'?room='+encodeURIComponent(setupRoom):'');
+    const home=armedId?'./armed-plan.html?id='+armedId:setupRoom?'./household.html?room='+encodeURIComponent(setupRoom):'./home.html';
     const report=query.get('report');
     const reportId=report&&/^[a-f0-9]{32}$/.test(report)?report:null;
     if(this._frame){if(this._report!==reportId||this._setupRoom!==setupRoom||this._armedId!==armedId){this._report=reportId;this._setupRoom=setupRoom;this._armedId=armedId;this._frame.src=new URL(reportId?'./observation.html?run='+reportId:home,import.meta.url).href;}return;}
@@ -42,7 +42,8 @@ class ShabbatFlowPanel extends HTMLElement{
   }
   _connect(event){
     if(event.origin!==location.origin||event.source!==this._frame?.contentWindow||event.data?.type!=='shabbat-flow-ready')return;
-    this._port?.close();const channel=new MessageChannel();this._port=channel.port1;
+    if(event.data.connectionId&&event.data.connectionId===this._connectionId&&this._port)return;
+    this._connectionId=event.data.connectionId;this._port?.close();const channel=new MessageChannel();this._port=channel.port1;
     channel.port1.onmessage=async event=>{
       const message=event.data;
       if(!message||!Number.isSafeInteger(message.id))return;
@@ -55,7 +56,7 @@ class ShabbatFlowPanel extends HTMLElement{
       }catch(error){status=Number(error.status_code)||400;body={error:typeof error.body?.error==='string'?error.body.error:'invalid_request'};}
       channel.port1.postMessage({id:message.id,status,body});
     };
-    channel.port1.start();event.source.postMessage({type:'shabbat-flow-connect'},location.origin,[channel.port2]);
+    channel.port1.start();event.source.postMessage({type:'shabbat-flow-connect',connectionId:event.data.connectionId},location.origin,[channel.port2]);
   }
 }
 if(!customElements.get('shabbat-flow-panel'))customElements.define('shabbat-flow-panel',ShabbatFlowPanel);

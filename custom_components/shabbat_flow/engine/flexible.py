@@ -48,6 +48,18 @@ def expand(config,plan):
     for entry in f['overrides']:
         keys(entry,{'load','mode'});references([entry['load']],c['loads']);choice(entry['mode'],('unchanged','replace'))
         require(entry['load'] not in overridden,'invalid_mapping');overridden.add(entry['load'])
+    if p.get('temporary_usage'):
+        for entry in f['overrides']:
+            if entry['mode'] != 'unchanged': continue
+            physical = c['loads'][entry['load']]['physical_id']
+            for load in c['loads'].values():
+                if load['physical_id'] != physical: continue
+                if load['kind'] in ('hvac','hvac_power'): load['climate_disabled'] = True
+                elif load.get('display', {}).get('role') in ('main_lights','night_lights'): load['lighting_disabled'] = True
+        for condition in f['windows']:
+            if condition['policy'] != 'gated': continue
+            for assignment in p['temporary_usage']:
+                require(assignment['hvac'] == 'ordinary' or not any(assignment['room'] in c['loads'][t].get('climate_rooms', [c['loads'][t].get('display', {}).get('room')]) for t in condition['hvac']), 'temporary_climate_policy')
     for group in c['groups'].values():
         for rule in group['rules']: rule['targets']=[t for t in rule['targets'] if t not in overridden]
         group['rules']=[r for r in group['rules'] if r['targets']]
@@ -99,7 +111,7 @@ def expand(config,plan):
                 if kind=='hvac_power': fixed_hvac.append({'physical_id':c['loads'][target]['physical_id'],'start':left.isoformat(),'end':right.isoformat()})
                 external=w['release']!='off'
                 rules.append({'id':'r_'+str(len(rules)),'targets':[target],'start':{'at':left.astimezone(cal['zone']).isoformat()},'end':None if external else {'at':right.astimezone(cal['zone']).isoformat()},'action':{'type':kind,'state':'on'},'release':None if external else {'type':kind,'state':'off'}})
-            c['groups'][gid]={'label':label,'track_only':w['category'] in ('fan','appliance'),'rules':rules}
+            c['groups'][gid]={'label':label,'track_only':w['category'] in ('fan','appliance'),'rules':rules,**({'room':w['room']} if p.get('temporary_usage') else {})}
             p['groups'].append({'id':gid,'segment':w['segment'],'group':gid,'start':left.astimezone(cal['zone']).isoformat(),'end':right.astimezone(cal['zone']).isoformat()})
             if w['policy']=='gated':
                 comfort(w['comfort'])

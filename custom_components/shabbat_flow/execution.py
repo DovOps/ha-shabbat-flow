@@ -127,6 +127,7 @@ def sealed_fields(run):
     if 'execution_policy' in run:
         keys += ('execution_policy', 'target_fingerprints')
     if run.get('execution_policy')=='command_sequence':keys += ('contracts',)
+    if 'temporary_usage' in run: keys += ('temporary_usage',)
     return {k: deepcopy(run[k]) for k in keys}
 
 
@@ -137,11 +138,12 @@ def load_store(path):
     if digest(data)!=envelope['checksum'] or data['schema_version']!=CONTRACT or not isinstance(data['runs'],dict) or len(data['runs'])>20:
         raise ValueError('execute_store')
     for rid,r in data['runs'].items():
-        if r['id']!=rid or r['contract']!=CONTRACT or digest(r['bundle'])!=r['snapshot_hash'] or r['status'] not in {'approved','armed','running','completed','disarmed','blocked'}:
+        if r['id']!=rid or r['contract']!=CONTRACT or digest(r['bundle'])!=r['snapshot_hash'] or r['status'] not in {'approved','armed','running','completed','disarmed','blocked','replaced'}:
             raise ValueError('execute_store')
         recovery(r['recovery'])
         if 'execution_policy' in r and (r['execution_policy'] not in ('scheduled_transitions','command_sequence') or set(r['target_fingerprints']) != set(r['included'])): raise ValueError('execute_store')
         compiled=compile_schedule(**r['bundle'])
+        if r.get('temporary_usage') != compiled.get('temporary_usage'): raise ValueError('execute_store')
         expected=[e for e in compiled['events'] if e['physical_id'] in r['included'] and e['intent']!='track_only']
         if expected!=r['events'] or len(expected)>5000 or set(r['mapping'])!=set(r['included']): raise ValueError('execute_store')
         if r.get('execution_policy')=='command_sequence':
@@ -163,6 +165,8 @@ def load_store(path):
         if digest(r['sealed'])!=r['approval_digest'] or r['sealed']!=sealed_fields(r):
             raise ValueError('execute_store')
         if not isinstance(r['ledger'],dict) or len(r['ledger'])>5200: raise ValueError('execute_store')
+    from .replacement import validate_receipts
+    validate_receipts(data)
     return data
 
 
@@ -170,12 +174,15 @@ class Executor:
     def __init__(self,hass):
         self.hass=hass; self.path=Path(hass.config.path('.storage','shabbat_flow.execution'))
         self.data={'schema_version':CONTRACT,'runs':{}};self.lock=asyncio.Lock();self.tick_lock=asyncio.Lock()
+        self.platform_locks={}
         self.error=None;self.closed=False;self.cancel=None;self.boot=now_utc();self.resumed=set();self.inflight=set()
 
     async def load(self):
         try:
             self.data=await self.hass.async_add_executor_job(load_store,self.path)
             self.resumed={r['id'] for r in self.data['runs'].values() if r['status'] in ACTIVE}
+            from .replacement import reconcile
+            async with self.lock: await reconcile(self)
         except Exception: self.error='execute_store'
         self.cancel=async_track_time_interval(self.hass,self.tick,timedelta(seconds=1))
 
@@ -190,12 +197,12 @@ class Executor:
         self.data=data
 
     def public(self,r):
-        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations','contracts','thermal') if k in r}}
+        return {'timezone':r['bundle']['plan']['snapshot']['timezone'], **{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','ledger','blocked','changed','recovery','observer_id','events','execution_policy','deviations','contracts','thermal','platform_clearance','replaces','replaced_by','lineage_id') if k in r}}
 
     def listing(self):
         runs=[]
         for r in self.data['runs'].values():
-            row={'timezone':r['bundle']['plan']['snapshot']['timezone'],**{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','blocked','recovery','observer_id','execution_policy','deviations') if k in r}}
+            row={'timezone':r['bundle']['plan']['snapshot']['timezone'],**{k:deepcopy(r[k]) for k in ('id','status','revision','approval_digest','snapshot_hash','start','end','included','excluded','mapping','blocked','recovery','observer_id','execution_policy','deviations','replaces','replaced_by','lineage_id') if k in r}}
             pending=[e for e in r['events'] if e['id'] not in r['ledger'] and e['physical_id'] not in r['blocked']] if r['status'] in ('approved','armed','running') else []
             event=min(pending,key=lambda e:e['utc']) if pending else None
             row['next_event']={'utc':event['utc'],'entity_id':r['mapping'][event['physical_id']]['entity_id'],'state':event['action'].get('state',event['action'].get('mode'))} if event else None
@@ -374,9 +381,12 @@ class Executor:
             if set(attestations)!=required:raise ValueError('execute_attestation')
             compiled=compile_schedule(**bundle);events=[e for e in compiled['events'] if e['physical_id'] in included and e['intent']!='track_only']
             if any(instant(e['utc'])<instant(report['start']) for e in events):raise ValueError('execute_invalid')
-            data=deepcopy(self.data);data['runs']={k:r for k,r in data['runs'].items() if r['status'] in ACTIVE or (now-instant(r['end'])).days<90}
+            data=deepcopy(self.data)
+            active_lineages={r.get('lineage_id',r['id']) for r in data['runs'].values() if r['status'] in ACTIVE}
+            data['runs']={k:r for k,r in data['runs'].items() if r.get('lineage_id',r['id']) in active_lineages or (now-instant(r['end'])).days<90}
             if len(data['runs'])>=20:raise ValueError('execute_limit')
             rid=uuid4().hex
+            temporary_metadata=deepcopy(compiled.get('temporary_usage'))
             r={'id':rid,'contract':CONTRACT,'status':'approved','revision':1,'request_id':request_id,'identity':identity,'actor':actor,'bundle':deepcopy(bundle),'snapshot_hash':digest(bundle),'included':sorted(included),'excluded':sorted(set(by_id)-set(included)),'mapping':{i:report['mapping'][i] for i in included},'events':events,'source_fingerprint':report['source_fingerprint'],'recovery':options,'qualifications':deepcopy(qualifications),'attestations':deepcopy(attestations),'start':report['start'],'end':report['end'],'ledger':{},'blocked':{},'changed':{},'observer_id':None,'created_at':now.isoformat(),'last_tick':now.isoformat()}
             if activation_review is not None:
                 r['activation_review']=activation_review
@@ -385,6 +395,7 @@ class Executor:
                 scope=source_scope(self.hass)
                 r['target_fingerprints']={i:target_fingerprint(scope,r['mapping'][i]['entity_id']) for i in included}
                 r['deviations']={}
+            if temporary_metadata is not None:r['temporary_usage']=temporary_metadata
             r['sealed']=sealed_fields(r);r['approval_digest']=digest(r['sealed']);data['runs'][rid]=r
             await self.commit(data);return self.public(r)
 
@@ -417,6 +428,7 @@ class Executor:
             r=self.data['runs'].get(rid)
             if not r:raise ValueError('execute_missing')
             if r['status']=='disarmed':return {**self.public(r),'inflight':sum(k[0]==rid for k in self.inflight)}
+            if r['status'] == 'replaced': raise ValueError('execute_stale')
             if r['revision']!=revision:raise ValueError('execute_stale')
             data=deepcopy(self.data);r=data['runs'][rid];r.update(status='disarmed',revision=revision+1,disarmed_at=now_utc().isoformat());await self.commit(data)
             record_activity(self.hass,'rehearsal_stopped' if r.get('kind') in ('rehearsal','restore') else 'disarmed',activity_context,run=r)
@@ -453,6 +465,7 @@ class Executor:
         return not (r.get('execution_policy')=='command_sequence' and device.get('domain')=='climate' and wanted=='on') or observed.get('mode')==device['mode']
 
     def dispatch_guard(self,r,physical):
+        if any(v['status']=='committed' and v.get('effects')!='done' and v['successor_id']==r['id'] for v in self.data.get('replacements',{}).values()):return 'execute_replace_observer'
         if r.get('execution_policy')=='command_sequence':
             domain=r['contracts'][physical]['domain'];state=self.hass.states.get(r['mapping'][physical]['entity_id'])
             if domain=='climate':
@@ -539,7 +552,12 @@ class Executor:
     async def tick(self,now):
         if self.error or self.closed or self.tick_lock.locked():return
         async with self.tick_lock:
-            try:await self._tick(now)
+            try:
+                from .replacement import reconcile
+                async with self.lock:
+                    await reconcile(self)
+                    if self.error: return
+                await self._tick(now)
             except Exception:self.error='execute_store'
 
     async def _tick(self,now):
@@ -549,6 +567,7 @@ class Executor:
             data=deepcopy(self.data)
             for rid,r in data['runs'].items():
                 if r['status'] not in ACTIVE:continue
+                if any(v['status']=='committed' and v.get('effects')!='done' and v['successor_id']==rid for v in data.get('replacements',{}).values()):continue
                 start,end=instant(r['start']),instant(r['end'])
                 if now<start:continue
                 if now<instant(r['last_tick']):continue
@@ -584,7 +603,7 @@ class Executor:
                     final_grace=instant(event['utc'])==end and now<=end+timedelta(seconds=120)
                     if now>end and not final_grace:continue
                     previous=r['ledger'].get(key)
-                    if not previous:
+                    if not previous or previous['status']=='platform_waiting':
                         if (now-instant(event['utc'])).total_seconds()>120:
                             if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':key,'physical_id':physical,'status':'missed','at':now.isoformat()}
                             else:r['blocked'][physical]='execute_missed'
@@ -619,10 +638,17 @@ class Executor:
         semaphore=asyncio.Semaphore(4)
         async def one(args):
             async with semaphore:
+                from .platform_clearance import ensure
+                rid,physical,event,key,at,correction=args
+                if not await ensure(self,rid,physical,event['id'],event['action']['state'],at):return
                 # Recheck the real deadline after queued service calls; fixtures supply a frozen clock.
                 await self.dispatch(*args)
         async def thermal_one(args):
-            async with semaphore: await temperature_control.dispatch(self,*args)
+            async with semaphore:
+                from .platform_clearance import ensure
+                rid,physical,window,wanted,before,at=args
+                if await ensure(self,rid,physical,window,wanted,at,thermal=True):
+                    if wanted!=before:await temperature_control.dispatch(self,*args)
         await asyncio.gather(*(one(args) for args in pending),*(thermal_one(args) for args in thermal_pending))
 
     def for_observation(self,observer_id):

@@ -60,7 +60,7 @@ def validate_time(value):
         keys(value, {'anchor', 'offset_minutes'} | ({'not_before'} if 'not_before' in value else set()))
         if 'not_before' in value:
             require(value['not_before'] == 'preparation_start' and value['anchor'] == 'use_start')
-        choice(value['anchor'], ('candle_lighting', 'sunrise', 'use_start', 'use_end', 'entertaining_end'))
+        choice(value['anchor'], ('candle_lighting', 'sunrise', 'end', 'use_start', 'use_end', 'entertaining_end'))
         require(type(value['offset_minutes']) is int and abs(value['offset_minutes']) <= 1440)
 
 
@@ -80,7 +80,8 @@ def validate_rest_defaults(value):
 def validate_configuration(config):
     from .climate_policy import validate_climate_defaults
     validate_climate_defaults(config.get('climate_defaults'))
-    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms','climate_defaults'}))
+    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms','climate_defaults','nap_nightlights'}))
+    if 'nap_nightlights' in config: require(type(config['nap_nightlights']) is bool)
     if 'post_shutoff' in config: require(type(config['post_shutoff']) is bool)
     require(type(config['schema_version']) is int and config['schema_version'] == 2)
     for field in ('rooms', 'loads', 'groups', 'profiles'):
@@ -134,7 +135,8 @@ def validate_configuration(config):
     from .climate_policy import validate_platforms
     validate_platforms(config)
     for group in config['groups'].values():
-        keys(group, {'label', 'track_only', 'rules'} | ({'activation'} if 'activation' in group else set()) | ({'include_preparation'} if 'include_preparation' in group else set()))
+        keys(group, {'label', 'track_only', 'rules'} | ({'activation'} if 'activation' in group else set()) | ({'include_preparation'} if 'include_preparation' in group else set()) | ({'room'} if 'room' in group else set()))
+        if 'room' in group: require(group['room'] in config['rooms'], 'invalid_mapping')
         if 'include_preparation' in group: require(type(group['include_preparation']) is bool and group.get('activation') == 'home')
         if 'activation' in group:
             choice(group['activation'], ('home',))
@@ -180,7 +182,7 @@ def validate_configuration(config):
             keys(profile['window'], {'start', 'end'})
             for value in profile['window'].values():
                 validate_time(value)
-                require('at' in value or value['anchor'] in ('candle_lighting', 'sunrise'))
+                require('at' in value or value['anchor'] in ('candle_lighting', 'sunrise', 'end'))
         labels(profile['label'])
         require(type(profile['room']) is str and profile['room'] in config['rooms'], 'invalid_mapping')
         choice(profile['purpose'], ('sleeping', 'recreation', 'other'))
@@ -194,6 +196,9 @@ def interval(item, calendar):
 
 
 def compile_schedule(config, plan):
+    if 'temporary_usage' in plan: bounded_list(plan['temporary_usage'], 100)
+    if 'temporary_usage' in plan and plan['temporary_usage'] == []:
+        return compile_schedule(config, {k:v for k,v in plan.items() if k != 'temporary_usage'})
     if 'flex' in plan:
         from .flexible import expand
         expanded_config, expanded_plan, metadata = expand(config, plan)
@@ -202,10 +207,14 @@ def compile_schedule(config, plan):
         result['digest'] = digest({'base': result['digest'], 'flex': metadata['extension_digest']})
         return result
     validate_configuration(config)
-    keys(plan, {'schema_version', 'language', 'snapshot', 'availability', 'room_uses', 'meals', 'groups'} | ({'naps'} if 'naps' in plan else set()))
+    keys(plan, {'schema_version', 'language', 'snapshot', 'availability', 'room_uses', 'meals', 'groups'} | ({'naps'} if 'naps' in plan else set()) | ({'temporary_usage'} if 'temporary_usage' in plan else set()))
     require(type(plan['schema_version']) is int and plan['schema_version'] == 2)
     choice(plan['language'], ('en', 'he'))
     calendar = validate_calendar(plan['snapshot'])
+    temporary, temporary_summaries = {}, []
+    if plan.get('temporary_usage'):
+        from .temporary_usage import prepare
+        temporary, temporary_summaries = prepare(config, plan, calendar)
     # Validate fixed timestamps even in currently unselected groups.
     for group in config['groups'].values():
         for rule in group['rules']:
@@ -354,7 +363,7 @@ def compile_schedule(config, plan):
     clean_config = json.loads(canonical(config))
     for load in clean_config['loads'].values():
         del load['label']
-        load.pop('display', None)
+        if not plan.get('temporary_usage'): load.pop('display', None)
     for group in clean_config['groups'].values():
         del group['label']
         group['rules'].sort(key=lambda v: v['id'])
@@ -369,12 +378,17 @@ def compile_schedule(config, plan):
         segment.pop('calendar_details', None)
     for field in ('room_uses', 'meals', 'groups', *(['naps'] if 'naps' in clean_plan else [])):
         clean_plan[field].sort(key=lambda v: v['id'])
+    if 'temporary_usage' in clean_plan:
+        clean_plan['temporary_usage'].sort(key=lambda v: v['id'])
+        for item in clean_plan['temporary_usage']: item['preserve_night'].sort()
     for nap in clean_plan.get('naps', []): nap['bathroom_targets'].sort()
     for meal in clean_plan['meals']:
         meal['groups'].sort()
     result = {'preview_only': True, 'complete': not issues, 'issues': issues,
               'digest': digest({'compiler': 'generic-v2.6', 'config': clean_config, 'plan': clean_plan}),
               'events': [], 'warnings': []}
+    if temporary_summaries:
+        result['temporary_usage'] = {'assignments':temporary_summaries, 'reconciled':[]}
     if issues:
         result['issues'] = sorted(issues, key=canonical)
         return result
@@ -410,7 +424,11 @@ def compile_schedule(config, plan):
             if 'nap' in selected:
                 nap = selected['nap']
                 if rule['release'] is None or (hvac_rule and rule['action'].get('state', rule['action'].get('mode')) == 'off'): continue
-                targets = rule['targets'] if hvac_rule else [t for t in rule['targets'] if t in nap['bathroom_targets'] and rule['action'] == {'type':'state','state':'on'}]
+                targets = rule['targets'] if hvac_rule else [t for t in rule['targets'] if
+                    rule['action'] == {'type':'state','state':'on'} and
+                    (t in nap['bathroom_targets'] or (config.get('nap_nightlights', False) and
+                     config['loads'][t].get('display', {}).get('room') == nap['room'] and
+                     config['loads'][t].get('display', {}).get('role') == 'night_lights'))]
                 if not targets: continue
                 rule = {**rule, 'targets':targets, 'start':{'anchor':'use_start','offset_minutes':-nap['lead_minutes'] if hvac_rule else 0,'not_before':'preparation_start'}, 'end':{'anchor':'use_end','offset_minutes':0}, 'release':rule['release']}
             effective = {**selected, 'use_end':selected['hvac_end']} if hvac_rule and 'hvac_end' in selected else selected
@@ -449,6 +467,9 @@ def compile_schedule(config, plan):
                     physical = config['loads'][target]['physical_id']
                     demand = {'start': left, 'end': right, 'action': rule['action'],
                               'release': rule['release'], 'reason': reason, 'repeat':rule.get('external_release',False)}
+                    if temporary:
+                        from .temporary_usage import demand_room
+                        demand['room'] = demand_room(config, plan, selected, target)
                     if group['track_only']:
                         tracked.append((physical, demand))
                     else:
@@ -462,7 +483,14 @@ def compile_schedule(config, plan):
         entry['id'] = digest({'period': plan['snapshot']['period_id'], **entry})[:20]
         return entry
 
+    for physical in temporary: demands.setdefault(physical, [])
     for physical, items in sorted(demands.items()):
+        if physical in temporary:
+            from .temporary_usage import compile_physical
+            events, reconciled = compile_physical(items, temporary[physical], calendar, config.get('post_shutoff', True), event, physical)
+            result['events'].extend(events)
+            result['temporary_usage']['reconciled'].extend(reconciled)
+            continue
         thermal = any(l.get('thermal') and l['physical_id']==physical for l in config['loads'].values())
         last = None
         times = sorted({v[k] for v in items for k in ('start', 'end') if v[k] is not None})

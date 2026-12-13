@@ -176,3 +176,108 @@ async def test_already_off_without_baseline_can_review_night_setup(host,monkeypa
     run=await s.apply(payload,'owner');await finish(s)
     assert next(iter(s.export(run['id'])['ledger'].values()))['status']=='already_correct'
     assert not c and not x.data['runs']
+
+async def scheduled_fixture(host,monkeypatch,platform=False):
+    f=await climate_fixture(host,monkeypatch);hass,x,b,p,e,c,now,s,payload,attrs=f
+    from custom_components.shabbat_flow.engine.schedule import compile_schedule,digest
+    target=(await x.review(b))['mapping'][p]
+    device={'domain':'climate','mode':'heat'}
+    if platform:
+        device['platform']={'id':'example','name':'Example shared system','mode':'heat','basis':'fixed','conflict':'align','members':{p:deepcopy(target)}}
+        # Real HA state timestamps and the fixture execution clock must agree.
+        now=hass.states.get(e.entity_id).last_updated
+        monkeypatch.setattr('custom_components.shabbat_flow.rehearsal.now_utc',lambda:now)
+        monkeypatch.setattr('custom_components.shabbat_flow.execution.now_utc',lambda:now)
+    x.data['runs']['saved-fixture']={'id':'saved-fixture','status':'armed','revision':1,'bundle':deepcopy(b),'snapshot_hash':digest(b),'events':compile_schedule(**b)['events'],'included':[p],'mapping':{p:target},'contracts':{p:device},'start':(now+timedelta(days=1)).isoformat(),'end':(now+timedelta(days=2)).isoformat()}
+    payload['selection'].update(source_run='saved-fixture',settings_policy='scheduled')
+    return hass,x,b,p,e,c,now,s,payload,attrs
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('initial',['off','cool','heat'])
+async def test_saved_mode_preserves_settings_and_restores_original_mode(host,monkeypatch,initial):
+    hass,x,b,p,e,c,now,s,payload,attrs=await scheduled_fixture(host,monkeypatch)
+    hass.states.async_set(e.entity_id,initial,attrs)
+    original=deepcopy(x.data)
+    report,payload=await reviewed(s,payload);row=report['rows'][0]
+    assert not row['reasons'] and row['contract']['mode']=='heat' and row['contract']['policy']=='scheduled'
+    assert not c and p not in s.data.get('baselines',{})
+    run=await s.apply(payload,'owner');await finish(s)
+    evidence=s.export(run['id']);attempt=next(iter(evidence['ledger'].values()))
+    assert attempt['status']==('already_correct' if initial=='heat' else 'confirmed')
+    if initial!='heat':
+        assert len(c)==1 and dict(c[0].data)=={'entity_id':e.entity_id,'hvac_mode':'heat'}
+        report=await s.restore_review(run['id']);assert not report['rows'][0]['reasons']
+        restore=await s.apply({**payload,'review_digest':report['review_digest'],'reviewed_at':report['reviewed_at'],'restore_of':run['id'],'request_id':'scheduled-restore'},'owner');await finish(s)
+        assert hass.states.get(e.entity_id).state==initial
+        assert next(iter(s.export(restore['id'])['ledger'].values()))['status']=='confirmed'
+    assert dict(hass.states.get(e.entity_id).attributes)==attrs and x.data==original
+    assert all(set(call.data)=={'entity_id','hvac_mode'} for call in c)
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('fault',['missing','auto','unsupported','suppressed','busy','unavailable','dispatch_drift','changed_policy'])
+async def test_saved_mode_rejects_unknown_directions_and_shared_conflicts(host,monkeypatch,fault):
+    shared=fault in ('suppressed','busy','unavailable','dispatch_drift')
+    hass,x,b,p,e,c,now,s,payload,attrs=await scheduled_fixture(host,monkeypatch,shared)
+    hass.states.async_set(e.entity_id,'off',attrs)
+    device=x.data['runs']['saved-fixture']['contracts'][p]
+    if fault=='missing':device.pop('mode')
+    if fault=='auto':device['thermal']={'direction':'auto'}
+    if fault=='unsupported':hass.states.async_set(e.entity_id,'off',{**attrs,'hvac_modes':['cool','off']})
+    if fault=='suppressed':device['on_suppressed']=True
+    if fault=='busy':hass.states.async_set(e.entity_id,'cool',attrs)
+    if fault=='unavailable':hass.states.async_set(e.entity_id,'unavailable',attrs)
+    report,payload=await reviewed(s,payload)
+    if fault=='changed_policy':
+        payload['selection']['settings_policy']='preserve'
+        with pytest.raises(ValueError,match='execute_stale'):await s.apply(payload,'owner')
+    elif fault=='dispatch_drift':
+        original=s.dispatch
+        async def drift(*args,**kwargs):
+            hass.states.async_set(e.entity_id,'cool',attrs)
+            await original(*args,**kwargs)
+        monkeypatch.setattr(s,'dispatch',drift)
+        run=await s.apply(payload,'owner');await finish(s)
+        assert s.export(run['id'])['blocked'][p]=='rehearsal_intervened'
+    else:
+        assert report['rows'][0]['reasons']
+        with pytest.raises(ValueError):await s.apply(payload,'owner')
+    assert not c
+
+@pytest.mark.asyncio
+async def test_saved_mode_requires_source_and_shared_off_restore_is_allowed(host,monkeypatch):
+    hass,x,b,p,e,c,now,s,payload,attrs=await scheduled_fixture(host,monkeypatch,True)
+    hass.states.async_set(e.entity_id,'off',attrs)
+    without=deepcopy(payload['selection']);without.pop('source_run')
+    with pytest.raises(ValueError,match='rehearsal_saved_mode_required'):await s.review_test(b,without)
+    report,payload=await reviewed(s,payload);assert not report['rows'][0]['reasons']
+    run=await s.apply(payload,'owner');await finish(s)
+    assert hass.states.get(e.entity_id).state=='heat'
+    restore=await s.restore_review(run['id']);assert not restore['rows'][0]['reasons']
+    await s.apply({**payload,'review_digest':restore['review_digest'],'reviewed_at':restore['reviewed_at'],'restore_of':run['id'],'request_id':'shared-restore'},'owner');await finish(s)
+    assert hass.states.get(e.entity_id).state=='off' and len(c)==2
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('drift',[False,True])
+async def test_saved_mode_never_controls_conflicting_unselected_shared_unit(host,monkeypatch,drift):
+    hass,x,b,p,e,c,now,s,payload,attrs=await scheduled_fixture(host,monkeypatch,True)
+    hass.states.async_set(e.entity_id,'off',attrs)
+    peer=er.async_get(hass).async_get_or_create('climate','fixture','other_shared_unit',suggested_object_id='other_shared_unit')
+    target={'entity_id':peer.entity_id,'registry_id':peer.id,'platform':peer.platform}
+    target.update(x.target_identity(target))
+    device=x.data['runs']['saved-fixture']['contracts'][p]
+    device['platform']['members']['unselected-peer']=target
+    hass.states.async_set(peer.entity_id,'off' if drift else 'cool',attrs)
+    report,payload=await reviewed(s,payload)
+    if not drift:
+        assert 'platform_busy' in report['rows'][0]['reasons']
+    else:
+        assert not report['rows'][0]['reasons']
+        original=s.dispatch
+        async def change_peer(*args,**kwargs):
+            hass.states.async_set(peer.entity_id,'cool',attrs)
+            await original(*args,**kwargs)
+        monkeypatch.setattr(s,'dispatch',change_peer)
+        run=await s.apply(payload,'owner');await finish(s)
+        attempt=next(iter(s.export(run['id'])['ledger'].values()))
+        assert attempt['status']=='suppressed' and attempt['reason']=='platform_busy'
+    assert not c and hass.states.get(e.entity_id).state=='off' and hass.states.get(peer.entity_id).state=='cool'

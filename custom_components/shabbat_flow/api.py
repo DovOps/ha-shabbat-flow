@@ -419,12 +419,22 @@ class ExecutionView(BaseView):
 
     async def get(self,request):
         self.check(request)
-        return self.response(self.hass.data[DOMAIN]['executor'].listing())
+        from .armed_plan import listing
+        return self.response(listing(self.hass.data[DOMAIN]['executor']))
 
     async def post(self,request):
         self.check(request)
         try:
             p=await read_body(request);ex=self.hass.data[DOMAIN]['executor'];op=p.get('op')
+            from . import replacement
+            if op=='replacement_source' and set(p)=={'op','id'} and isinstance(p['id'],str):
+                return self.response(await replacement.source(ex,p['id']))
+            if op=='replacement_review' and set(p)=={'op','source','bundle','included'}:
+                return self.response(await replacement.review(ex,p['source'],p['bundle'],p['included']))
+            if op=='replacement_result' and set(p)=={'op','operation_id'}:
+                return self.response(await replacement.outcome(ex,p['operation_id']))
+            if op=='replace' and set(p)=={'op','source','bundle','included','review_digest','operation_id','confirmed'}:
+                return self.response(await replacement.replace(ex,p,getattr(request['hass_user'],'id',None),request_context(request)))
             if op=='visual' and set(p)=={'op','id'}:
                 from .armed_plan import read
                 return self.response(read(self.hass,p['id']))
@@ -459,7 +469,9 @@ class RehearsalView(BaseView):
         self.check(request)
         try:
             p=await read_body(request);service=self.hass.data[DOMAIN]['rehearsal'];op=p.get('op')
+            if op=='source' and set(p)=={'op','id'}:return self.response(service.source_export(p['id']))
             if op=='capture' and set(p)=={'op','bundle','physical_id'}:return self.response(await service.capture(p['bundle'],p['physical_id']))
+            if op=='catalog' and set(p)=={'op','bundle','source_run'}:return self.response(await service.saved_catalog(p['bundle'],p['source_run']))
             if op=='catalog' and set(p)=={'op','bundle'}:
                 from .engine.rehearsal import catalog
                 return self.response(await self.hass.async_add_executor_job(catalog,p['bundle']))

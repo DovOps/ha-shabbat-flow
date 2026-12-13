@@ -51,7 +51,9 @@ def validate_platforms(config):
     for key, group in groups.items():
         if not isinstance(key, str) or not key or len(key) > 64 or not isinstance(group, dict):
             raise PlanError('platform_invalid')
-        if set(group) != {'name','members','strategy','conflict','threshold_c','fallback','weather'}:
+        if set(group) != {'name','members','strategy','conflict','threshold_c','fallback','weather'} | (set(group) & {'stop_conflicts'}):
+            raise PlanError('platform_invalid')
+        if 'stop_conflicts' in group and type(group['stop_conflicts']) is not bool:
             raise PlanError('platform_invalid')
         members = group['members']
         if not isinstance(group['name'], str) or not 1 <= len(group['name'].strip()) <= 100:
@@ -86,7 +88,8 @@ def resolve_platform(group, snapshot):
         else:
             temperature = weather['temperature'] if weather['unit']=='C' else (weather['temperature']-32)*5/9
             mode, basis = ('heat' if temperature <= group['threshold_c'] else 'cool'), 'weather'
-    return {'name':group['name'], 'mode':mode, 'basis':basis, 'conflict':group['conflict']}
+    return {'name':group['name'], 'mode':mode, 'basis':basis, 'conflict':group['conflict'],
+            **({'stop_conflicts':group['stop_conflicts']} if 'stop_conflicts' in group else {})}
 
 
 def platform_desired_mode(device, current, **values):
@@ -104,7 +107,9 @@ def platform_desired_mode(device, current, **values):
 def validate_climate_defaults(value):
     if value is None:
         return None
-    if not isinstance(value, dict) or set(value) not in ({'scope', 'direction', 'conflict'}, {'scope', 'direction', 'conflict', 'systems'}):
+    if not isinstance(value, dict) or set(value)-{'systems','stop_conflicts'} != {'scope', 'direction', 'conflict'}:
+        raise PlanError('climate_defaults_invalid')
+    if 'stop_conflicts' in value and type(value['stop_conflicts']) is not bool:
         raise PlanError('climate_defaults_invalid')
     if value['scope'] not in ('one_system', 'per_plan', 'groups') or value['direction'] not in ('cool', 'heat', 'auto') or value['conflict'] not in ('align', 'suppress'):
         raise PlanError('climate_defaults_invalid')
@@ -158,4 +163,7 @@ def apply_climate_defaults(config, value):
             **deepcopy(group), 'strategy': value['direction'], 'conflict': value['conflict'],
             'threshold_c':20, 'fallback':value['direction'], 'weather':None}
             for key, group in value.get('systems', {}).items()}
+    if value['scope'] in ('one_system','groups') and 'stop_conflicts' in value:
+        for group in result.get('climate_platforms', {}).values():
+            group['stop_conflicts'] = value['stop_conflicts']
     return result

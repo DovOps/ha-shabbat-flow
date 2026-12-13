@@ -1,23 +1,28 @@
 # What you can use today
 
-| Capability | Current scope |
+| Journey | Current scope |
 | --- | --- |
-| Room wizard | HA area/device/entity discovery, label filters, room roles and shared bathrooms |
-| Calendar | Jewish Calendar future event data; manual fallback; continuous multi-day periods |
-| Plan previews | Lighting and separate HVAC profiles, meals, sleep, naps, night/morning phases |
-| Visual reports | Event lists, lighting timelines, HVAC grids, JSON and native PDF / Print |
-| Observation | Durable plan comparison and standalone 1–48-hour climate studies; collection gaps disclosed |
-| Notifications | Optional discovered SMS/app channels and guarded pre-candle app reminders; explicit opt-in |
-| Device execution | **Preview → Arm once: mapped lights/switches, fan power and A/C power using the displayed last active mode. Conflicts/tests are informational.** |
-| Official HA verification | **Not confirmed. Independent custom integration.** |
+| This period | Prepare upcoming dates, continue a browser-local draft and see saved control status |
+| House setup | Permanent room types, explicit device mappings, reusable lighting and comfort policies |
+| Dated plan | Rooms, meals, naps, activities, common-area participation and temporary sleeping assignments |
+| Review lighting | Shared draft/saved room timelines; group, room and time-window filters; exact intervals and read-only state-at-time inspection |
+| Rehearsal | Carry rooms/time into a fresh review; explicitly select and confirm real device changes; restoration is separate |
+| Armed plans | Exact frozen schedule, active count badge, full PDF and safe replacement before execution starts |
+| Reports | Retained observations, climate summary, replacement history and review notes |
+| Notifications | Optional discovered app/SMS channels and guarded armed reminders; delivery must be tested separately |
 
-## Dependencies, without surprises
+## Temporary usage has a focused scope
 
-The HA frontend, HTTP and custom-panel components host the integration. HA areas are needed for room setup; available climate entities are needed for climate studies. Jewish Calendar is preferred for automatic dates, with manual fallback. Weather, reference thermometers, labels, automation introspection, Twilio and Companion App push are optional. Settings shows detected/missing/needs-setup status and guidance.
+The initial usage is **sleeping**. It applies only to explicit dates and a room. Lights-off, ordinary lighting and no planner commands are different choices. Selected night lights can retain ordinary policy. Sleeping comfort borrows timing from a configured sleeping profile and keeps the destination zone's climate policy. Fans remain separately configured. No weekly recurrence or profile-library editor is implied.
 
-Detection is not proof of phone delivery, complete holiday coverage or perfect automation prediction. Actual handset delivery and mobile PDF workflows require installation-specific validation.
+## Execution and evidence
 
-## Scheduled power control
-The supported command sequence is frozen by one explicit Arm confirmation. Other automations stay active; their conflicts and test history are informational. A/C uses its displayed last known active mode without sending temperature or fan-setting changes. Between events the scheduler monitors deviations without repeated correction; failed individual events do not cancel later commands. Mapping and storage guards, restart delay and missed-event grace remain. Unsupported temperature profiles/handoffs, periodic corrections and live timed acceptance are separate work. Saving or deploying never arms a plan.
+Arm freezes the reviewed supported schedule. Power commands, configured temperature-triggered windows and shared-system policies follow the selected plan's existing rules. Rehearsal tests power states; it does not fast-forward the actual clock or simulate a temperature controller. Preview, viewing, filtering and upgrading do not arm or change a saved schedule. Existing external automations remain active; unknown states and excluded devices are explicit.
 
-See the [maintained roadmap](reference/docs/roadmap.md) and [requirements status](reference/docs/requirements-status.md) for current implementation and validation boundaries.
+Safe replacement is available only before execution begins and only while its checks pass. Draft sharing between phones remains deferred. Reports show observed evidence and gaps, not proof of occupancy or command ownership.
+
+## Dependencies and installation
+
+Uses Home Assistant frontend, HTTP, custom panels and explicitly mapped entities. Jewish Calendar supplies preferred dates with manual fallback. Weather, independent reference temperatures and notification channels are optional. Settings shows detected capability and setup needs. No official Home Assistant endorsement or certification is claimed.
+
+See the [start guide](start.md), [adoption guide](adoption.md), [roadmap](reference/docs/roadmap.md) and [verification status](reference/docs/requirements-status.md). Documentation describes the matching release; publishing the website does not upgrade an installed integration.

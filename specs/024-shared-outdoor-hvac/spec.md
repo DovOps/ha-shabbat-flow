@@ -20,3 +20,5 @@ Household membership must be supplied by the owner; it cannot be inferred. Suppr
 OP-FR-009: Feature 026 adds optional persistent instance defaults and one-system membership for mapped units. New workspaces inherit them; existing drafts apply them explicitly. This supersedes the earlier deferral of reusable defaults. Frozen runs and external controllers remain unchanged.
 
 Feature 027 supersedes the topology editing location: physical groups belong to Settings and are inherited explicitly by drafts. Weekly plans retain fixed direction/conflict choice and per-unit participation. Legacy frozen groups and weather-reference policies remain readable and unchanged.
+
+Feature 035 amendment: OP-FR-005 remains the legacy/default behavior. Explicit frozen `stop_conflicts: true` grants Off-only clearance under RU-FR-003–006, including excluded members, with durable intent, observed Off, settling and lifecycle/demand checks. Absent/false retains the original interlock without peer commands.
