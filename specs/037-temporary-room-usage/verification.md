@@ -43,3 +43,6 @@ Generated and rendered every page of four local sample PDFs: English/Hebrew prev
 - Missing/ambiguous sleeping configuration needs an explicit source/behavior choice. No invented policy or automatic enrollment.
 - Browser-local drafts remain browser-local; this does not add cross-device storage or a new file-import screen. The existing draft parser accepts exported plan envelopes, discards their cached preview and revalidates the dated source.
 - Native phone/WebView and physical HVAC/light acceptance, deployment and live validation remain pending and require separate authorization.
+
+## Subsequent authorized rollout
+Feature 037 shipped in the verified 0.39.0 package alongside Feature 038. See ../038-lighting-review/verification.md for backup, runtime and exact saved-plan preservation evidence. Phone/device acceptance remains pending.

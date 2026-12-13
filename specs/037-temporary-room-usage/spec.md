@@ -1,6 +1,6 @@
 # Temporary room usage in a dated plan
 
-Status: implemented and locally verified; deployment and physical acceptance pending. No deployment, arming, automation changes or device calls authorized.
+Status: implemented, verified and deployed in the owner-authorized 0.39.0 package. No arming, automation changes or device calls performed. Physical acceptance remains pending.
 
 ## Architecture and clarifications
 

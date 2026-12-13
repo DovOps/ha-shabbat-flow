@@ -1,10 +1,14 @@
-# Installable preview 0.32.1
+# Installable release 0.39.0
 
 This experimental custom integration adds an **admin-only** ShabbatFlow sidebar panel. It previews schedules and optionally reads calendar entities. Preview and observation do not control devices. One explicit Arm confirmation schedules the previewed supported power commands for mapped lights/switches, fans and A/C. A/C uses the displayed last active mode. Conflicts and test records are informational; unknown modes use a supported Cool fallback; unsupported actions/modes and changed mappings remain explicit exclusions. The installed entry point reads your HA areas and devices. The separate demo remains fictional. It is not yet a family-access or production scheduling release.
 
+## Current journey
+
+This period → prepare/continue draft → Review lighting → optional rehearsal → review and arm. Saved plans retain their own frozen events. Temporary sleeping usage applies only to explicit dates and does not change House setup. Use Make changes for guarded replacement before execution; do not routinely disarm first. See the [current walkthrough](../website/content/en/start.md).
+
 ## Install
 
-1. Obtain `shabbat-flow-0.32.1.zip` and its SHA-256 file from a successful GitHub Actions **checks** run (artifact `shabbat-flow-preview`), or build locally with `python3 scripts/build_ha.py --check --zip`.
+1. Obtain `shabbat-flow-0.39.0.zip` and its SHA-256 file from a successful GitHub Actions **checks** run (artifact `shabbat-flow-preview`), or build locally with `python3 scripts/build_ha.py --check --zip`.
 2. Back up any existing `custom_components/shabbat_flow` folder before replacing it. Unzip into the HA configuration directory: the resulting path must be `custom_components/shabbat_flow/manifest.json`, without another nested directory.
 3. Restart Home Assistant yourself, then open **Settings → Devices & services → Add integration → ShabbatFlow Preview**. Confirm setup.
 4. As an administrator, open **ShabbatFlow Preview** in the sidebar. Switch English/עברית, include planning areas, select sleeping/recreation purposes, assign device roles and shared bathrooms, then save. Review the automatically sourced upcoming Shabbat/Yom Tov summary and open a household plan. No device commands will be sent.

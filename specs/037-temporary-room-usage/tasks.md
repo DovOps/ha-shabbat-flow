@@ -8,4 +8,5 @@
 - [x] Inspect fictional EN/HE desktop/mobile renderings and record evidence.
 - [x] Update roadmap, requirements status and limitations.
 
-- [ ] Separately authorized deployment, native phone/WebView and physical-device acceptance (not part of this local implementation).
+- [x] Separately authorized deployment in 0.39.0 with exact saved-data preservation (Feature 038 rollout).
+- [ ] Native phone/WebView and physical-device acceptance.

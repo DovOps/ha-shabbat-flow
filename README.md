@@ -7,7 +7,7 @@ Multilingual by design, with **English and Hebrew supported by default**, includ
 
 [מדריך התחלה בעברית](README.he.md) · [Checkpoint review](docs/checkpoint-001.md) · [Verification evidence](specs/001-preview-planner/verification.md)
 
-**Current release: Shabbat Flow 0.39.0 — whole-house climate summaries.** Room and outdoor temperature ranges, sample means, latest readings and coverage lead report views and PDFs. Managed and excluded A/C zones are identified from frozen execution; new observations also collect area temperature sensors and list rooms without a recorded source. Retained reports use their original evidence. Temperature policies explain start thresholds, target source and minimum run times. No automatic thermostat calibration. Includes the 0.37.0 daytime/Late evening presets, nap nightlights and optional shared-system clearance. See [verification](specs/036-climate-summary/verification.md). [Current workflow](website/content/en/start.md) · [Installation and limitations](docs/installation.md).
+**Current release: Shabbat Flow 0.39.0 — review lighting room by room.** Use the same lighting review for a draft or frozen saved schedule: filter bedrooms/common areas, select a dated time window, inspect a moment and carry rooms/time into an explicitly confirmed rehearsal. Temporary sleeping use changes this dated plan only; review the lighting commands at its end. Includes safe pre-execution replacement, climate summaries and the current bilingual navigation. Browser drafts remain local; viewing and upgrading never arm a schedule. [Current workflow](website/content/en/start.md) · [Verification](specs/038-lighting-review/verification.md) · [Installation](docs/installation.md).
 
 ## Try the preview
 
@@ -19,7 +19,7 @@ PYTHONPATH=src python3 -m shabbat_flow.server
 
 Open **http://127.0.0.1:8765**. Select rooms and meals, adjust independent HVAC/lighting timings, switch English/עברית, and preview the schedule. Save/load/delete a draft explicitly in your browser. Exporting downloads your inputs and computed preview; keep any real configuration private. The server does not store submissions. Stop with Ctrl+C.
 
-The new **[multi-day preview](http://127.0.0.1:8765/v2)** adds separate sleeping/recreation windows, configurable sleep profiles, per-day meals, availability windows, explicit heating/cooling, shared-load conflict checks and a combined timeline. It uses separate v2 draft storage. Adding/removing days requires supplying the corresponding dated anchors and adjusting period coverage. The default view uses day tabs, room tiles and meal choices, with a reviewed copy-previous-day action. Optional bedroom timing sliders keep HVAC and lights independent. Calendar, interval/group editors and JSON are under Advanced setup. Browser visual/interaction verification of v2 is pending.
+The new **[multi-day preview](http://127.0.0.1:8765/v2)** adds separate sleeping/recreation windows, configurable sleep profiles, per-day meals, availability windows, explicit heating/cooling, shared-load conflict checks and a combined timeline. It uses separate v2 draft storage. Adding/removing days requires supplying the corresponding dated anchors and adjusting period coverage. The default view uses day tabs, room tiles and meal choices, with a reviewed copy-previous-day action. Optional bedroom timing sliders keep HVAC and lights independent. Calendar, interval/group editors and JSON are under Advanced setup. Current fictional EN/HE desktop/mobile verification is recorded in Feature 038; physical installation acceptance remains separate.
 
 Calendar inputs are deliberately illustrative. The original v1 preview covers a single ordinary Friday/Saturday and is not a full operational schedule. The v1 compiler is unchanged. V2 accepts supplied multi-day periods and explicit HVAC settings but the standalone server has no live HA calendar data. Neither host provides production execution, automatic v1 migration, feedback storage or boiler automation management. It cannot activate a plan.
 
@@ -71,6 +71,6 @@ The brochure, EN/HE guides and generated specification reference live in `websit
 
 0.25.0 adds optional temperature-triggered A/C windows and shared climate zones with independent lighting. Existing drafts retain their behavior; no automatic activation.
 
-Temporary sleeping areas for one dated plan are implemented locally, pending deployment: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
+Temporary sleeping areas for one dated plan are deployed in 0.39.0: [usage guide](docs/temporary-room-usage.md) · [specification and verification](specs/037-temporary-room-usage/verification.md).
 
-Lighting-review release candidate: shared draft/frozen room timelines, temporary sleeping outcomes and read-only time inspection with an explicit rehearsal handoff. Deployment verification follows release checks.
+Deployed lighting-review release: shared draft/frozen room timelines, temporary sleeping outcomes and read-only time inspection with an explicit rehearsal handoff. Deployment and public website publication are verified; saved plans and settings are unchanged.
