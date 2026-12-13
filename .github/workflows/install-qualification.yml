@@ -22,7 +22,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - run: python -m pip install homeassistant==2026.12.2 reportlab==5.1.0 python-bidi==0.6.12 'hdate[astral]==1.2.2'
+      - name: Create isolated HA runtime
+        run: |
+          python -m venv "$RUNNER_TEMP/qualification-venv"
+          "$RUNNER_TEMP/qualification-venv/bin/python" -m pip install homeassistant==2026.12.2 reportlab==5.1.0 python-bidi==0.6.12 'hdate[astral]==1.2.2'
+          echo "$RUNNER_TEMP/qualification-venv/bin" >> "$GITHUB_PATH"
       - name: Install published release into fresh isolated HA
         env:
           GH_TOKEN: ${{ github.token }}

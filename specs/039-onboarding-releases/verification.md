@@ -26,3 +26,5 @@ Hosted first pass: checks and website passed on 8170d10; Marketplace validation 
 Second hosted validation: HACS passed all checks with the metadata fixes. Hassfest additionally required canonical manifest key ordering; corrected without changing values.
 
 Published Linux qualification first attempt was rate-limited by the unauthenticated GitHub metadata API before installation. The workflow now supplies its read-only GitHub token only to the exact release-metadata endpoint; public package/source downloads remain unauthenticated. No HA credentials are used.
+
+The Linux qualification runtime now uses a real Python virtual environment. HA dynamically installs frontend/core dependencies; using the runner global interpreter installed them into a newly created user-site directory outside the running interpreter search path. The earlier failed qualification was a test-runtime setup failure, not a component regression. No dependencies are skipped or mocked.
