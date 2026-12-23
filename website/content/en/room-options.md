@@ -141,7 +141,7 @@ In the dated planner, open **Activities, fans and comfort**. Existing saved choi
 - **Temperature-gated HVAC:** select a comparison target, cooling/heating interpretation and sensor. The default candidate is the A/C room reading. The target is only a comparison, never a thermostat command. Explicitly replace other demands first. Missing evidence is Unknown; conditional windows are not guaranteed On bars. Observation records shadow decisions without actuating devices, and measurement freshness remains unverified.
 - **Feedback:** classify exceptional periods, intended new behavior, configuration differences, comfort issues or missing evidence. Notes travel with the saved/exported plan; they do not automatically alter future plans.
 
-Save a new dated plan and inspect the full preview before starting observation. This release does not enable live control.
+Save a new dated plan and inspect the full preview before starting observation or explicitly approving its supported actions for scheduled execution.
 
 
 ## Reports and the review loop
@@ -166,7 +166,7 @@ Files stay private behind administrator authentication. Reports include the save
 ## Permanent room fans
 In **House setup → Edit room → Fans**, select the native fan entities or switches powering fans. Leave the list empty in rooms without fans. Assign the controls to the correct HA area; optionally label those entities or devices **Fans** and select that label under **Use HA labels to simplify setup**. Labels only filter candidates and never select devices. Show all devices for the room when needed.
 
-Save the house setup. New dated plans carry these fan assignments into **Activities, fans and comfort**: add an independent fan activity window, select the room and fan, and choose start/end and release behavior. Fan assignments alone do not create a schedule. Existing dated plans remain unchanged; use their device import or create a new plan. Fan timing is independent of A/C and does not change speed or oscillation. This remains preview/observation-only.
+Save the house setup. New dated plans carry these fan assignments into **Activities, fans and comfort**: add an independent fan activity window, select the room and fan, and choose start/end and release behavior. Fan assignments alone do not create a schedule. Existing dated plans remain unchanged; use their device import or create a new plan. Fan timing is independent of A/C and does not change speed or oscillation. Independent activity windows remain preview/observation-only.
 
 ## Temporary sleeping without changing the room type
 
@@ -175,3 +175,15 @@ A common room can be used for sleeping for one dated interval. Add it in the per
 ## Check the result before arming
 
 Use Review lighting for Bedrooms, Common areas, Bathrooms or Hallways; select a room and time window. Main lights and night lights stay separate. Inspect a time without changing devices, or carry the rooms and time into an explicitly confirmed rehearsal. Saved-plan review uses frozen events and never recompiles from new house defaults. For edits before execution, use Make changes and the guarded replacement flow; changing a draft alone never updates an armed plan.
+
+## Sleep fan defaults and overrides — 0.41.0 milestone
+
+In a build with dated sleep fan controls, open **House setup → Fans** for a sleeping room. Choose On during sleep, Off at bedtime or Leave unchanged for each mapped fan. New dated plans inherit that choice; existing drafts and saved schedules retain their settings.
+
+For a particular night, choose the room's sleep profile and its **Fan during sleep** option, or reset to the room default. On during sleep requests On and Off at the boundaries; Off at bedtime requests only Off. Leave unchanged requests no sleep commands. These controls are independent of A/C and require the usual device review and approval.
+
+## Visual home review and HVAC ranges — 0.41.0 milestone
+
+The complete preview includes a whole-period HVAC chart with allowed temperature-control windows, direction, start and stop thresholds, and the time thermostat targets were read. Select an HVAC unit for minimum On/Off timing and policy details. Open the visual home review and select a room to inspect the same eligible ranges alongside the device commands. The timeline follows the planned instant while target readings retain their own timestamp.
+
+The [visual review guide](https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/visual-home-review.md) covers playback, private layout format, filters and visual PDF output.

@@ -10,3 +10,12 @@ Refresh the gallery with EN/HE pairs from a loopback fictional fixture server, o
 Gallery follow-up 0.16.4: add an opt-in fictional activity/status fixture mode; capture the production home page and focused room-readiness strip in both locales. Add paired gallery cards with version/provenance, build both locales, review resulting gallery and publish through the existing main-branch Pages workflow. No HA package/deployment change.
 
 Audit repair: owner explicitly authorized completing dependency remediation and public publication. Pin cross-spawn 7.1.1, terser 5.51.4 and websocket-driver 0.8.3 as website-only overrides. Keep Docusaurus/React pins and the audit gate. Refresh lockfile, perform npm ci/audit, verify EN/HE builds and links, smoke-test the development WebSocket path, then sign off, push and verify the deployed site.
+
+## Feature 041 brochure refresh
+Add a release-aware visual-review introduction to the homepage and capabilities, starting and room-option guides, paired fictional Rooms, Floorplan and whole-period HVAC captures to the gallery, and provenance for reproduction. Retain existing gallery workflow captures and their capture versions. Derive availability wording from published release metadata and the 0.41.0 feature milestone. Verify built links, locale parity and screenshots without touching the application release versions or publishing a package.
+
+Refine the public fictional layout using the visual treatment of an owner-supplied architectural drawing as inspiration. Create independent simplified geometry with generic room labels and invented device placement. Use the same synthetic plan for both language captures and retain no owner-specific drawing, identifiers or artwork in the gallery assets.
+
+Add localized generic room titles to the fictional floorplan artwork for the brochure, using matching EN/HE layouts with identical geometry and device placements. The titles are part of the example artwork and the app's numbered markers and room key remain visible.
+
+Publish the brochure, fictional captures and layout fixtures, and linked development guide as a documentation-only checkpoint on the published 0.40.0 baseline. Verify this exact commit independently of the active integration development checkout. The 0.41.0 feature code remains a separate release decision.

@@ -42,3 +42,8 @@ A6 A new contributor can find AGENTS.md and copy a starter prompt without search
 ## Dependency audit maintenance
 - WEB-NFR-007: Keep the existing high-severity npm audit publication gate. Resolve audited transitive vulnerabilities through pinned compatible versions and a reproducible lockfile; never suppress advisories or skip audit to publish. Verify a clean install, both locale builds, generated links and the dev-server WebSocket path after an overridden WebSocket transport upgrade.
 A8 The approved audit repair reports zero known npm vulnerabilities and publishes both locales through the existing Pages workflow.
+
+## Visual review brochure refresh
+- Extend WEB-FR-008 and WEB-FR-010 with current English and Hebrew captures of Rooms, optional Floorplan and whole-period HVAC from the fictional local Feature 041 development renderer. Keep published 0.39.0 workflow screenshots accurately identified as such.
+- Extend WEB-FR-002 and WEB-FR-006 to distinguish the manifest and downloadable published release from the upcoming 0.41.0 visual-review milestone until that release is published. Explain playback, layers, conditional climate windows, dated sleep fan choices and visual PDF output, with optional private layout and read-only semantics.
+- A9 Both locale builds show the visual-review milestone and actual paired fictional screenshots with accurate release labels. Visitors can still find the published package, installation instructions and earlier reviewed workflow.

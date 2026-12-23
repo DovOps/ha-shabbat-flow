@@ -23,3 +23,10 @@
 - [x] Trace vulnerabilities and select patched website-only transitive versions under owner authorization.
 - [x] Clean install, zero audit findings, both locale builds/link checks and development transport smoke test.
 - [x] Signed GitHub checkpoint, successful Pages workflow and live EN/HE verification.
+
+## Visual review brochure refresh
+- [x] Capture fictional Rooms, Floorplan and whole-period HVAC in both languages and document provenance.
+- [x] Update homepage, gallery and user guides with release-aware availability and visual review details.
+- [x] Verify both locale builds, screenshots, version labels and repository checks.
+- [x] Refine the fictional floorplan with architectural detail, generic rooms and invented circuit mappings; recapture both locales.
+- [x] Add localized room titles to the example layout artwork, recapture both floorplan screenshots and verify the website builds.

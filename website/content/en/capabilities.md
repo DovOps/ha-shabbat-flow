@@ -30,3 +30,15 @@ See the [start guide](start.md), [adoption guide](adoption.md), [roadmap](refere
 ## Future ideas — not implemented
 
 Our [functional parking lot](https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/functional-parking-lot.md) tracks optional boiler On/Off windows for hot-water preparation on Yom Tov and shutter/trisim behavior linked to planned sleeping, room use or sunrise/sundown. Boilers are not configured and automatic shutter control is not available. These require separate specifications and explicit device review before implementation.
+
+## Visual home review — 0.41.0 milestone
+
+Available in the 0.41.0 development renderer. Check the homepage's published release link for package availability.
+
+- Review a completed draft, the exact saved schedule, archived plan report, or a replacement comparison by room and moment.
+- Move through the schedule with previous/next change buttons, a time slider or playback. Select main lights, night lights, fans, climate and other devices independently.
+- See Rooms in every home, or use an optional private layout for a Floorplan view. Open a room for planned device states, preceding and following commands, and a timeline.
+- Eligible climate windows can show heating/cooling start and stop thresholds and the captured thermostat target when available. Actual temperatures and operation depend on live conditions.
+- Print the selected moment or download a separate visual PDF. Including floorplan artwork in an exported visual requires selecting the Floorplan view.
+
+See the [screen gallery](pathname:///gallery) and [visual review and layout guide](https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/visual-home-review.md).

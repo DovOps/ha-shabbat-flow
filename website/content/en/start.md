@@ -77,6 +77,8 @@ Temporary sleeping intervals stay under the room's permanent category. Their end
 
 Use **Show planned state at → Inspect time** to check a particular moment without touching devices. Times use the plan timezone. Ambiguous clock-change times require another unambiguous time. Full-plan PDFs include all rooms regardless of the interactive filters.
 
+**Visual home review (0.41.0 milestone).** In a build that includes this feature, open the completed preview and select Visual home review. Scrub to a moment, play the scheduled changes, choose layers and open a room. Optional Floorplan uses a private layout; Rooms requires no drawing. See [capabilities](capabilities.md).
+
 ## 4. Optionally rehearse
 
 **Rehearse these rooms at this time** carries room selection and time into rehearsal. Opening it does nothing to devices. Preview the test, choose eligible devices, review current conditions and confirm before applying real changes while present. You can move the target time and review again. Restoration is a separate reviewed action, never automatic. A/C power tests do not simulate temperature-triggered control. **Return to draft** or **Return to armed plan** takes you back to the source.
