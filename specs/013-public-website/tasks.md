@@ -34,4 +34,4 @@
 ## December dependency remediation
 - [x] Obtain owner approval of the exact website-only patched versions and compatibility shim.
 - [x] Validate clean install/audit, actual parser consumers, both locale production builds/link checks and development startup on Node 22.
-- [ ] Verify signed checkpoint, successful Pages workflow and live English/Hebrew publication.
+- [x] Verify signed checkpoint, successful Pages workflow and live English/Hebrew publication.
