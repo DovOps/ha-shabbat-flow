@@ -154,3 +154,7 @@ The owner explicitly requested built-in Twilio SMS support alongside the existin
 Publication qualification: owner explicitly requested upgrading actions/checkout to its Node.js 24 v7.0.1 action. Optional HA logbook/recorder manifest ordering describes existing API use without installing or enabling either integration. Marketplace logo is resized from the existing project asset to satisfy official validation.
 
 Published installation qualification reuses the already-approved HA 2026.12.2/runtime dependencies in a fresh Python virtual environment on a GitHub-hosted Linux runner. Only a read-only GitHub token is supplied for release metadata; no HA credentials or private data. No additional application/runtime dependency is introduced.
+
+## December 2026 website audit repair
+
+Owner approved website-only overrides for domutils 4.1.2, css-what 8.1.0 and parse5 8.1.1 to clear the December audit findings. See the [domutils advisory](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [css-what advisory](https://github.com/advisories/GHSA-2xp8-p559-r942) and [parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84). Docusaurus 3.10.2 and React remain pinned. The local compatibility preload restores the `isTag` helper from the patched parser's existing DomHandler dependency for CommonJS consumers. Its direct compatibility checks cover Cheerio, SVGO and PrettyError/Renderkid. Use Node 20.19+ on the 20.x line or Node 22.12+. The existing audit gate and Home Assistant runtime dependency set are preserved.

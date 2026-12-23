@@ -47,3 +47,7 @@ A8 The approved audit repair reports zero known npm vulnerabilities and publishe
 - Extend WEB-FR-008 and WEB-FR-010 with current English and Hebrew captures of Rooms, optional Floorplan and whole-period HVAC from the fictional local Feature 041 development renderer. Keep published 0.39.0 workflow screenshots accurately identified as such.
 - Extend WEB-FR-002 and WEB-FR-006 to distinguish the manifest and downloadable published release from the upcoming 0.41.0 visual-review milestone until that release is published. Explain playback, layers, conditional climate windows, dated sleep fan choices and visual PDF output, with optional private layout and read-only semantics.
 - A9 Both locale builds show the visual-review milestone and actual paired fictional screenshots with accurate release labels. Visitors can still find the published package, installation instructions and earlier reviewed workflow.
+
+## December dependency remediation
+- WEB-NFR-007 follow-up: preserve the existing audit gate and pin patched parser/selector transitive versions after owner approval. Retain compatibility with enabled Docusaurus workflows and its legacy HTML selectors and error renderer; verify them directly because static output alone does not exercise those consumers.
+- A10 On the supported Node runtime, a clean website installation has zero npm audit findings, both locale builds and links pass, and Cheerio selection, SVG CSS processing and formatted error rendering work. Publish the brochure through the existing Pages workflow.

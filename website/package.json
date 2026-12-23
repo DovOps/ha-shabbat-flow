@@ -4,10 +4,10 @@
   "private": true,
   "scripts": {
     "prepare-content": "node scripts/prepare-content.mjs",
-    "start": "npm run prepare-content && docusaurus start --host 127.0.0.1 --port 3000 --no-open",
-    "build": "npm run prepare-content && docusaurus build",
-    "serve": "docusaurus serve --host 127.0.0.1 --port 3000 --no-open",
-    "check": "node scripts/check-build.mjs"
+    "start": "npm run prepare-content && node --require ./scripts/domutils-compat.cjs ./node_modules/@docusaurus/core/bin/docusaurus.mjs start --host 127.0.0.1 --port 3000 --no-open",
+    "build": "npm run prepare-content && node --require ./scripts/domutils-compat.cjs ./node_modules/@docusaurus/core/bin/docusaurus.mjs build",
+    "serve": "node --require ./scripts/domutils-compat.cjs ./node_modules/@docusaurus/core/bin/docusaurus.mjs serve --host 127.0.0.1 --port 3000 --no-open",
+    "check": "node --require ./scripts/domutils-compat.cjs scripts/check-dependencies.cjs && node scripts/check-build.mjs"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
@@ -16,7 +16,7 @@
     "react-dom": "18.3.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "overrides": {
     "tinypool": "2.2.0",
@@ -24,6 +24,9 @@
     "uuid": "11.1.1",
     "cross-spawn": "7.1.1",
     "terser": "5.51.4",
-    "websocket-driver": "0.8.3"
+    "websocket-driver": "0.8.3",
+    "domutils": "4.1.2",
+    "css-what": "8.1.0",
+    "parse5": "8.1.1"
   }
 }

@@ -30,3 +30,8 @@
 - [x] Verify both locale builds, screenshots, version labels and repository checks.
 - [x] Refine the fictional floorplan with architectural detail, generic rooms and invented circuit mappings; recapture both locales.
 - [x] Add localized room titles to the example layout artwork, recapture both floorplan screenshots and verify the website builds.
+
+## December dependency remediation
+- [x] Obtain owner approval of the exact website-only patched versions and compatibility shim.
+- [x] Validate clean install/audit, actual parser consumers, both locale production builds/link checks and development startup on Node 22.
+- [ ] Verify signed checkpoint, successful Pages workflow and live English/Hebrew publication.

@@ -4,7 +4,7 @@ The Docusaurus site lives in `website/`. It is a static brochure/documentation s
 
 ## Local review
 
-Use Node 22 (20+ supported) and npm:
+Use Node 22.12+ (Node 20.19+ also supported on the 20.x line) and npm:
 
 ```sh
 cd website
@@ -37,7 +37,7 @@ Reference: [Docusaurus deployment](https://docusaurus.io/docs/deployment), [GitH
 
 ## Dependency maintenance
 
-Website tooling is pinned in its own lockfile. Overrides for `tinypool` 2.2.0, `serialize-javascript` 7.1.4 and `uuid` 11.1.1 select patched transitive versions compatible with the verified build. Re-evaluate overrides when upgrading Docusaurus; run `npm audit`, both locale builds and the output checks. They add no HA runtime dependency.
+Website tooling is pinned in its own lockfile. Overrides for `tinypool` 2.2.0, `serialize-javascript` 7.1.4 and `uuid` 11.1.1 select patched transitive versions compatible with the verified build. The December 2026 audit repair also pins `domutils` 4.1.2, `css-what` 8.1.0 and `parse5` 8.1.1. The website CLI preloads `scripts/domutils-compat.cjs` so older build dependencies can use the patched parser and the existing DomHandler `isTag` predicate. Re-evaluate the overrides and compatibility shim when upgrading Docusaurus. Run `npm audit`, both locale builds and `npm run check`, including the direct dependency consumer checks. They add no HA runtime dependency.
 
 ## Developer guide and screenshot gallery
 
