@@ -51,3 +51,5 @@ A8 The approved audit repair reports zero known npm vulnerabilities and publishe
 ## December dependency remediation
 - WEB-NFR-007 follow-up: preserve the existing audit gate and pin patched parser/selector transitive versions after owner approval. Retain compatibility with enabled Docusaurus workflows and its legacy HTML selectors and error renderer; verify them directly because static output alone does not exercise those consumers.
 - A10 On the supported Node runtime, a clean website installation has zero npm audit findings, both locale builds and links pass, and Cheerio selection, SVG CSS processing and formatted error rendering work. Publish the brochure through the existing Pages workflow.
+
+Technical reference readability — Use one bullet per consecutive requirement, with its numbered ID in bold so readers can scan individual entries.

@@ -35,3 +35,5 @@
 - [x] Obtain owner approval of the exact website-only patched versions and compatibility shim.
 - [x] Validate clean install/audit, actual parser consumers, both locale production builds/link checks and development startup on Node 22.
 - [x] Verify signed checkpoint, successful Pages workflow and live English/Hebrew publication.
+
+Technical reference readability — Use one bullet per consecutive requirement, with its numbered ID in bold so readers can scan individual entries.

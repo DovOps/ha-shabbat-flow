@@ -21,3 +21,5 @@ Add localized generic room titles to the fictional floorplan artwork for the bro
 Publish the brochure, fictional captures and layout fixtures, and linked development guide as a documentation-only checkpoint on the published 0.40.0 baseline. Verify this exact commit independently of the active integration development checkout. The 0.41.0 feature code remains a separate release decision.
 
 The owner approved the December audit remediation and website publication. Keep Docusaurus/React pinned, override domutils 4.1.2, css-what 8.1.0 and parse5 8.1.1, and restore the legacy CommonJS `isTag` export with the existing DomHandler implementation at website CLI startup. Require Node 20.19+ on the 20.x line or Node 22.12+ for CommonJS access to the patched ESM packages. Extend the existing output check with direct consumer smoke tests. Verify a clean install, audit, production build in both locales, development startup, package preservation and Pages deployment.
+
+Technical reference readability — Use one bullet per consecutive requirement, with its numbered ID in bold so readers can scan individual entries.
