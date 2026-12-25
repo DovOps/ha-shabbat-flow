@@ -57,3 +57,18 @@ Rollout result: the exact reviewed archive was backed up/installed and HA restar
 4. Bump patch version, generate assets and verify package parity; record local versus deployed state explicitly.
 
 0.35.1 local result: rendering and scoped CSS are complete and verified. Native disclosures preserve their expanded state during status refresh. Reports, execution evidence and ledger download remain accessible; the destructive control remains outside disclosures. Package comparison proves all runtime/scheduling/storage modules are byte-identical to 0.35.0, apart from version constants. This incremental patch has not been deployed.
+
+## Draft editing and review follow-up
+Preserve the native A/C disclosure and the position of the specific edited control while rebuilding the form for a new bundle. Derive review blockers from readiness and the exact selection, including recovered IDs. Present eligible additions and blocked selections separately. Recheck on a server-side readiness race. Verify with fictional fixtures, browser keyboard/RTL checks, core and web regressions and generated asset parity.
+Group blocked rows first with an explicit bulk uncheck and reversible checkboxes. Exercise both individual and bulk edits against mixed selections. Load climate test imports before their first tests to avoid early execution failures with newer Node test runners.
+
+Deployment follow-up. Stamp a private build outside the stable checkout. Compare its contents with installed code, verify the same saved draft before proceeding, and check restart timing against armed and rehearsal runs. Keep a verified copy of the component and stores before the swap. Restart once, verify loaded assets, unchanged armed exports and stored data, then reopen the editable preview on the new version in a separate tab. Use the saved component for a code-only rollback if needed.
+
+## RP-FR-017
+Derive an effective selection from the server's per-device event bounds and reasons for each Preview. Retain browser preferences. Display automatic omissions separately from errors and render removals from the server comparison. Bind submission to the reviewed set. Verify compiler, UI and isolated HA behavior, then stamp and deploy a new development build with a verified backup and before/after comparison. Verify review without committing the replacement.
+
+For RP-FR-018/019, attach structured context at the schedule validation site, carry it through preview and replacement review, and format dates in the draft's timezone in the editor. Keep the local draft save and download independent of Preview. Verify with fictional failures, including derived offsets, and retain the armed plan and source-keyed storage throughout.
+
+Exercise the panel's authenticated client bridge when verifying timing diagnostics. Preserve the structured fields for the relevant validation responses and retain existing filtering for unrelated errors.
+
+RP-FR-020 maps compiler detail to the affected planner row and control. Use the current draft and the reported times to offer a one-field boundary adjustment only when its start/end order remains valid. Keep explicit local save, undo and Preview separate from review and confirmation.

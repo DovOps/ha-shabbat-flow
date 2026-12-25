@@ -16,3 +16,9 @@
 - [x] Hosted hassfest/HACS qualification and automated published-repository installation/setup acceptance.
 
 - [x] Evergreen EN/HE README links, brochure entry points and release qualification report.
+
+## Local-development guidance extension
+- [x] EN/HE development workflow and install-guide links.
+- [x] Distinct development-version policy and contributor instructions.
+- [x] Evidence-based restart matrix and temporary-copy packaging verification.
+- [ ] Future tooling: automatic non-mutating development stamping and dedicated DEV badge (specified only).

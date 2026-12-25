@@ -39,3 +39,11 @@ Feature 040 remains a documentation-only parking lot for boilers/hot water and s
 ## Boundaries
 
 Live HA remains on its previously deployed version; no live HA access or change occurred during this publication/qualification. No plan was armed, replaced, disarmed or rehearsed. Native SMS delivery, physical-device behavior and phone acceptance remain installation-specific. Catalog submission and a manual click-through of older standalone HACS are not claimed. Fresh installation acceptance is automated through HA's real installer/config-flow/API machinery, not a mouse-driven Marketplace UI test.
+
+
+## Local-development guidance extension (not yet published)
+ON-FR-012/013 and ON-NFR-006: added EN/HE contributor workflow, install-guide cross-links, explicit development-version policy and restart matrix; AGENTS enforces distinct unpublished versions. Inspected HA 2026.12.2 Marketplace first-install/known-domain restart decisions and Shabbat Flow's retained registrations/catalogs, and checked the official HA restart guidance.
+
+The example development version is accepted as PEP 440 by the version parsers in the HA 2026.8.2 and 2026.12.2 environments. Using a temporary copy of the component, the existing packager builds a development ZIP with matching manifest/constant/static path and rejects a deliberately mismatched constant. The example-only test archive was removed; repository release constants remain 0.40.0. Automatic stamping/DEV badge are not implemented.
+
+145 core tests and 131 browser tests pass; repository hygiene and whitespace checks pass. Both locale website builds pass: 380 pages and 27,541 project-relative links/assets. No application behavior, stable release artifact, Git tag, published site or live HA installation changed in this extension.

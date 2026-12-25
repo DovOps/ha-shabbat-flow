@@ -3,3 +3,11 @@
 2. Add localized selector, guidance, icons and summary; include fan mappings in frozen planner snapshots without creating implicit windows.
 3. Add targeted backend and UI-model regressions; update guides, status and generated HA assets.
 4. Verify local and HA compatibility suites and visual wizard behavior; record installed versus tested status separately.
+
+## Dated sleep selection
+
+Store optional load IDs on the dated planner sleep use. Validate against its frozen room and fan roles. Feed power-only demands through the normal compiler and command review. Reuse existing services and execution validation.
+
+## Room sleep defaults
+
+Persist a sparse per-room map of fan registry IDs in setup. Resolve it to frozen fan load attributes when creating a workspace. Combine those attributes with per-use overrides in the compiler and planner. Preserve existing checked lists as explicit On choices. Use a point demand for Off and existing interval demands for On. Check both reviews and the printed plan.

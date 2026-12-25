@@ -13,3 +13,14 @@ Owner approved local implementation and tests on 2026-12-09. Deployment, product
 Cancellation proof: the coordinator is shielded from HTTP/request cancellation; its caller waits for completion before cancellation propagates. Durable publication separately waits for its executor worker and disk reconciliation. This prevents a cancelled await from releasing a lock while an fsync/file replacement continues in a worker thread.
 
 Activity is best-effort after durable commitment. Receipts survive an activity failure/process interruption, but the native activity event itself is not a transactional outbox and may be absent in that crash window.
+
+## Draft editing and review follow-up
+Changing weekly behavior clones the draft and redraws the form, discarding its open disclosure and active control. The replacement selection intentionally survives edits, including removal of the last command for a device. Review rejects every selected ID with missing or blocked readiness. The UI must reconcile these two views before requesting review and keep the server's independent validation for races. Automatic exclusions or additions would violate explicit scope.
+
+RP-FR-017 uses the compiler's existing aggregation by physical ID across all rooms, aliases and days. A missing row is a mapping failure. The no-events code can also describe unsupported actions, so require empty event bounds and no additional failures. The server already compares every previously included device against the exact candidate. No scheduling, storage, controller or API change is needed.
+
+Timing failures currently collapse into one code. Keep that code for existing callers and add explicit validation context before compiler-generated activity or rule identifiers can obscure the edited item. A server log reference can correlate a failure without copying configuration into logs. Saving an invalid draft is safe because review and confirmation still validate independently.
+
+An authenticated API response can carry timing detail while the panel still displays the generic error. The panel proxy explicitly rebuilds failed responses, so the same-origin iframe harness must exercise a rejected API call through that proxy.
+
+Timing details previously supplied the evidence but left users to locate a control and infer a valid adjustment. A guided jump works even when the compiler rejected a derived time. Proposed changes must compare the reported dates with the backing draft field to avoid clamping stale or derived input.

@@ -51,3 +51,9 @@ Add localized inline selection descriptions and a linked guide. Keep icon metada
 0.16.4: Reuse the planner validation/navigation handler for both green shortcuts. Derive compact room-status links from shared room feedback. Add a pure activity-summary model and read the existing observer listing; distinguish browser-local saved draft from persisted observer runs, show timestamps/status/report links and explicit unavailable states. Resume browser drafts only on an explicit link. No new runtime dependency or device calls.
 
 Planner-blocker follow-up: project inventory issues onto saved room bindings; render matching top/bottom alert callouts with local room-review and refresh actions. Track explicit failed opening attempts separately from passive inventory updates and busy status. Recompute on refresh/save/language changes; focus only after explicit failed submission. Reuse existing feedback styles and add locale strings; no backend/device behavior changes.
+
+## WIZ-FR-048–049
+
+Return an optional display snapshot on authenticated previews. Match by physical mapping and read only usable single thermostat targets. Keep the capture separate in the browser. Render a compact range and expandable detailed policy per unit with a shared dated note. Use the existing browser print clone and test both directions.
+
+A thermostat target is a point-in-time setting. A preview cannot guarantee the eventual live or approval-time target. The clock and the policy source must stay visible even when repeated prose moves out of the row.

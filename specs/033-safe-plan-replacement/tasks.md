@@ -27,3 +27,20 @@ Local implementation made no production changes. The subsequent authorized 0.35.
 - [x] Verify 38-device fictional desktop and 320px/390px layouts; run 110 core and 115 web tests.
 - [x] Build 0.35.1 and prove only execution-summary UI/CSS plus version metadata differ from deployed 0.35.0.
 - [ ] Deploy 0.35.1 under rollout authorization and repeat live preservation verification.
+
+## Draft editing and review follow-up
+- [x] RP-FR-015 Preserve the weekly A/C editor's position during redraws.
+- [x] RP-FR-016 Explain and gate blocked selections locally and refresh on changed readiness.
+- [x] RP-NFR-006 Verify bilingual behavior, exact scope, regression tests and packaged asset parity.
+
+## Authorized development deployment
+- [x] Verify the private version and the recovery of the existing replacement preview, back up and install, restart and compare persistent state and the reopened draft.
+
+## RP-FR-017
+- [x] Derive review selection, display removals in both languages and retain explicit preferences.
+- [x] Exercise shared demand and remaining blockers, confirmation binding, and integration regressions.
+- [x] Deploy the private development build and check preserved state and read-only review.
+
+- [x] RP-FR-018/019: preserve invalid replacement drafts, expose timing diagnostics and verify the compile, HTTP and presentation paths locally.
+- [x] Verify the RP-FR-019 timing response across the Home Assistant panel message bridge locally.
+- [x] RP-FR-020: add and verify context-specific editor jumps, explicit draft-only timing suggestions and undo locally.

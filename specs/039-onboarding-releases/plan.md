@@ -15,3 +15,6 @@ Qualification extension approved: add Apache-2.0 and packaged license notices; s
 Publication authorized: commit/push the reviewed changes, resolve hosted validation failures before tagging, publish v0.40.0 through the gated workflow, download and verify public artifacts, and run fresh isolated HA setup/panel acceptance. Then update EN/HE install status and publish the verified evidence. Do not contact or change live HA.
 
 Published-install acceptance is also made repeatable on an isolated GitHub-hosted Linux runner. Local macOS HA boots, but unrelated optional voice native-library compilation is not a suitable clean qualification baseline. GitHub Pages environment now permits version tags in addition to main so reviewed tag releases can publish the brochure.
+
+
+Local-development guidance extension: document EN/HE workflow and manual development-version stamping using the current packager, distinguish persistent stores from code, and add an evidence-based restart matrix. Verify example versions with supported HA parsers and existing package-version guard; update AGENTS so unpublished deployments never masquerade as stable releases. Do not implement hot reload, change scheduling, alter the released version, deploy, or publish a new release. Automated stamping/DEV badge remain a separately implemented follow-up.

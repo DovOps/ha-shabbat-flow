@@ -74,3 +74,5 @@
 - [x] Separately authorized HA installation and live validation; see checkpoint 022.
 
 - [ ] UI-FR-011–012/UI-NFR-005: prominent planner-blocker callouts, issue-to-room context, EN/HE, validation and deployment evidence.
+
+- [x] Verify read-only preview target capture, compact bilingual thresholds, detail access and print layout (WIZ-FR-048–049).

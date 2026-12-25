@@ -10,17 +10,17 @@ The owner approved Phase 1 of the December UX assessment: clarify existing journ
 - Browser drafts remain local; no shared draft store, migration of execution records or replacement transaction.
 
 ## Requirements
-- UX-FR-001: Show current saved control status alongside persistent draft saved/unsaved status in every household workflow step, including Preview. Unavailable status must not imply no armed run. Provide refresh and exact-run links.
-- UX-FR-002: Show included and omitted devices grouped by frozen/configured room, separately from executable events. Preview uses readiness reasons; saved views never recompile or infer historical reasons. Preserve existing filters and event counts.
-- UX-FR-003: Manage one selected saved run by ID without requiring a browser draft. Retain the existing revision-checked Disarm action and explanation. Missing IDs never fall back to another run.
-- UX-FR-004: Persist browser-local save status and last saved time separately from the bundle; old drafts without metadata remain readable. Failed storage never reports success. Warn before leaving/replacing unsaved changes.
-- UX-FR-005: Language switching preserves current workflow, active day, room filters and rehearsal scope. Readiness must be reviewed again if the serialized bundle changes; never silently arm from an obsolete review.
-- UX-FR-006: Rehearsal help describes the selected preservation policy, without changing transition/preserve defaults or confirmation rules.
-- UX-FR-007: Reduce repeated guidance; make PDF the primary preview export, with explicitly scoped print and JSON secondary.
-- UX-FR-008: Readiness/status failures resolve locally into a localized explanation and retry path. Unknown machine errors never appear as primary user copy; stale async responses never replace a newer view.
-- UX-FR-009: Use friendly frozen device names where available, with machine identifiers retained only as fallback/diagnostics.
-- UX-NFR-001: Do not change compiler, executor, activation payload, event ordering, final Off, common-area inclusion, thermal/shared-system rules, stored execution schema or armed data.
-- UX-NFR-002: English/Hebrew, RTL, native keyboard controls and narrow layouts remain supported. No added third-party dependency.
+- **UX-FR-001**: Show current saved control status alongside persistent draft saved/unsaved status in every household workflow step, including Preview. Unavailable status must not imply no armed run. Provide refresh and exact-run links.
+- **UX-FR-002**: Show included and omitted devices grouped by frozen/configured room, separately from executable events. Preview uses readiness reasons; saved views never recompile or infer historical reasons. Preserve existing filters and event counts.
+- **UX-FR-003**: Manage one selected saved run by ID without requiring a browser draft. Retain the existing revision-checked Disarm action and explanation. Missing IDs never fall back to another run.
+- **UX-FR-004**: Persist browser-local save status and last saved time separately from the bundle; old drafts without metadata remain readable. Failed storage never reports success. Warn before leaving/replacing unsaved changes.
+- **UX-FR-005**: Language switching preserves current workflow, active day, room filters and rehearsal scope. Readiness must be reviewed again if the serialized bundle changes; never silently arm from an obsolete review.
+- **UX-FR-006**: Rehearsal help describes the selected preservation policy, without changing transition/preserve defaults or confirmation rules.
+- **UX-FR-007**: Reduce repeated guidance; make PDF the primary preview export, with explicitly scoped print and JSON secondary.
+- **UX-FR-008**: Readiness/status failures resolve locally into a localized explanation and retry path. Unknown machine errors never appear as primary user copy; stale async responses never replace a newer view.
+- **UX-FR-009**: Use friendly frozen device names where available, with machine identifiers retained only as fallback/diagnostics.
+- **UX-NFR-001**: Do not change compiler, executor, activation payload, event ordering, final Off, common-area inclusion, thermal/shared-system rules, stored execution schema or armed data.
+- **UX-NFR-002**: English/Hebrew, RTL, native keyboard controls and narrow layouts remain supported. No added third-party dependency.
 
 ## Acceptance
 1. Armed A remains visible while editing/previewing B; saved B is never labeled armed.
