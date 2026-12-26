@@ -364,3 +364,44 @@ async def test_bounded_script_scope(host,monkeypatch,kind):
     assert bool(set(ready['loads'][0]['information']) & {'execute_writer','execute_unresolved'})==(kind!='unrelated')
     assert ready['events']
     assert not c
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('domain', ['fan', 'switch'])
+async def test_opted_in_sleep_fan_reaches_review_without_climate_or_activation(host, domain):
+    hass, _ = host
+    bed, _, light, _ = fixtures(hass)
+    registry = er.async_get(hass)
+    fan = registry.async_get_or_create(domain, 'test', 'sleep-fan', suggested_object_id='sleep_fan')
+    fan = registry.async_update_entity(fan.entity_id, area_id=bed.id)
+    hass.states.async_set(fan.entity_id, 'off', {'friendly_name': 'Sleep fan'})
+    rooms = {bed.id: room(['sleeping'], [light.id])}
+    rooms[bed.id]['roles']['fans'] = [fan.id]
+    inv = inventory(hass)
+    saved = {**empty_settings(), 'rooms': rooms, 'bindings': validate_settings(rooms, inv)}
+    hass.data['shabbat_flow']['household'] = saved
+    snapshot = json.loads((ROOT / 'examples/period-preview.json').read_text())['plan']['snapshot']
+    bundle = workspace(saved, inv, snapshot)
+    for a in bundle['plan']['availability']: a['state'] = 'home'
+    for meal in bundle['plan']['meals']: meal['choice'] = 'none'
+    fid = internal_id('load_', fan.id)
+    profile = next(iter(bundle['config']['profiles']))
+    bundle['plan']['room_uses'] = [dict(id='sleep_1', segment=snapshot['segments'][0]['id'],
+        room=internal_id('room_', bed.id), purpose='sleeping', profile=profile, control='planner',
+        start='2027-01-07T21:40:00+02:00', end='2027-01-08T08:00:00+02:00', sleep_fans=[fid])]
+    hass.data['automation'] = SimpleNamespace(get_entity=lambda eid: None)
+    calls = []
+    async def service(call): calls.append(call)
+    for name in ('turn_on', 'turn_off'): hass.services.async_register(domain, name, service)
+    executor = hass.data['shabbat_flow']['executor']
+    report = await executor.readiness(bundle, instant(snapshot['preparation_start']) - timedelta(hours=1))
+    assert [e['action']['state'] for e in report['events'] if e['physical_id'] == fid] == ['on', 'off']
+    use = bundle['plan']['room_uses'][0]
+    del use['sleep_fans']
+    bundle['config']['loads'][fid]['sleep_fan_default'] = 'on'
+    for override, expected in ((None, ['on', 'off']), ('off', ['off']), ('none', [])):
+        if override:
+            use['sleep_fan_overrides'] = {fid: override}
+        report = await executor.readiness(bundle, instant(snapshot['preparation_start']) - timedelta(hours=1))
+        assert [e['action']['state'] for e in report['events'] if e['physical_id'] == fid] == expected
+    assert not calls and not executor.data['runs']

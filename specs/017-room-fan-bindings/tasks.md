@@ -8,3 +8,7 @@
 
 - [x] Persist and validate fan defaults and snapshot settings (F8).
 - [x] Add bilingual weekly overrides, summaries and explicit Off compilation, verify compatibility and approval (F9).
+
+- [x] Extend the frozen workspace, compiler and conflict checks to include naps (F10).
+- [x] Expose per-nap fan settings and review guidance in both languages (F11).
+- [x] Verify compatibility, UI, review and synthetic execution. Record unverified steps.

@@ -2,12 +2,12 @@ import {initialLanguage} from './language.mjs';
 import {journeyWords} from './journey-words.mjs';
 import {refreshGate,loadNotice} from './loading.mjs';
 import {renderPeriodClimate} from './period-climate.mjs';
-import {thermalDefaults,thermalSummary,climateWords,convertThresholdUnit} from './climate-ui.mjs';
+import {roomHvacDefaults,thermalDefaults,thermalSummary,climateWords,convertThresholdUnit} from './climate-ui.mjs';
 import {executionWords} from './execution.mjs';
 import {activitySummary} from './activity-model.mjs';
 import {offsetControl} from './time-input.mjs';
 import {haIcon} from './ha-icons.mjs';
-import {plannerIssueDetails,mealHvac,suggestedAreaTypes,areaType,isBathroom,classifyRoom,roomProblems,phases,labelRoles,emptyLabelFilters,roleCandidates,bathroomCandidates,suggestedPurposes,filteredAreas} from './household-model.mjs?v=planner-blockers-1';
+import {overnightProfiles,setShabbatOvernight,setRoomRole,setRoomPurpose,setClimateSource,setLinkedClimateMode,roomDaytimeRoles,setRoomDaytime,setSleepFanDefault,plannerIssueDetails,mealHvac,suggestedAreaTypes,areaType,isBathroom,classifyRoom,roomProblems,phases,labelRoles,emptyLabelFilters,roleCandidates,bathroomCandidates,suggestedPurposes,filteredAreas} from './household-model.mjs?v=planner-blockers-1';
 import {request} from './transport.mjs';
 import {localDateTimeCandidates,localDateTimeValue,zonedISO} from './period-model.mjs';
 let activityData=null,activityError=false,activityLoading=false;
@@ -16,7 +16,7 @@ let plannerAttempted=false,plannerFailure=null,plannerAnchor='plan-top';
 let postShutoff=false,saveError=null,staleSettings=false;
 let catalogs={en:{},he:{}},data,draft,calendar,dirty=false,language=initialLanguage(),saving=false,offline=false,needsReview=false,opening=false;
 const $=id=>document.getElementById(id),t=k=>catalogs[language]?.[k]??climateWords[language][k]??k;
-const defaults=()=>({enabled:false,setup:{status:'draft',service:false,home:false,bathroom_timing:{}},purposes:[],roles:{main_lights:[],night_lights:[],hvac:[],fans:[]},shared_areas:[],hvac:{mode:'none',temperature:null,fan_mode:null,lead_minutes:60}});
+const defaults=()=>({enabled:false,setup:{status:'draft',service:false,home:false,bathroom_timing:{}},purposes:[],roles:{main_lights:[],night_lights:[],hvac:[],fans:[]},shared_areas:[],hvac:roomHvacDefaults()});
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function status(key){const problem=!['dirty','saved','inventory_reviewed'].includes(key);$('status').className=problem?'room-feedback blocked':'';$('status').textContent=(problem?'⚠ ':'')+t(key);}
 function changed(){dirty=true;saveError=null;status('dirty');updateRoomFeedback();}
@@ -139,24 +139,65 @@ function updateRoomFeedback(){
  }
 }
 
+function drawShabbatOvernight(host,aid){
+ const room=draft[aid],profile=room.setup.shabbat_overnight??'';
+ const options=[['',t('overnight_unset')],...overnightProfiles.map(key=>[key,t('overnight_'+key)])];
+ const note=el('small',t('overnight_times_'+(profile||'unset')),'hint');
+ note.id='shabbat-overnight-times';note.setAttribute('aria-live','polite');
+ const label=select(t('shabbat_overnight'),profile,options,value=>{
+  mutate(aid,()=>setShabbatOvernight(room,value));
+  note.textContent=t('overnight_times_'+(value||'unset'));
+ });
+ const input=label.querySelector('select');input.id='shabbat-overnight';
+ input.setAttribute('aria-describedby',note.id+' shabbat-overnight-help');
+ const help=el('p',t('shabbat_overnight_help'),'hint');help.id='shabbat-overnight-help';
+ label.append(note);host.append(label,help);
+}
+
+function drawDaytimeDefaults(host,aid){
+ const room=draft[aid],roles=roomDaytimeRoles(room);
+ if(!roles.length)return;
+ const section=el('fieldset');
+ section.append(el('legend',t('bedroom_daytime')),el('p',t('bedroom_daytime_help'),'hint'));
+ for(const role of roles){
+  section.append(checkbox(t('bedroom_daytime_'+role),room.setup.daytime_defaults?.[role]===true,
+   enabled=>mutate(aid,()=>setRoomDaytime(room,role,enabled)),'daytime-'+role));
+  section.append(el('small',t('bedroom_daytime_'+role+'_help'),'hint'));
+ }
+ host.append(section);
+}
+
+function drawSleepFanDefaults(host,aid){
+ const room=draft[aid];
+ if(!room.purposes.includes('sleeping')||!room.roles.fans?.length)return;
+ const choices=['none','on','off'].map(mode=>[mode,t('sleep_fan_'+mode)]);
+ for(const id of room.roles.fans){
+  const name=data.inventory.entities.find(e=>e.id===id)?.name??id;
+  const value=room.setup.sleep_fan_defaults?.[id]??'none';
+  host.append(select(t('sleep_fan_default')+' · '+name,value,choices,
+   mode=>mutate(aid,()=>setSleepFanDefault(room,id,mode))));
+ }
+ host.append(el('p',t('sleep_fan_default_help'),'hint'));
+}
+
 function drawRole(host,aid,role){
  const room=draft[aid],selected=room.roles[role]??=[],field=el('fieldset');field.append(el('legend',t(role)));
  const candidates=roleCandidates(data.inventory,room,aid,role,labelFilters,{allRoom,allAreas:showAll});
  if(!candidates.length)field.append(el('p',t('none_found'),'hint'));
  for(const e of candidates){
   const owner=Object.entries(draft).find(([a,r])=>r.enabled&&Object.entries(r.roles).some(([key,ids])=>ids.includes(e.id)&&(a!==aid||key!==role)));
-  const box=checkbox(`${e.name} · ${e.entity_id} · ${t(e.disabled?'disabled':e.available?'available':'unavailable')}`,selected.includes(e.id),v=>{mutate(aid,()=>room.roles[role]=v?[...room.roles[role],e.id]:room.roles[role].filter(x=>x!==e.id));renderRooms();});
+  const box=checkbox(`${e.name} · ${e.entity_id} · ${t(e.disabled?'disabled':e.available?'available':'unavailable')}`,selected.includes(e.id),v=>{mutate(aid,()=>setRoomRole(room,role,e.id,v));renderRooms();});
   box.querySelector('span').prepend(haIcon(e.icon,e.domain==='climate'?'mdi:thermostat':role==='fans'?'mdi:fan':'mdi:lightbulb-outline'));box.dataset.entityId=e.id;box.querySelector('input').id='role-'+role+'-'+e.id;box.querySelector('input').disabled=!selected.includes(e.id)&&(e.disabled||!!owner);
   field.append(box);if(owner)field.append(el('small',`${t('assigned_to')}: ${roomName(owner[0])}`,'hint'));
  }
- for(const id of selected.filter(id=>!data.inventory.entities.some(e=>e.id===id)))field.append(checkbox(`${t('missing_choice')} · ${id}`,true,()=>{mutate(aid,()=>room.roles[role]=room.roles[role].filter(x=>x!==id));renderRooms();}));
+ for(const id of selected.filter(id=>!data.inventory.entities.some(e=>e.id===id)))field.append(checkbox(`${t('missing_choice')} · ${id}`,true,()=>{mutate(aid,()=>setRoomRole(room,role,id,false));renderRooms();}));
  host.append(field);
 }
 function drawHvac(card,aid){
  const room=draft[aid],h=room.hvac,entities=room.roles.hvac.map(id=>data.inventory.entities.find(e=>e.id===id)).filter(Boolean);
  const section=el('details');section.id='wizard-hvac';section.open=hvacOpen||h.mode!=='none';section.append(el('summary',t('hvac')),el('p',t('hvac_help'),'hint'));
- if(!room.roles.hvac.length)section.append(select(t('climate_source'),room.climate_source??'', [['',t('climate_own')],...Object.entries(draft).filter(([id,r])=>id!==aid&&r.enabled&&!r.climate_source&&r.roles.hvac.length).map(([id])=>[id,roomName(id)])],v=>{mutate(aid,()=>{if(v){room.climate_source=v;h.mode='preserve';}else{delete room.climate_source;h.mode='none';}});renderRooms();}));
- if(room.climate_source){section.append(el('p',roomName(room.climate_source)+' · '+t('climate_linked')),select(t('climate_participation'),h.mode==='none'?'none':'preserve',[['none',t('none')],['preserve',t('climate_linked')]],v=>{mutate(aid,()=>h.mode=v);renderRooms();}));card.append(section);return;}
+ if(!room.roles.hvac.length)section.append(select(t('climate_source'),room.climate_source??'', [['',t('climate_own')],...Object.entries(draft).filter(([id,r])=>id!==aid&&r.enabled&&!r.climate_source&&r.roles.hvac.length).map(([id])=>[id,roomName(id)])],v=>{mutate(aid,()=>setClimateSource(room,v));renderRooms();}));
+ if(room.climate_source){section.append(el('p',roomName(room.climate_source)+' · '+t('climate_linked')),select(t('climate_participation'),h.mode==='none'?'none':'preserve',[['none',t('none')],['preserve',t('climate_linked')]],v=>{mutate(aid,()=>setLinkedClimateMode(room,v));renderRooms();}));card.append(section);return;}
  drawRole(section,aid,'hvac');
  const common=key=>entities.length?entities[0].capabilities[key].filter(v=>entities.every(e=>e.capabilities[key].includes(v))):[];
  const intent=['none','preserve','temperature'].includes(h.mode)?h.mode:'profile';
@@ -259,13 +300,18 @@ function renderRooms(){
   if(types.length===1)card.append(el('p',`${t('suggested_type')}: ${t('area_type_'+types[0])}`,'hint'),button('apply_area_type',()=>{mutate(aid,()=>draft[aid]=classifyRoom(r,types[0]));phaseOpen=true;renderRooms();}));
   else if(types.length>1)card.append(el('p',t('conflicting_area_labels'),'room-feedback draft'));
   const suggestions=suggestedPurposes(areas.find(a=>a.id===aid)??{},labelFilters);if(suggestions.length){card.append(el('p',`${t('label_suggestions')}: ${suggestions.map(t).join(', ')}`,'hint'),button('apply_suggestions',()=>{mutate(aid,()=>r.purposes=[...new Set([...r.purposes,...suggestions])]);renderRooms();}));}
-  for(const purpose of ['sleeping','recreation'])purposeSection.append(checkbox(t(purpose),r.purposes.includes(purpose),v=>mutate(aid,()=>r.purposes=v?[...r.purposes,purpose]:r.purposes.filter(p=>p!==purpose))));
+  for(const purpose of ['sleeping','recreation'])purposeSection.append(checkbox(t(purpose),r.purposes.includes(purpose),v=>{
+   mutate(aid,()=>setRoomPurpose(r,purpose,v));
+   renderRooms();
+  }));
   card.append(select(t('area_type'),areaType(r),['room','common','bathroom','hallway',...(areaType(r)==='legacy'?['legacy']:[])].map(k=>[k,t('area_type_'+k)]),v=>{mutate(aid,()=>draft[aid]=classifyRoom(r,v));phaseOpen=true;renderRooms();}),el('p',t('area_type_help'),'hint'));
   const advanced=el('details');advanced.append(el('summary',t('profile_details')),el('p',t('profile_help')));card.append(advanced);
   card.append(viewToggle('all_room_entities',allRoom,v=>allRoom=v),viewToggle('all_entities',showAll,v=>showAll=v),el('p',t('filter_help'),'hint'));
   const lighting=el('section',undefined,'room-control-group');lighting.id='room-lighting';lighting.append(el('h3',j('lighting')));card.append(lighting);drawRole(lighting,aid,'main_lights');drawRole(lighting,aid,'night_lights');drawPhases(lighting,aid);const daylight=el('details');daylight.open=isBathroom(r)||!!s.lighting;daylight.append(el('summary',t('area_lighting')));drawBathroomLighting(daylight,aid);lighting.append(daylight);
-  drawHvac(card,aid);const fans=el('details');fans.open=!!r.roles.fans?.length;fans.append(el('summary',j('fans')));drawRole(fans,aid,'fans');fans.append(el('p',t('fans_help'),'hint'));card.append(fans);
+  drawHvac(card,aid);const fans=el('details');fans.open=!!r.roles.fans?.length;fans.append(el('summary',j('fans')));drawRole(fans,aid,'fans');drawSleepFanDefaults(fans,aid);fans.append(el('p',t('fans_help'),'hint'));card.append(fans);
   if(r.purposes.includes('sleeping')){
+   drawShabbatOvernight(card,aid);
+   drawDaytimeDefaults(card,aid);
    const rest=el('details');rest.id='rest-controls';rest.open=restOpen;rest.append(el('summary',t('rest_defaults')),el('p',t('rest_defaults_help'),'hint'));
    const values={nap_after_sunrise:480,nap_duration:120,lead_minutes:r.hvac.lead_minutes,late_wake_after_sunrise:240,nap_start_mode:'sunrise',nap_start_time:'14:00',nap_end_mode:'duration',nap_end_time:'16:00',wake_mode:'sunrise',wake_time:'11:00',...s.rest_defaults};
    const update=(key,value)=>{mutate(aid,()=>s.rest_defaults={...values,[key]:value});};
@@ -297,11 +343,14 @@ function renderRooms(){
   const ids=selectedRooms(),ready=ids.filter(id=>setup(draft[id]).status==='ready');root.append(el('p',`${ready.length} / ${ids.length} ${t('rooms_ready')}`),el('p',t('summary_help')));
   for(const id of ids){const r=draft[id],s=setup(r),card=el('section',undefined,'card');card.append(el('h3',roomName(id)),feedbackBox(id),el('p',[...r.purposes.map(t),t('area_type_'+areaType(r))].join(' · ')));
    card.querySelector('h3').prepend(haIcon(data.inventory.areas.find(a=>a.id===id)?.icon));
-   for(const role of ['main_lights','night_lights','fans','hvac'])if(r.roles[role]?.length){const row=el('p',t(role)+': ');for(const rid of r.roles[role]){const e=data.inventory.entities.find(e=>e.id===rid);const name=el('span',e?.name??rid);name.prepend(haIcon(e?.icon,role==='hvac'?'mdi:thermostat':role==='fans'?'mdi:fan':'mdi:lightbulb-outline'));row.append(name,document.createTextNode(' '));}card.append(row);}
+   for(const role of ['main_lights','night_lights','fans','hvac'])if(r.roles[role]?.length){const row=el('p',t(role)+': ');for(const rid of r.roles[role]){const e=data.inventory.entities.find(e=>e.id===rid);const pref=role==='fans'&&s.sleep_fan_defaults?.[rid];
+    const name=el('span',(e?.name??rid)+(pref?' · '+t('sleep_fan_'+pref):''));name.prepend(haIcon(e?.icon,role==='hvac'?'mdi:thermostat':role==='fans'?'mdi:fan':'mdi:lightbulb-outline'));row.append(name,document.createTextNode(' '));}card.append(row);}
    card.append(el('p',`${t('hvac')}: ${t(r.hvac.mode==='temperature'?'thermal_intent':r.hvac.mode)}${r.hvac.mode==='none'?'':['preserve','temperature'].includes(r.hvac.mode)?` · ${r.hvac.lead_minutes} ${t('minutes_early')}`:` · ${r.hvac.temperature} · ${r.hvac.fan_mode} · ${r.hvac.lead_minutes} ${t('minutes_early')}`}`));
    const phase=phases(r);if(phase.constant_main)card.append(el('p',t('phase_constant_main')));for(const k of ['evening','daytime'])if(mealHvac(r,k))card.append(el('p',t('phase_'+k+'_hvac')));if(phase.night_release==='existing')card.append(el('p',t('phase_external_help'),'hint'));card.append(el('p',`${t('phase_title')}: ${t('phase_night_'+phase.night)}${phase.morning?' · '+t('phase_morning'):''}${phase.evening_meal?' · '+t('phase_evening_meal'):''}${phase.daytime_meal?' · '+t('phase_daytime_meal'):''}`));
    if(s.lighting||isBathroom(r)){const p=s.lighting;card.append(el('p',`${t(isBathroom(r)?'bathroom_lighting':'area_lighting')}: ${t('bathroom_'+(p?.mode??'always'))}${p?.night_enabled?' · '+t('bathroom_night_enabled'):''}`));}
    if(r.climate_source)card.append(el('p',roomName(r.climate_source)+' · '+t('climate_linked')));
+   for(const role of roomDaytimeRoles(r))if(s.daytime_defaults?.[role])card.append(el('p',t('bedroom_daytime_'+role)));
+   if(s.shabbat_overnight)card.append(el('p',[t('shabbat_overnight'),t('overnight_'+s.shabbat_overnight),t('overnight_times_'+s.shabbat_overnight)].join(' · ')));
    if(r.hvac.mode==='temperature')card.append(el('p',thermalSummary(r.hvac.thermal??thermalDefaults(),language)));
    if(r.hvac.mode==='preserve')card.append(el('p',t('preserve_help'),'hint'));
    for(const a of r.shared_areas)card.append(el('p',`${roomName(a)} · ${t(s.bathroom_timing[a]??'use_window')}`));if(s.home)card.append(el('p',t('when_home')));
@@ -392,9 +441,16 @@ async function save(){if(document.querySelector('#rooms input:invalid')){documen
  // Freeze controls while a write is pending so late edits cannot be lost.
  const controls=[...document.querySelectorAll('#rooms input,#rooms select,#rooms button,#language,#refresh,#discard')];
  const disabled=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);
- try{data=await api('household',{revision:data.settings.revision,inventory_revision:data.inventory.revision,rooms:payload,label_filters:structuredClone(labelFilters),post_shutoff:postShutoff});draft=structuredClone(data.settings.rooms);labelFilters={...emptyLabelFilters(),...data.settings.label_filters};postShutoff=data.settings.post_shutoff??false;dirty=false;needsReview=false;staleSettings=false;saveError=null;status('saved');plannerFailure=null;updateRoomFeedback();updatePlannerFeedback();return true;}
+ try{data=await api('household',{revision:data.settings.revision,inventory_revision:data.inventory.revision,rooms:payload,label_filters:structuredClone(labelFilters),post_shutoff:postShutoff});}
  catch(e){fail(e);wizardError((catalogs[language][e.message]||climateWords[language][e.message])?e.message:'error');return false;}
  finally{saving=false;$('save').disabled=false;controls.forEach((c,i)=>c.disabled=disabled[i]);}
+ // The returned settings replace the draft. Rebind controls to the new rooms
+ // after unlocking them so a second edit without navigation is preserved.
+ draft=structuredClone(data.settings.rooms);
+ labelFilters={...emptyLabelFilters(),...data.settings.label_filters};
+ postShutoff=data.settings.post_shutoff??false;
+ dirty=false;needsReview=false;staleSettings=false;saveError=null;plannerFailure=null;
+ renderRooms();updatePlannerFeedback();status('saved');return true;
 }
 function planProblems(){
  const problems=[];

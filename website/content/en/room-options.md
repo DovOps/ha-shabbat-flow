@@ -97,6 +97,14 @@ Add a daylight break: off after sunrise and back on before sunset, only within t
 
 ## How should this HVAC be scheduled?
 
+New rooms allow 15 minutes of preconditioning before use. A nap uses the room’s lead time unless you choose a separate nap setting. Existing room settings and saved plans keep their values.
+
+### Temperature-triggered
+
+With the new defaults and a 23 °C target, cooling can start above 24.5 °C and stop at or below 23.5 °C. Heating uses the same differences below the target. You can adjust both thresholds.
+
+Within the scheduled window, the defaults are 60 minutes minimum On and 30 minutes minimum Off. Time already spent in the current mode counts. The scheduled end can still turn the unit off earlier. A unit in cooling mode can pause its compressor on its own.
+
 ### Do not schedule this HVAC
 
 No HVAC events are generated for this room, even when a unit is selected.
@@ -176,14 +184,32 @@ A common room can be used for sleeping for one dated interval. Add it in the per
 
 Use Review lighting for Bedrooms, Common areas, Bathrooms or Hallways; select a room and time window. Main lights and night lights stay separate. Inspect a time without changing devices, or carry the rooms and time into an explicitly confirmed rehearsal. Saved-plan review uses frozen events and never recompiles from new house defaults. For edits before execution, use Make changes and the guarded replacement flow; changing a draft alone never updates an armed plan.
 
-## Sleep fan defaults and overrides — 0.41.0 milestone
+## Fans during overnight sleep and naps
 
-In a build with dated sleep fan controls, open **House setup → Fans** for a sleeping room. Choose On during sleep, Off at bedtime or Leave unchanged for each mapped fan. New dated plans inherit that choice; existing drafts and saved schedules retain their settings.
+Open **House setup → Edit room → Fans** in a sleeping room. Choose **On during sleep** for each fan you want to use overnight and during naps. **Off at sleep start** requests one Off at the beginning. **Leave unchanged** adds no sleep commands. Save setup and start a new plan to inherit these defaults.
 
-For a particular night, choose the room's sleep profile and its **Fan during sleep** option, or reset to the room default. On during sleep requests On and Off at the boundaries; Off at bedtime requests only Off. Leave unchanged requests no sleep commands. These controls are independent of A/C and require the usual device review and approval.
+In **Bedroom naps**, add a nap for the room. Check **Fan during nap** beside the start and end times. A 14:00–16:00 nap requests fan power from 14:00 to 16:00 even if A/C starts at 13:45 or stays off. You can override one nap or one night independently. Older drafts retain their original nap behavior until you choose a fan setting for a nap.
+
+Check the fan timeline before approval. Overlapping requests can keep a fan on continuously. A nap ending at the final boundary follows the plan’s end-of-period shutoff setting. Activity windows are for observation only.
 
 ## Visual home review and HVAC ranges — 0.41.0 milestone
 
 The complete preview includes a whole-period HVAC chart with allowed temperature-control windows, direction, start and stop thresholds, and the time thermostat targets were read. Select an HVAC unit for minimum On/Off timing and policy details. Open the visual home review and select a room to inspect the same eligible ranges alongside the device commands. The timeline follows the planned instant while target readings retain their own timestamp.
 
 The [visual review guide](https://github.com/DovOps/ha-shabbat-flow/blob/main/docs/visual-home-review.md) covers playback, private layout format, filters and visual PDF output.
+
+## Daytime comfort and A/C power
+
+In **House setup → Edit room → Daytime defaults**, choose A/C and fans separately. In a new plan, open **Daytime while home** for the bedroom and select **All day** or **Usual times only** for each day. All day adds the hours from sunrise to the end of the day while someone is home. It works without selecting sleep or a nap. A fan set to Off for a sleep or nap takes priority during that interval.
+
+For unconditional power at the beginning of each scheduled window, select **A/C power · whole plan → On by schedule**. You can also choose the unit in **A/C behavior for this plan**. This choice applies to every day and all rooms sharing the unit. It skips the temperature check and leaves the thermostat settings intact. Switch back to **Temperature-triggered** to restore the saved thresholds. Shared system rules still apply. If final shutoff is disabled, a scheduled unit or fan running through the end of the plan can stay on afterward.
+
+## Continuous bathroom lighting
+
+Enable bathroom lighting while someone is home and select continuous daytime lighting to skip the daylight break. You can keep a separate night-light changeover. When both sides of the changeover are approved at the same time, Flow turns on the incoming lights first and waits for Home Assistant to report at least one On in the room. If no confirmation arrives, Flow skips the outgoing Off. The same check protects the morning transition.
+
+## Shabbat overnight default
+
+In **House setup**, edit a sleeping room and choose **Shabbat overnight default**. Early starts four hours after candle lighting and ends one hour after sunrise. Standard uses six and two hours respectively. Late uses eight and three. Select **No default** to clear the preference.
+
+Save and create a new plan. Each Shabbat night gets an editable stay. You can change the profile, adjust the times or remove that stay for one week. Check home or away separately. Yom Tov days without Shabbat, naps and existing drafts keep their own choices.

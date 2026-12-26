@@ -41,12 +41,12 @@ async def thermal_fixture(host,monkeypatch,**policy):
 async def test_thresholds_dwell_live_target_and_end(host,monkeypatch):
     hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch)
     assert x.listing()['runs'][0]['next_event']['conditional']
-    await tick(0);await tick(4);assert not c
-    await tick(5);assert [v.data['hvac_mode'] for v in c]==['cool']
-    await tick(6,23.3);assert len(c)==1
-    await tick(10,23.3);assert [v.data['hvac_mode'] for v in c]==['cool','off']
-    await tick(11,24,target=20);assert len(c)==2
-    await tick(15,24,target=20);assert c[-1].data['hvac_mode']=='cool'
+    await tick(0);await tick(29,24.6);assert not c
+    await tick(30,24.6);assert [v.data['hvac_mode'] for v in c]==['cool']
+    await tick(31,23.3);await tick(89,23.3);assert len(c)==1
+    await tick(90,23.3);assert [v.data['hvac_mode'] for v in c]==['cool','off']
+    await tick(91,24,target=20);await tick(119,24,target=20);assert len(c)==2
+    await tick(120,24,target=20);assert c[-1].data['hvac_mode']=='cool'
     end=instant(r['events'][-1]['utc']);await tick((end-start).total_seconds()/60,26)
     assert c[-1].data['hvac_mode']=='off'
     await tick((end-start).total_seconds()/60+1,26)
@@ -69,14 +69,14 @@ async def test_no_start_when_guard_fails(host,monkeypatch,fault):
         from homeassistant.helpers import entity_registry as er
         er.async_get(hass).async_update_entity(e.entity_id,area_id=None)
     if fault=='storage':monkeypatch.setattr('custom_components.shabbat_flow.execution.atomic_save',Mock(side_effect=OSError('fixture')))
-    await tick(5,temperature=None if fault=='missing' else float('nan') if fault=='nan' else 26,mode='heat' if fault=='manual' else None,fresh=fault!='stale')
+    await tick(30,temperature=None if fault=='missing' else float('nan') if fault=='nan' else 26,mode='heat' if fault=='manual' else None,fresh=fault!='stale')
     assert not c
     if fault=='manual':assert x.data['runs'][r['id']]['thermal'][p]['paused']
 
 
 @pytest.mark.asyncio
 async def test_auto_reversal_and_missing_sensor_stop(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,direction='auto')
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,direction='auto',minimum_off=5,minimum_on=5)
     await tick(0);await tick(5);assert c[-1].data['hvac_mode']=='cool'
     await tick(10,19);assert c[-1].data['hvac_mode']=='off'
     await tick(11,19);assert len(c)==2
@@ -86,7 +86,7 @@ async def test_auto_reversal_and_missing_sensor_stop(host,monkeypatch):
 
 @pytest.mark.asyncio
 async def test_manual_override_pauses_even_final_off(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch)
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,minimum_off=5)
     await tick(0);await tick(5);await tick(6)
     runtime=await tick(7,mode='heat');assert runtime['paused'] and len(c)==1
     end=instant(r['events'][-1]['utc']);await tick((end-start).total_seconds()/60,mode='heat')
@@ -95,7 +95,7 @@ async def test_manual_override_pauses_even_final_off(host,monkeypatch):
 
 @pytest.mark.asyncio
 async def test_frozen_target_restart_and_no_replay(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,target_source='frozen')
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,target_source='frozen',minimum_off=5)
     await tick(0,24,target=20);await tick(5,24,target=20);assert not c
     await tick(6,26,target=20);assert len(c)==1
     await x.close();restored=Executor(hass);await restored.load();restored.boot=start+timedelta(minutes=7)
@@ -109,7 +109,7 @@ async def test_frozen_target_restart_and_no_replay(host,monkeypatch):
 
 @pytest.mark.asyncio
 async def test_uncertain_command_is_not_retried(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch)
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,minimum_off=5)
     async def fail(call):c.append(call);raise RuntimeError('fictional failure')
     hass.services.async_register('climate','set_hvac_mode',fail)
     await tick(0);await tick(5);await tick(10)
@@ -118,8 +118,8 @@ async def test_uncertain_command_is_not_retried(host,monkeypatch):
 
 def test_policy_boundaries_units_and_validation():
     p=DEFAULT_THERMAL
-    assert desired_mode(p,'off',25,23,'C')=='off'
-    assert desired_mode(p,'off',25.01,23,'C')=='cool'
+    assert desired_mode(p,'off',24.5,23,'C')=='off'
+    assert desired_mode(p,'off',24.51,23,'C')=='cool'
     assert desired_mode(p,'cool',23.5,23,'C')=='off'
     assert desired_mode(p,'cool',23.51,23,'C')=='cool'
     assert desired_mode(p,'off',78,73.4,'F')=='cool'
@@ -138,7 +138,7 @@ async def test_shared_zone_union_independent_lighting_and_unchanged(host):
     climate=er.async_get(hass).async_get_or_create('climate','test','shared_climate')
     climate=er.async_get(hass).async_update_entity(climate.entity_id,area_id=a.id)
     hass.states.async_set(climate.entity_id,'off',{'hvac_modes':['off','cool','heat']})
-    first=room(['recreation'],[light_a.id]);first['roles']['hvac']=[climate.id];first['hvac'].update(mode='temperature',thermal=deepcopy(DEFAULT_THERMAL),lead_minutes=0)
+    first=room(['recreation'],[light_a.id]);first['roles']['hvac']=[climate.id];first['hvac'].update(mode='temperature',lead_minutes=0)
     second=room(['recreation'],[light_b.id]);second.update(climate_source=a.id);second['hvac']['mode']='preserve'
     rooms={a.id:first,b.id:second};inv=inventory(hass)
     settings={**empty_settings(),'rooms':rooms,'bindings':validate_settings(rooms,inv)}
@@ -152,6 +152,11 @@ async def test_shared_zone_union_independent_lighting_and_unchanged(host):
         plan['room_uses'].append({'id':'zone_'+str(idx),'room':internal_id('room_',area.id),'segment':segment,'purpose':'recreation','control':'planner','profile':profile,'start':(start+timedelta(hours=offset)).isoformat(),'end':(start+timedelta(hours=offset+2)).isoformat()})
     result=compile_schedule(**bundle);assert result['complete'],result
     climate_id=internal_id('load_',climate.id)
+    assert bundle['config']['loads'][climate_id]['thermal']==DEFAULT_THERMAL
+    assert 'thermal' not in first['hvac']
+    saved={**DEFAULT_THERMAL,'minimum_on':5,'minimum_off':5,'start_delta':2}
+    first['hvac']['thermal']=saved
+    assert workspace(settings,inv,snapshot)['config']['loads'][climate_id]['thermal']==saved
     events=[e for e in result['events'] if e['physical_id']==climate_id]
     assert len(events)==2 and instant(events[0]['utc'])==start+timedelta(hours=1) and instant(events[1]['utc'])==start+timedelta(hours=4)
     for entity,offset in [(light_a,1),(light_b,2)]:
@@ -188,7 +193,7 @@ async def test_planning_area_does_not_change_ha_area_or_bindings(host):
 
 @pytest.mark.asyncio
 async def test_sensor_changes_during_write_ahead_prevent_start(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch)
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,minimum_off=5)
     await tick(0)
     commit=x.commit
     async def intervene(data):
@@ -236,7 +241,7 @@ async def test_weekly_disabled_preview_cannot_change_frozen_run(host,monkeypatch
 
 @pytest.mark.asyncio
 async def test_heating_only_cycle_reload_and_cooling_override(host,monkeypatch):
-    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,direction='heat')
+    hass,x,b,p,e,c,r,start,tick=await thermal_fixture(host,monkeypatch,direction='heat',minimum_off=5,minimum_on=5)
     assert r['contracts'][p]['mode']=='heat'
     from custom_components.shabbat_flow.api import ClimateSettingsView
     from test_integration import Request

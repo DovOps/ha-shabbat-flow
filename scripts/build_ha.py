@@ -11,7 +11,7 @@ TARGET = ROOT / 'custom_components/shabbat_flow'
 
 def generated():
     files = {name: (ROOT/name).read_bytes() for name in ("LICENSE", "NOTICE")}
-    for name in ('temporary_usage.py', 'climate_advice.py', 'climate_policy.py', 'rehearsal.py', 'compiler.py', 'planning.py', 'schedule.py', 'flexible.py'):
+    for name in ('daytime.py', 'temporary_usage.py', 'climate_advice.py', 'climate_policy.py', 'rehearsal.py', 'compiler.py', 'planning.py', 'schedule.py', 'flexible.py'):
         files['engine/'+name] = (ROOT/'src/shabbat_flow'/name).read_bytes()
     files['engine/__init__.py'] = b'"""Generated pure planner engine; edit src/shabbat_flow instead."""\n'
     web = ROOT/'src/shabbat_flow/web'

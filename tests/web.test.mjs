@@ -1,3 +1,5 @@
+import {weeklyClimateZones,setWeeklyClimate,renderWeeklyClimate,weeklyClimateWords} from '../src/shabbat_flow/web/weekly-climate.mjs';
+import {climateWords,thermalSummary,thermalAction,thermalDefaults,convertThresholdUnit} from '../src/shabbat_flow/web/climate-ui.mjs';
 import {refreshGate,loadingWords} from '../src/shabbat_flow/web/loading.mjs';
 import {journeyWords} from '../src/shabbat_flow/web/journey-words.mjs';
 import {reportPriority} from '../src/shabbat_flow/web/report-priority.mjs';
@@ -211,8 +213,11 @@ test('wizard saves freeze controls, reject duplicate submits and preserve edits 
  const context={updatePlannerFeedback:()=>{},updateRoomFeedback:()=>{},staleSettings:false,offline:false,saveError:null,postShutoff:false,labelFilters:emptyLabelFilters(),emptyLabelFilters,needsReview:false,saving:false,dirty:true,draft:{example:{enabled:true}},data:{settings:{revision:3},inventory:{revision:'a'}},structuredClone,
   document:{querySelector:()=>null,querySelectorAll:()=>controls},$:()=>button,status:()=>{},fail:()=>{},wizardError:()=>{},catalogs:{en:{}},climateWords,language:'en',api:()=>new Promise(r=>resolve=r)};
  runInNewContext(source.slice(source.indexOf('async function save('),source.indexOf('function planProblems(')),context);
+ let boundRoom;
+ context.renderRooms=()=>{assert.equal(context.saving,false);boundRoom=context.draft.example;};
  const pending=context.save();assert.ok(controls.every(c=>c.disabled));assert.equal(await context.save(),false);
  resolve({settings:{revision:4,rooms:{example:{enabled:true}}},inventory:{revision:'a'}});assert.equal(await pending,true);assert.equal(context.dirty,false);assert.equal(controls[0].disabled,false);assert.equal(controls[1].disabled,true);
+ assert.equal(boundRoom,context.draft.example);
  context.dirty=true;const draft=context.draft;context.api=async()=>{throw new Error('storage_failed');};assert.equal(await context.save(),false);assert.equal(context.draft,draft);assert.equal(context.dirty,true);assert.equal(context.saving,false);
  context.needsReview=true;assert.equal(await context.save(),false);
 });
@@ -699,7 +704,6 @@ test('permanent fan candidates use optional entity/device labels without assigni
 
 const {normalizeAwayMeals}=await import('../src/shabbat_flow/web/period-model.mjs');
 const {executionWords}=await import('../src/shabbat_flow/web/execution.mjs');
-const {climateWords,thermalSummary,thermalAction,thermalDefaults,convertThresholdUnit}=await import('../src/shabbat_flow/web/climate-ui.mjs');
 test('away defaults meals and returning home asks fresh choices',()=>{
  const away=setDayHome(period,'day_1','away');
  assert.ok(away.plan.meals.filter(m=>m.segment==='day_1').every(m=>m.choice==='away'||m.choice==='none'));
@@ -883,7 +887,27 @@ test('temperature windows remain conditional and bilingual without changing ligh
  assert.equal(map.lanes[0].intervals[2].state,'off');
 });
 
-const {weeklyClimateZones,setWeeklyClimate,renderWeeklyClimate,weeklyClimateWords}=await import('../src/shabbat_flow/web/weekly-climate.mjs');
+test('new climate settings share dwell defaults while preserving saved policies and leads',async()=>{
+ const {roomHvacDefaults}=await import('../src/shabbat_flow/web/climate-ui.mjs');
+ const {windowDefaults}=await import('../src/shabbat_flow/web/flexible.mjs');
+ const policy=thermalDefaults();
+ assert.deepEqual(policy,{direction:'cool',start_delta:1.5,stop_delta:0.5,unit:'C',minimum_on:60,minimum_off:30,target_source:'live'});
+ const comfort=windowDefaults(period,period.plan.snapshot.segments[0],'room_a').comfort;
+ assert.deepEqual([comfort.minimum_on,comfort.minimum_off,comfort.tolerance],[60,30,1]);
+ assert.equal(roomHvacDefaults().lead_minutes,15);
+ assert.equal(addNap(period,'day_1','room_a').plan.naps[0].lead_minutes,15);
+ const saved={...policy,start_delta:2,minimum_on:5,minimum_off:5};
+ let b=setWeeklyClimate(period,'room_a_hvac','temperature',saved);
+ b.config.profiles.room_a_standard.rest_defaults={...restDefaults(),lead_minutes:0};
+ b=setWeeklyClimate(parsePeriodDraft(JSON.stringify(b)),'room_a_hvac','temperature');
+ assert.deepEqual(b.config.loads.room_a_hvac.thermal,saved);
+ assert.equal(addNap(b,'day_1','room_a').plan.naps[0].lead_minutes,0);
+ for(const language of ['en','he']){
+  const summary=thermalSummary(policy,language);
+  assert.ok(summary.includes('1.5°C')&&summary.includes('60 / 30'));
+ }
+});
+
 test('weekly climate choices convert only the selected unit and persist in the existing draft',()=>{
  const original=structuredClone(period),physical=original.config.loads.room_a_hvac.physical_id;
  let next=setWeeklyClimate(original,physical,'temperature');
@@ -915,6 +939,7 @@ test('weekly controls retain other edits and updated thresholds across fields an
  const root=renderWeeklyClimate({bundle:b,node,lang:()=> 'en',getBundle:()=>b,onChange:next=>b=next});
  const room=all(root).find(n=>n.tag==='fieldset');
  const control=label=>all(room).find(n=>n.tag==='label'&&n.children[0].textContent===label).children[1];
+ assert.deepEqual(['Start deviation','Minimum On time (minutes)','Minimum Off time (minutes)'].map(key=>control(key).value),[1.5,60,30]);
  b=structuredClone(b);b.plan.meals[0].choice='hosting';
  control('Start deviation').value='3';control('Start deviation').oninput();
  control('Stop deviation').value='1';control('Stop deviation').oninput();
@@ -1017,7 +1042,7 @@ test('instance direction options, bilingual labels and heating summaries',()=>{
  assert.deepEqual(directionOptions('one_system'),['cool','heat']);
  assert.deepEqual(directionOptions('per_plan'),['cool','heat','auto']);
  assert.deepEqual(Object.keys(climateSettingsWords.en).sort(),Object.keys(climateSettingsWords.he).sort());
- assert.match(thermalSummary({...thermalDefaults(),direction:'heat'},'en'),/Heating only.*−2/);
+ assert.match(thermalSummary({...thermalDefaults(),direction:'heat'},'en'),/Heating only.*−1\.5/);
  let b=structuredClone(period);b.config.climate_defaults={scope:'per_plan',direction:'heat',conflict:'align'};
  b=setWeeklyClimate(b,'room_a_hvac','temperature');assert.equal(b.config.loads.room_a_hvac.thermal.direction,'heat');
  b.config.climate_platforms={system:{name:'Example system',members:['room_a_hvac','room_b_hvac'],strategy:'cool',conflict:'align',fallback:'cool',threshold_c:20,weather:null}};
@@ -1582,4 +1607,174 @@ test('lighting review uses exact events, keeps unknown and excluded distinct, an
  assert.equal(lightingTarget('1900-01-01T10:00',data),null);assert.ok(lightingWindows(data).every(v=>v.end>v.start));
  assert.deepEqual(Object.keys(lightingWords.en).sort(),Object.keys(lightingWords.he).sort());
  const dst={start:'2026-10-25T00:00:00+03:00',end:'2026-10-25T04:00:00+02:00',timezone:'Asia/Jerusalem'};assert.equal(lightingTarget('2026-10-25T01:30',dst),null);
+});
+
+import './overnight-default.test.mjs';
+import './nap-fans.test.mjs';
+
+test('sleep fan opt-in follows only its room profile and explicit day copies',async()=>{
+ const {sleepFans,setSleepFan,sleepFanChoice,sleepFanSummary}=await import('../src/shabbat_flow/web/period-model.mjs');
+ const b=structuredClone(period),use=b.plan.room_uses[0];
+ const fan={kind:'binary',owner:'planner',display:{room:use.room,role:'fan'},sleep_fan_default:'on',label:{en:'Desk',he:'שולחן'}};
+ Object.assign(b.config.loads,{desk:fan,otherFan:{...fan,display:{room:'elsewhere',role:'fan'}}});
+ assert.deepEqual(sleepFans(b.config,use).map(([id])=>id),['desk']);
+ assert.deepEqual(sleepFans(b.config,{...use,control:'existing'}),[]);
+ assert.deepEqual(sleepFans(b.config,{...use,purpose:'recreation'}),[]);
+ assert.equal(sleepFanChoice(use,'desk'),'inherit');
+ const summary=()=>sleepFanSummary(b.config,use,'en',k=>k);
+ assert.deepEqual(summary(),['Desk · sleep_fan_on']);
+ setSleepFan(use,'desk','off');
+ assert.deepEqual(summary(),['Desk · sleep_fan_off']);
+ const next=setRoomChoice(b,use.segment,use.room,'sleeping',use.profile);
+ assert.deepEqual(next.plan.room_uses.find(v=>v.id===use.id).sleep_fan_overrides,{desk:'off'});
+ const existing=setRoomChoice(b,use.segment,use.room,'sleeping','existing');
+ assert.equal(existing.plan.room_uses.find(v=>v.id===use.id).sleep_fan_overrides,undefined);
+ const copied=copyPreviousDay(b,'day_2'),second=copied.plan.room_uses.find(v=>v.segment==='day_2'&&v.room===use.room);
+ assert.equal(sleepFanChoice(second,'desk'),'off');
+ setSleepFan(second,'desk','inherit');assert.equal(second.sleep_fan_overrides,undefined);
+ assert.deepEqual(copied.plan.room_uses.find(v=>v.id===use.id).sleep_fan_overrides,{desk:'off'});
+ setSleepFan(use,'desk','none');assert.deepEqual(summary(),['Desk · sleep_fan_none']);
+ setSleepFan(use,'desk','inherit');assert.deepEqual(summary(),['Desk · sleep_fan_on']);
+ assert.equal(fan.sleep_fan_default,'on');
+ const legacy={...use,sleep_fans:['desk','other']};
+ assert.equal(sleepFanChoice(legacy,'desk'),'on');
+ setSleepFan(legacy,'desk','none');
+ assert.deepEqual(legacy.sleep_fan_overrides,{desk:'none',other:'on'});
+ assert.equal(legacy.sleep_fans,undefined);
+});
+
+test('room fan defaults are per binding and cleared on removal',async()=>{
+ const {setRoomRole,setSleepFanDefault}=await import('../src/shabbat_flow/web/household-model.mjs');
+ const room={setup:{},roles:{fans:['ceiling','desk']}};
+ setSleepFanDefault(room,'ceiling','on');setSleepFanDefault(room,'desk','off');
+ assert.deepEqual(room.setup.sleep_fan_defaults,{ceiling:'on',desk:'off'});
+ setRoomRole(room,'fans','desk',false);setRoomRole(room,'fans','desk',true);
+ assert.deepEqual(room.setup.sleep_fan_defaults,{ceiling:'on'});
+ setSleepFanDefault(room,'ceiling','none');
+ assert.deepEqual(room.setup,{});
+});
+
+test('daytime room defaults follow the available mappings and clear stale selections',async()=>{
+ const {roomDaytimeRoles,setRoomDaytime,setRoomRole,setRoomPurpose,setClimateSource,setLinkedClimateMode}=
+  await import('../src/shabbat_flow/web/household-model.mjs');
+ const room={purposes:['recreation'],roles:{hvac:['ac'],fans:['desk','ceiling']},hvac:{mode:'none'},setup:{}};
+ assert.deepEqual(roomDaytimeRoles(room),[]);
+ setRoomPurpose(room,'sleeping',true);
+ assert.deepEqual(roomDaytimeRoles(room),['hvac','fans']);
+ setRoomDaytime(room,'hvac',true);
+ setRoomDaytime(room,'fans',true);
+ assert.deepEqual(room.setup.daytime_defaults,{hvac:true,fans:true});
+ assert.equal(room.hvac.mode,'none');
+ setRoomRole(room,'fans','desk',false);
+ assert.equal(room.setup.daytime_defaults.fans,true);
+ setRoomRole(room,'hvac','ac',false);
+ assert.deepEqual(room.setup.daytime_defaults,{fans:true});
+ setRoomRole(room,'fans','ceiling',false);
+ assert.equal(room.setup.daytime_defaults,undefined);
+ setClimateSource(room,'shared');
+ assert.deepEqual(roomDaytimeRoles(room),['hvac']);
+ setRoomDaytime(room,'hvac',true);
+ setLinkedClimateMode(room,'none');
+ assert.deepEqual(roomDaytimeRoles(room),[]);
+ assert.equal(room.setup.daytime_defaults,undefined);
+ setLinkedClimateMode(room,'preserve');
+ setRoomDaytime(room,'hvac',true);
+ setClimateSource(room,'');
+ assert.equal(room.setup.daytime_defaults,undefined);
+ setRoomRole(room,'fans','desk',true);
+ setRoomDaytime(room,'fans',true);
+ room.setup.sleep_fan_defaults={desk:'on'};
+ setRoomPurpose(room,'sleeping',false);
+ assert.deepEqual(room.setup,{});
+ assert.deepEqual(room.purposes,['recreation']);
+});
+
+test('daytime choices work without sleep, preserve availability and copy or reset independently',async()=>{
+ const {daytimeChoices,setDaytimeChoice,replaceDaytimeChoices}=await import('../src/shabbat_flow/web/period-model.mjs');
+ const original=structuredClone(period);
+ original.plan.room_uses=[];
+ assert.deepEqual(daytimeChoices(original,'day_1','room_a'),[]);
+ assert.throws(()=>setDaytimeChoice(original,'day_1','room_a','hvac','all'),/invalid_mapping/);
+ original.config.daytime_defaults={room_a:{hvac:true,fans:false},room_b:{fans:false}};
+ assert.deepEqual(daytimeChoices(original,'day_1','room_a'),[
+  {role:'hvac',choice:'inherit',inherited:true,enabled:true},
+  {role:'fans',choice:'inherit',inherited:false,enabled:false}]);
+ let b=setDaytimeChoice(original,'day_1','room_a','hvac','usual');
+ b=setDaytimeChoice(b,'day_1','room_a','fans','all');
+ b=setDaytimeChoice(b,'day_2','room_b','fans','all');
+ assert.equal(original.plan.daytime_overrides,undefined);
+ assert.deepEqual(b.config,original.config);
+ assert.deepEqual(b.plan.availability,original.plan.availability);
+ assert.deepEqual(b.plan.room_uses,[]);
+ assert.equal(b.plan.naps,undefined);
+ assert.throws(()=>setDaytimeChoice(b,'day_1','room_b','hvac','all'),/invalid_mapping/);
+ assert.throws(()=>setDaytimeChoice(b,'day_4','room_b','fans','all'),/invalid_mapping/);
+ const prior=b;
+ b=copyPreviousDay(parsePeriodDraft(JSON.stringify(b)),'day_2');
+ const day={room_a:{hvac:false,fans:true}};
+ assert.deepEqual(b.plan.daytime_overrides,{day_1:day,day_2:day});
+ assert.deepEqual(prior.plan.daytime_overrides.day_2,{room_b:{fans:true}});
+ b=setDaytimeChoice(b,'day_2','room_a','hvac','inherit');
+ assert.deepEqual(b.plan.daytime_overrides,{day_1:day,day_2:{room_a:{fans:true}}});
+ b=setDaytimeChoice(b,'day_2','room_a','fans','inherit');
+ assert.deepEqual(b.plan.daytime_overrides,{day_1:day});
+ replaceDaytimeChoices(b.plan,'day_1');
+ assert.equal(b.plan.daytime_overrides,undefined);
+ b=setDaytimeChoice(b,'day_2','room_a','fans','all');
+ assert.equal(copyPreviousDay(b,'day_2').plan.daytime_overrides,undefined);
+});
+
+test('daytime review shows only home intervals and flags excluded A/C in English and Hebrew',async()=>{
+ const {daytimeSummary,setDaytimeChoice}=await import('../src/shabbat_flow/web/period-model.mjs');
+ const house=JSON.parse(fs.readFileSync(new URL('../src/shabbat_flow/web/household-i18n.json',import.meta.url)));
+ const b=structuredClone(period),segment=b.plan.snapshot.segments[0];
+ b.config.daytime_defaults={room_a:{hvac:true,fans:false}};
+ b.config.loads.room_a_hvac.climate_rooms=['room_b','room_a'];
+ b.plan.availability=[
+  {state:'home',start:segment.start,end:'2027-01-08T08:00:00+02:00'},
+  {state:'away',start:'2027-01-08T08:00:00+02:00',end:'2027-01-08T12:00:00+02:00'},
+  {state:'home',start:'2027-01-08T12:00:00+02:00',end:b.plan.snapshot.end}];
+ for(const lang of ['en','he']){
+  const t=k=>translate(extra,lang,k);
+  const summary=bundle=>daytimeSummary(bundle,segment,lang,t,ms=>(ms-Date.parse(segment.sunrise))/3600000);
+  const requested=summary(b);
+  assert.equal(requested[0],t('bedroom_daytime')+' · 0 — 2, 6 — 11');
+  assert.ok(requested[1].includes(b.config.rooms.room_a[lang]));
+  assert.ok(requested[1].includes(t('bedroom_daytime_hvac')+' — '+t('bedroom_daytime_all')));
+  assert.ok(requested[1].includes(t('bedroom_daytime_fans')+' — '+t('bedroom_daytime_usual')));
+  assert.ok(!requested[1].includes(t('bedroom_daytime_no_ac')));
+  for(const role of ['hvac','fans'])for(const suffix of ['','_help'])assert.ok(house[lang]['bedroom_daytime_'+role+suffix]);
+  const disabled=setWeeklyClimate(b,'room_a_hvac','unchanged');
+  assert.ok(summary(disabled)[1].includes(t('bedroom_daytime_no_ac')));
+  const activityOnly=structuredClone(b);
+  activityOnly.plan.flex={overrides:[{load:'room_a_hvac',mode:'replace'}]};
+  assert.ok(summary(activityOnly)[1].includes(t('bedroom_daytime_no_ac')));
+  const away=setDayHome(b,segment.id,'away'),edited=setDaytimeChoice(away,segment.id,'room_a','fans','all');
+  assert.deepEqual(edited.plan.availability,away.plan.availability);
+  assert.equal(summary(edited)[0],t('bedroom_daytime_no_home'));
+ }
+});
+
+test('bedroom power shortcut selects a shared unit for the whole plan and restores custom thresholds',async()=>{
+ const {roomPowerControls}=await import('../src/shabbat_flow/web/weekly-climate.mjs');
+ const physical='room_a_hvac',policy={...thermalDefaults(),start_delta:1.8,minimum_off:36};
+ for(const locale of ['en','he']){
+  let b=setWeeklyClimate(period,physical,'temperature',policy);
+  b.config.loads[physical].climate_rooms=['room_a','room_b'];
+  b.config.daytime_defaults={room_a:{hvac:true}};
+  const before=structuredClone(b),node=(tag,text)=>Object.assign(new UXElement(tag),{textContent:text});
+  const controls=room=>roomPowerControls({room,zones:weeklyClimateZones(b),lang:()=>locale,node,getBundle:()=>b,onChange:next=>b=next});
+  const select=room=>uxAll(controls(room)[0]).find(x=>x.tag==='select');
+  assert.equal(select('room_b').value,'temperature');
+  assert.ok(uxAll(controls('room_a')[0]).some(x=>x.textContent?.includes(weeklyClimateWords[locale].shared)));
+  const first=select('room_a');first.value='scheduled';first.onchange();
+  b=parsePeriodDraft(JSON.stringify(b));
+  assert.equal(select('room_b').value,'scheduled');
+  assert.equal(b.config.loads[physical].thermal,undefined);
+  assert.deepEqual(b.config.loads[physical].thermal_preset,policy);
+  assert.deepEqual(b.plan,before.plan);
+  assert.deepEqual(b.config.loads.room_b_hvac,before.config.loads.room_b_hvac);
+  const second=select('room_b');second.value='temperature';second.onchange();
+  assert.deepEqual(b,before);
+ }
 });

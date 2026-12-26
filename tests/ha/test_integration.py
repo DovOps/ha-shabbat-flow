@@ -1384,3 +1384,37 @@ async def test_persistent_room_fans_snapshot_and_validation(host):
     saved={**upgraded,'bindings':validate_settings(rooms,inv)}
     reg.async_update_entity(fan.entity_id,area_id=bath.id)
     assert any(i['code']=='binding_changed' for i in issues(saved,inventory(hass)))
+
+
+@pytest.mark.asyncio
+async def test_sleep_fan_defaults_survive_household_reload_and_are_frozen_per_plan(host):
+    hass, entry = host
+    bed, _, light, switch = fixtures(hass)
+    registry = er.async_get(hass)
+    fan = registry.async_get_or_create('fan', 'test', 'default-fan', suggested_object_id='sleep_default')
+    fan = registry.async_update_entity(fan.entity_id, area_id=bed.id)
+    hass.states.async_set(fan.entity_id, 'off')
+    r = wizard_room(room(['sleeping'], [light.id]))
+    r['roles']['fans'] = [fan.id, switch.id]
+    rooms = {bed.id: r}
+    inv = inventory(hass)
+    snapshot = json.loads((ROOT/'examples/period-preview.json').read_text())['plan']['snapshot']
+    initial = workspace({**empty_settings(), 'rooms': rooms, 'bindings': validate_settings(rooms, inv)}, inv, snapshot)
+    fid, sid = (internal_id('load_', k) for k in (fan.id, switch.id))
+    for invalid in ({light.id: 'on'}, {fan.id: 'inherit'}, {fan.id: True}, [fan.id]):
+        r['setup']['sleep_fan_defaults'] = invalid
+        with pytest.raises(ValueError): validate_settings(rooms, inv)
+    r['setup']['sleep_fan_defaults'] = {fan.id: 'on', switch.id: 'off'}
+    response = await HouseholdView(hass).post(Request(json.dumps({
+        'revision': 0, 'inventory_revision': inv['revision'], 'rooms': rooms}).encode()))
+    assert response.status == 200
+    await async_unload_entry(hass, entry)
+    hass.data[DOMAIN].pop('household')
+    await async_setup_entry(hass, entry)
+    saved = hass.data[DOMAIN]['household']
+    assert saved['rooms'][bed.id]['setup']['sleep_fan_defaults'] == {fan.id: 'on', switch.id: 'off'}
+    fresh = workspace(saved, inventory(hass), snapshot)
+    assert fresh['config']['loads'][fid]['sleep_fan_default'] == 'on'
+    assert fresh['config']['loads'][sid]['sleep_fan_default'] == 'off'
+    assert 'sleep_fan_default' not in initial['config']['loads'][fid]
+    assert not fresh['plan']['room_uses']

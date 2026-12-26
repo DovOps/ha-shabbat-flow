@@ -317,3 +317,13 @@ Feature 039 extension ON-FR-006–009 / ON-NFR-002: Apache-2.0 distribution noti
 
 ## Published 0.40.0 and installation qualification — 2026-12-13
 Feature 039 is published at v0.40.0. Core/web, all three HA compatibility jobs, hassfest and HACS pass. Fresh installation of the public release passes on isolated Linux HA 2026.12.2: 123 files match the public checksum/package, config flow loads, authenticated APIs/static assets work, and duplicate setup is rejected. README release links are evergreen and the EN/HE brochure reflects published metadata. See [verification](../specs/039-onboarding-releases/verification.md). Live HA deployment remains explicitly held; no existing household setup or saved schedule was changed. Catalog listing and physical delivery/phone acceptance remain separate.
+
+## Bedroom comfort and lighting transitions · 2026-12-26
+
+[Sleep and nap fans](../specs/017-room-fan-bindings/verification.md), [climate defaults](../specs/043-climate-defaults/verification.md) and [daytime choices, scheduled power and confirmed lighting transitions](../specs/045-daytime-and-lighting/verification.md) are implemented, tested and deployed in a private development build. Stored settings, fresh previews and readiness checks passed after restart. Physical acceptance and public release remain open.
+
+## Shabbat overnight room defaults · 2026-12-26
+
+[OD-FR-001–003 and OD-NFR-001](../specs/046-shabbat-overnight-default/spec.md) are implemented, tested and deployed privately. A setting save, fresh dated selection and lighting preview passed [verification](../specs/046-shabbat-overnight-default/verification.md). Physical acceptance remains open.
+
+The [source checks](../specs/045-daytime-and-lighting/verification.md#scoped-source-checks) cover these four changes separately. A later fix for saving consecutive room edits in the same form passed local regression checks.

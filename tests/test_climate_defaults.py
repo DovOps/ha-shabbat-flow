@@ -8,10 +8,20 @@ from shabbat_flow.schedule import validate_configuration
 from shabbat_flow.compiler import PlanError
 
 class ClimateDefaultsTests(unittest.TestCase):
+    def test_new_and_saved_temperature_policy_thresholds(self):
+        policy=validate_thermal(DEFAULT_THERMAL)
+        self.assertEqual(policy,dict(direction='cool',start_delta=1.5,stop_delta=0.5,unit='C',
+                                     minimum_on=60,minimum_off=30,target_source='live'))
+        self.assertEqual(desired_mode(policy,'off',24.5,23,'C'),'off')
+        self.assertEqual(desired_mode(policy,'off',24.6,23,'C'),'cool')
+        self.assertEqual(desired_mode(policy,'cool',23.5,23,'C'),'off')
+        saved=validate_thermal({**policy,'minimum_on':5,'minimum_off':5,'start_delta':2})
+        self.assertEqual(desired_mode(saved,'off',24.6,23,'C'),'off')
+
     def test_heating_only_thresholds_units_and_no_cooling(self):
         p={**DEFAULT_THERMAL,'direction':'heat'}
         validate_thermal(p)
-        for current,temp,wanted in [('off',20,'off'),('off',19.9,'heat'),('heat',21,'heat'),('heat',21.5,'off'),('off',28,'off'),('cool',28,'off')]:
+        for current,temp,wanted in [('off',20.5,'off'),('off',20.4,'heat'),('heat',21,'heat'),('heat',21.5,'off'),('off',28,'off'),('cool',28,'off')]:
             self.assertEqual(desired_mode(p,current,temp,22,'C'),wanted)
         self.assertEqual(desired_mode(p,'off',65,72,'F'),'heat')
         self.assertEqual(desired_mode(p,'heat',72,72,'F'),'off')

@@ -1,4 +1,5 @@
 import {localeMetadata} from './model.mjs';
+import {DEFAULT_HVAC_LEAD_MINUTES} from './climate-ui.mjs';
 export const PERIOD_DRAFT_KEY='shabbat-flow-draft-v2';
 export function parsePeriodDraft(raw){
   if(!raw)throw new Error('no_draft');
@@ -8,9 +9,107 @@ export function parsePeriodDraft(raw){
      !localeMetadata[value.plan.language])throw new Error('bad_draft');
   return normalizeAwayMeals({config:value.config,plan:value.plan}); // Discard exported preview; full validation uses the same server compiler before replacement.
 }
+export function sleepFans(config,use,nap=false){
+  if(nap){
+    const profile=config.profiles[use.profile];
+    if(profile?.purpose!=='sleeping'||profile.room!==use.room)return [];
+  }else if(use.purpose!=='sleeping'||use.control!=='planner')return [];
+  return Object.entries(config.loads).filter(([,d])=>d.display?.role==='fan'&&d.display.room===use.room&&
+    d.kind==='binary'&&d.owner==='planner');
+}
+export function sleepFanDefault(config,fan,nap=false){
+  return nap&&!config.nap_sleep_fans?'none':fan.sleep_fan_default??'none';
+}
+export function sleepFanChoice(use,id){
+  return use.sleep_fan_overrides?.[id]??(use.sleep_fans?.includes(id)?'on':'inherit');
+}
+export function setSleepFan(use,id,choice){
+  // Convert earlier checked-list drafts only when someone edits a fan.
+  const overrides=use.sleep_fan_overrides??Object.fromEntries((use.sleep_fans??[]).map(k=>[k,'on']));
+  delete use.sleep_fans;
+  if(choice==='inherit')delete overrides[id];
+  else overrides[id]=choice;
+  if(Object.keys(overrides).length)use.sleep_fan_overrides=overrides;
+  else delete use.sleep_fan_overrides;
+}
+export function sleepFanSummary(config,use,lang,t,nap=false){
+  return sleepFans(config,use,nap).map(([id,fan])=>{
+    const choice=sleepFanChoice(use,id),mode=choice==='inherit'?sleepFanDefault(config,fan,nap):choice;
+    return fan.label[lang]+' · '+t('sleep_fan_'+mode);
+  });
+}
 export function availableProfiles(config,room,purpose){
   return Object.entries(config.profiles).filter(([,p])=>p.room===room&&p.purpose===purpose);
 }
+
+// The frozen room map supplies both the supported roles and their defaults.
+export function daytimeChoices(bundle,segmentId,room){
+  const base=bundle.config.daytime_defaults?.[room];
+  const overrides=bundle.plan.daytime_overrides?.[segmentId]?.[room];
+  return ['hvac','fans'].filter(role=>typeof base?.[role]==='boolean').map(role=>{
+    const selected=overrides?.[role];
+    return {role,inherited:base[role],enabled:selected??base[role],
+      choice:selected===undefined?'inherit':selected?'all':'usual'};
+  });
+}
+
+export function replaceDaytimeChoices(plan,segmentId,day){
+  const overrides={...plan.daytime_overrides};
+  if(day&&Object.keys(day).length)overrides[segmentId]=structuredClone(day);
+  else delete overrides[segmentId];
+  if(Object.keys(overrides).length)plan.daytime_overrides=overrides;
+  else delete plan.daytime_overrides;
+}
+
+export function setDaytimeChoice(bundle,segmentId,room,role,choice){
+  if(!bundle.plan.snapshot.segments.some(s=>s.id===segmentId)||
+     !daytimeChoices(bundle,segmentId,room).some(c=>c.role===role)||
+     !['inherit','all','usual'].includes(choice))throw Error('invalid_mapping');
+  const next=structuredClone(bundle);
+  const day=next.plan.daytime_overrides?.[segmentId]??{};
+  const selected={...day[room]};
+  if(choice==='inherit')delete selected[role];
+  else selected[role]=choice==='all';
+  if(Object.keys(selected).length)day[room]=selected;
+  else delete day[room];
+  replaceDaytimeChoices(next.plan,segmentId,day);
+  return next;
+}
+
+export function daytimeAcExcluded({config,plan},room){
+  return !Object.entries(config.loads).some(([id,d])=>
+    ['hvac','hvac_power'].includes(d.kind)&&!d.climate_disabled&&
+    (d.climate_rooms??[d.display?.room]).includes(room)&&
+    !plan.flex?.overrides?.some(o=>o.load===id&&['replace','unchanged'].includes(o.mode)));
+}
+
+// Show the requested scope separately from the actual compiled commands.
+export function daytimeSummary(bundle,segment,lang,t,format,showAll=false){
+  const lines=[];
+  let active=false;
+  for(const [room,label] of Object.entries(bundle.config.rooms)){
+    const choices=daytimeChoices(bundle,segment.id,room);
+    if(!choices.length||(!showAll&&!choices.some(c=>c.enabled||c.choice!=='inherit')))continue;
+    const parts=[label[lang]];
+    for(const {role,enabled} of choices){
+      active||=enabled;
+      parts.push(t('bedroom_daytime_'+role)+' — '+t(enabled?'bedroom_daytime_all':'bedroom_daytime_usual'));
+      if(role==='hvac'&&enabled&&daytimeAcExcluded(bundle,room))parts.push(t('bedroom_daytime_no_ac'));
+    }
+    lines.push(parts.join(' · '));
+  }
+  if(active){
+    const times=[];
+    for(const window of bundle.plan.availability){
+      const start=Math.max(Date.parse(window.start),Date.parse(segment.sunrise));
+      const end=Math.min(Date.parse(window.end),Date.parse(segment.end));
+      if(window.state==='home'&&start<end)times.push(format(start)+' — '+format(end));
+    }
+    lines.unshift(times.length?t('bedroom_daytime')+' · '+times.join(', '):t('bedroom_daytime_no_home'));
+  }
+  return lines;
+}
+
 export function nextId(prefix,items){
   let i=1;const used=new Set(items.map(v=>v.id));while(used.has(`${prefix}_${i}`))i++;
   return `${prefix}_${i}`;
@@ -88,7 +187,10 @@ export function setRoomChoice(bundle,segmentId,room,purpose,profileId){
     window=Object.fromEntries(['start','end'].map(k=>[k,resolveWindowTime(profile.window[k],segment,plan.snapshot.timezone)]));
   }
   plan.room_uses.push({id:existing?.id??nextId('use',plan.room_uses),room,purpose,segment:segmentId,
-    control:profileId==='existing'?'existing':'planner',profile:profileId==='existing'?null:profileId,...window,...(existing?.hvac_end&&profileId!=='existing'?{hvac_end:existing.hvac_end}:{})});
+    control:profileId==='existing'?'existing':'planner',profile:profileId==='existing'?null:profileId,...window,
+    ...(existing?.sleep_fan_overrides&&profileId!=='existing'?{sleep_fan_overrides:existing.sleep_fan_overrides}:{}),
+    ...(existing?.sleep_fans&&profileId!=='existing'?{sleep_fans:existing.sleep_fans}:{}),
+    ...(existing?.hvac_end&&profileId!=='existing'?{hvac_end:existing.hvac_end}:{})});
   return markDayHomeFromUse(next,segmentId);
 }
 function wallDate(iso,zone){const p=zonedParts(iso,zone);return Date.UTC(+p.year,+p.month-1,+p.day);}
@@ -115,6 +217,7 @@ export function copyPreviousDay(bundle,targetId){
   if(index<=0)throw new Error('invalid_mapping');
   const source=plan.snapshot.segments[index-1],target=plan.snapshot.segments[index],zone=plan.snapshot.timezone;
   const state=dayHomeState(plan,source);if(state==='custom')throw new Error('copy_custom');
+  replaceDaytimeChoices(plan,targetId,plan.daytime_overrides?.[source.id]);
   const days=(wallDate(target.start,zone)-wallDate(source.start,zone))/86400000;
   for(const field of ['room_uses','meals',...('naps' in plan?['naps']:[])]){
     const sourceItems=plan[field].filter(v=>v.segment===source.id);
@@ -122,6 +225,8 @@ export function copyPreviousDay(bundle,targetId){
     for(const item of sourceItems){
       const copy={...item,id:nextId(field==='meals'?'meal':field==='naps'?'nap':'use',plan[field]),segment:targetId,
         start:shiftWallDays(item.start,days,zone),end:shiftWallDays(item.end,days,zone)};
+      if(item.sleep_fan_overrides)copy.sleep_fan_overrides={...item.sleep_fan_overrides};
+      if(item.sleep_fans)copy.sleep_fans=[...item.sleep_fans];
       if(item.hvac_end)copy.hvac_end=shiftWallDays(item.hvac_end,days,zone);
       if(copy.kind==='afternoon'&&target.kind!=='shabbat')continue;
       if(new Date(copy.start)<new Date(plan.snapshot.preparation_start)||new Date(copy.end)>new Date(plan.snapshot.end))throw new Error('copy_bounds');
@@ -149,7 +254,7 @@ export function actionBadge(event){
   return {key,className:'state '+(tracked?'tracked':semantic),preserve:a.type==='hvac_power',tracked};
 }
 
-export function restDefaults(profile){return profile?.rest_defaults??{nap_after_sunrise:480,nap_duration:120,lead_minutes:60,late_wake_after_sunrise:240};}
+export function restDefaults(profile){return profile?.rest_defaults??{nap_after_sunrise:480,nap_duration:120,lead_minutes:DEFAULT_HVAC_LEAD_MINUTES,late_wake_after_sunrise:240};}
 export function restClockTime(segment,clock,zone){
  const date=localDateTimeValue(segment.sunrise,zone).slice(0,10);const values=localDateTimeCandidates(date+'T'+clock,zone);
  if(values.length!==1)throw new Error('invalid_time');return values[0];

@@ -12,6 +12,26 @@ class FlexibleTests(unittest.TestCase):
   f={'version':1,'windows':[],'meals':[],'overrides':[],'feedback':[]};self.b['plan']['flex']=f;return f
  def window(self):
   return {'id':'test','room':'room_a','segment':'day_1','category':'playtime','start':'2027-01-08T14:00:00+02:00','end':'2027-01-08T16:00:00+02:00','targets':['room_a_light'],'hvac':[],'policy':'none','comfort':self.p,'release':'off','home_only':True,'sleep_conflict':'review','initial_state':'review','resume':'unknown'}
+ def test_sleep_fan_rejects_ambiguous_activity_and_overrides(self):
+  self.b['config']['loads']['fan']={'physical_id':'fan','label':{'en':'Fan','he':'מאוורר'},
+   'owner':'planner','kind':'binary','capabilities':{},'display':{'room':'room_a','role':'fan','area_type':'room'}}
+  self.b['plan']['room_uses'][0]['sleep_fans']=['fan']
+  f=self.flex()
+  self.assertTrue(compile_schedule(**self.b)['complete'])
+  for mode in ('unchanged','replace'):
+   f['overrides']=[{'load':'fan','mode':mode}]
+   with self.assertRaisesRegex(PlanError,'sleep_fan_conflict'):compile_schedule(**self.b)
+  use=self.b['plan']['room_uses'][0]
+  del use['sleep_fans']
+  self.b['config']['loads']['fan']['sleep_fan_default']='off'
+  with self.assertRaisesRegex(PlanError,'sleep_fan_conflict'):compile_schedule(**self.b)
+  self.b['plan']['room_uses']=[use]
+  use['sleep_fan_overrides']={'fan':'none'}
+  self.assertTrue(compile_schedule(**self.b)['complete'])
+  del use['sleep_fan_overrides']
+  f['overrides']=[]
+  f['windows']=[{**self.window(),'category':'fan','targets':['fan']}]
+  with self.assertRaisesRegex(PlanError,'sleep_fan_conflict'):compile_schedule(**self.b)
  def test_gate_strict_direction_units_hysteresis(self):
   self.assertEqual(gate(self.p,23,'C',1000)['intent'],'off')
   on=gate(self.p,24,'C',1000);self.assertEqual(on['intent'],'on')

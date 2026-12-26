@@ -9,6 +9,7 @@ import re
 from .compiler import PlanError, identifier, keys, labels, parse_instant, references, require
 from .planning import bounded_list, choice, validate_calendar, validate_room_uses
 from .climate_policy import validate_thermal
+from . import daytime
 
 MAX_EXPANDED = 10000
 
@@ -80,8 +81,10 @@ def validate_rest_defaults(value):
 def validate_configuration(config):
     from .climate_policy import validate_climate_defaults
     validate_climate_defaults(config.get('climate_defaults'))
-    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms','climate_defaults','nap_nightlights'}))
+    keys(config, {'schema_version', 'rooms', 'loads', 'groups', 'profiles'} | (set(config) & {'post_shutoff','climate_platforms','climate_defaults','nap_nightlights','nap_sleep_fans','daytime_defaults','lighting_handoff'}))
+    if 'lighting_handoff' in config: require(type(config['lighting_handoff']) is bool)
     if 'nap_nightlights' in config: require(type(config['nap_nightlights']) is bool)
+    if 'nap_sleep_fans' in config: require(type(config['nap_sleep_fans']) is bool)
     if 'post_shutoff' in config: require(type(config['post_shutoff']) is bool)
     require(type(config['schema_version']) is int and config['schema_version'] == 2)
     for field in ('rooms', 'loads', 'groups', 'profiles'):
@@ -91,7 +94,7 @@ def validate_configuration(config):
         labels(label)
     physical = {}
     for load in config['loads'].values():
-        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()) | (set(load) & {'climate_disabled','climate_rooms','lighting_disabled'}))
+        keys(load, {'label', 'physical_id', 'owner', 'kind', 'capabilities'} | ({'display'} if 'display' in load else set()) | ({'thermal'} if 'thermal' in load else set()) | (set(load) & {'climate_disabled','climate_rooms','lighting_disabled','sleep_fan_default','thermal_preset'}))
         if 'lighting_disabled' in load:
             require(type(load['lighting_disabled']) is bool and load['kind'] == 'binary' and load.get('display', {}).get('role') in ('main_lights', 'night_lights'), 'invalid_mapping')
         if 'climate_disabled' in load:
@@ -99,6 +102,9 @@ def validate_configuration(config):
         if 'climate_rooms' in load:
             require(load['kind'] in ('hvac','hvac_power'), 'climate_policy_invalid')
             references(load['climate_rooms'], config['rooms'])
+        if 'thermal_preset' in load:
+            require(load['kind'] == 'hvac_power' and 'thermal' not in load, 'climate_policy_invalid')
+            validate_thermal(load['thermal_preset'])
         if 'thermal' in load:
             require(load['kind'] == 'hvac_power', 'climate_policy_invalid')
             validate_thermal(load['thermal'])
@@ -108,6 +114,10 @@ def validate_configuration(config):
             require(display['room'] in config['rooms'], 'invalid_mapping')
             choice(display['area_type'], ('room', 'common', 'bathroom', 'hallway', 'legacy'))
             choice(display['role'], ('main_lights', 'night_lights', 'hvac', 'fan', 'appliance'))
+        if 'sleep_fan_default' in load:
+            require(load['sleep_fan_default'] in ('on', 'off') and load['kind'] == 'binary'
+                    and load['owner'] == 'planner' and load.get('display', {}).get('role') == 'fan',
+                    'invalid_mapping')
         labels(load['label'])
         identifier(load['physical_id'])
         identifier(load['owner'])
@@ -129,6 +139,7 @@ def validate_configuration(config):
             require(len(caps['fan_modes']) == len(set(caps['fan_modes'])))
         identity = {key: load[key] for key in ('owner', 'kind', 'capabilities')}
         identity['thermal'] = load.get('thermal')
+        identity['thermal_preset'] = load.get('thermal_preset')
         if 'climate_disabled' in load: identity['climate_disabled'] = load['climate_disabled']
         prior = physical.setdefault(load['physical_id'], identity)
         require(prior == identity, 'invalid_mapping')
@@ -187,12 +198,54 @@ def validate_configuration(config):
         require(type(profile['room']) is str and profile['room'] in config['rooms'], 'invalid_mapping')
         choice(profile['purpose'], ('sleeping', 'recreation', 'other'))
         references(profile['groups'], config['groups'])
+    daytime.validate_defaults(config)
+
+
+def sleep_fan_modes(config, use, *, nap=False):
+    """Resolve only the dated snapshot. Legacy checked lists are explicit On choices."""
+    require(type(use) is dict)
+    managed = nap or (use.get('purpose') == 'sleeping' and use.get('control') == 'planner')
+    if not managed:
+        require('sleep_fans' not in use and 'sleep_fan_overrides' not in use, 'invalid_mapping')
+        return {}
+    loads = config['loads']
+    fans = {k: d for k, d in loads.items() if d.get('display', {}).get('role') == 'fan'
+            and d['display']['room'] == use.get('room') and d['kind'] == 'binary' and d['owner'] == 'planner'}
+    if 'sleep_fans' in use:
+        require('sleep_fan_overrides' not in use, 'invalid_mapping')
+        references(use['sleep_fans'], fans)
+        overrides = dict.fromkeys(use['sleep_fans'], 'on')
+    else:
+        overrides = use.get('sleep_fan_overrides', {})
+        require(type(overrides) is dict and len(overrides) <= 100, 'invalid_mapping')
+        require(all(k in fans and v in ('on', 'off', 'none') for k, v in overrides.items()), 'invalid_mapping')
+    # Preserve old snapshots where naps had no fan commands. Explicit nap
+    # overrides still work if someone edits such a draft.
+    inherit = not nap or config.get('nap_sleep_fans', False)
+    modes = {}
+    for lid, fan in fans.items():
+        mode = overrides.get(lid, fan.get('sleep_fan_default', 'none') if inherit else 'none')
+        if mode != 'none':
+            require(sum(d['physical_id'] == fan['physical_id'] for d in loads.values()) == 1, 'invalid_mapping')
+            modes[lid] = mode
+    return modes
 
 
 def interval(item, calendar):
     start, end = (parse_instant(item[k], calendar['zone']) for k in ('start', 'end'))
     require(calendar['preparation_start'] <= start < end <= calendar['end'], 'invalid_sequence')
     return start, end
+
+
+def lighting_roles(config):
+    """Resolve only unambiguous, explicitly assigned lighting roles."""
+    roles = defaultdict(set)
+    if config.get('lighting_handoff'):
+        for load in config['loads'].values():
+            display = load.get('display', {})
+            roles[load['physical_id']].add((display.get('room'), display.get('role')))
+    return {physical: next(iter(pairs)) for physical, pairs in roles.items()
+            if len(pairs) == 1 and next(iter(pairs))[1] in ('main_lights', 'night_lights')}
 
 
 def compile_schedule(config, plan):
@@ -202,12 +255,17 @@ def compile_schedule(config, plan):
     if 'flex' in plan:
         from .flexible import expand
         expanded_config, expanded_plan, metadata = expand(config, plan)
-        result = compile_schedule(expanded_config, expanded_plan)
+        excluded = {config['loads'][o['load']]['physical_id'] for o in plan['flex']['overrides']}
+        result = _compile(expanded_config, expanded_plan, excluded)
         result['flex'] = metadata
         result['digest'] = digest({'base': result['digest'], 'flex': metadata['extension_digest']})
         return result
+    return _compile(config, plan, set())
+
+
+def _compile(config, plan, excluded):
     validate_configuration(config)
-    keys(plan, {'schema_version', 'language', 'snapshot', 'availability', 'room_uses', 'meals', 'groups'} | ({'naps'} if 'naps' in plan else set()) | ({'temporary_usage'} if 'temporary_usage' in plan else set()))
+    keys(plan, {'schema_version', 'language', 'snapshot', 'availability', 'room_uses', 'meals', 'groups'} | ({'naps'} if 'naps' in plan else set()) | (set(plan) & {'temporary_usage', 'daytime_overrides'}))
     require(type(plan['schema_version']) is int and plan['schema_version'] == 2)
     choice(plan['language'], ('en', 'he'))
     calendar = validate_calendar(plan['snapshot'])
@@ -260,16 +318,16 @@ def compile_schedule(config, plan):
         return start, end
 
     bounded_list(plan['room_uses'], 300)
-    uses = []
+    uses, sleep_fans = [], []
     for use in plan['room_uses']:
-        keys(use, {'id', 'room', 'purpose', 'control', 'profile', 'start', 'end', 'segment'} | ({'hvac_end'} if 'hvac_end' in use else set()))
+        keys(use, {'id', 'room', 'purpose', 'control', 'profile', 'start', 'end', 'segment'} | (set(use) & {'hvac_end', 'sleep_fans', 'sleep_fan_overrides'}))
         if 'hvac_end' in use:
             require(use['purpose'] == 'sleeping' and use['control'] == 'planner', 'invalid_mapping')
             wake = parse_instant(use['hvac_end'], calendar['zone'])
             require(use['segment'] in calendar['segments'], 'invalid_mapping')
             require(parse_instant(use['start'], calendar['zone']) < wake <= calendar['segments'][use['segment']]['end'], 'invalid_sequence')
             at_home(parse_instant(use['start'], calendar['zone']), max(wake, parse_instant(use['end'], calendar['zone'])))
-        uses.append({k: v for k, v in use.items() if k not in ('segment','hvac_end')})
+        uses.append({k: v for k, v in use.items() if k not in ('segment','hvac_end','sleep_fans','sleep_fan_overrides')})
     room_result = validate_room_uses(plan['snapshot'], uses, list(config['rooms']),
                                      {k: v['purpose'] for k, v in config['profiles'].items()})
     for conflict in room_result['overlap_conflicts']:
@@ -282,11 +340,14 @@ def compile_schedule(config, plan):
             groups = profile['groups']
         start, end = selection(use, groups, 'room_use')
         at_home(start, end)
+        for lid, mode in sleep_fan_modes(config, use).items():
+            sleep_fans.append((config['loads'][lid]['physical_id'], start, end, use['id'], use['segment'], mode, 'sleep_fan'))
     naps = plan.get('naps', [])
     bounded_list(naps, 100)
     nap_ids = set()
     for nap in naps:
-        keys(nap, {'id','room','profile','segment','start','end','lead_minutes','bathroom_targets'})
+        keys(nap, {'id','room','profile','segment','start','end','lead_minutes','bathroom_targets'}
+             | (set(nap) & {'sleep_fan_overrides'}))
         identifier(nap['id']); require(nap['id'] not in nap_ids, 'invalid_mapping'); nap_ids.add(nap['id'])
         identifier(nap['room']); identifier(nap['profile'])
         require(nap['room'] in config['rooms'] and nap['profile'] in config['profiles'], 'invalid_mapping')
@@ -303,6 +364,8 @@ def compile_schedule(config, plan):
         require(seg['sunrise'] <= a < b <= seg['end'], 'invalid_sequence')
         lead = max(calendar['preparation_start'], a-timedelta(minutes=nap['lead_minutes']))
         at_home(lead,b)
+        for lid, mode in sleep_fan_modes(config, nap, nap=True).items():
+            sleep_fans.append((config['loads'][lid]['physical_id'], a, b, nap['id'], nap['segment'], mode, 'nap'))
         for use in plan['room_uses']:
             if use['room'] == nap['room'] and use['control'] == 'existing' and parse_instant(use['start'],calendar['zone']) < b and lead < parse_instant(use['end'],calendar['zone']):
                 issues.append({'code':'room_overlap','room':nap['room'],'uses':sorted([nap['id'],use['id']])})
@@ -359,11 +422,12 @@ def compile_schedule(config, plan):
                 if a < b:
                     selections.append({'id': 'home_' + str(index), 'kind': 'group', 'segment': sid,
                                        'group': gid, 'use_start': a, 'use_end': b})
+    day_windows = daytime.windows(config, plan, calendar, availability, issues)
     # Canonicalize unordered input collections, preserving ordered calendar segments.
     clean_config = json.loads(canonical(config))
     for load in clean_config['loads'].values():
         del load['label']
-        if not plan.get('temporary_usage'): load.pop('display', None)
+        if not (plan.get('temporary_usage') or config.get('daytime_defaults') or config.get('lighting_handoff')): load.pop('display', None)
     for group in clean_config['groups'].values():
         del group['label']
         group['rules'].sort(key=lambda v: v['id'])
@@ -381,6 +445,8 @@ def compile_schedule(config, plan):
     if 'temporary_usage' in clean_plan:
         clean_plan['temporary_usage'].sort(key=lambda v: v['id'])
         for item in clean_plan['temporary_usage']: item['preserve_night'].sort()
+    for use in clean_plan['room_uses']:
+        if 'sleep_fans' in use: use['sleep_fans'].sort()
     for nap in clean_plan.get('naps', []): nap['bathroom_targets'].sort()
     for meal in clean_plan['meals']:
         meal['groups'].sort()
@@ -475,6 +541,23 @@ def compile_schedule(config, plan):
                     else:
                         demands[physical].append(demand)
 
+    # Explicit dated fan power shares the ordinary demand merger and end policy.
+    tracked_ids = {physical for physical, _ in tracked}
+    for physical, demand in daytime.demands(config, day_windows, sleep_fans, tracked_ids, excluded):
+        count += 1
+        require(count <= MAX_EXPANDED)
+        demands[physical].append(demand)
+    for physical, start, end, uid, segment, mode, kind in sleep_fans:
+        require(physical not in tracked_ids, 'sleep_fan_conflict')
+        count += 1
+        require(count <= MAX_EXPANDED)
+        # Off is a single bedtime command. It must never restore On at wake-up.
+        demands[physical].append({'start': start, 'end': end if mode == 'on' else None,
+            'action': {'type': 'state', 'state': mode}, 'repeat': mode == 'off',
+            'release': {'type': 'state', 'state': 'off'} if mode == 'on' else None,
+            'reason': {'kind': kind, 'id': uid, 'segment': segment,
+                       'group': ('nap_fan_' if kind == 'nap' else 'sleep_fan_') + uid, 'rule': 'power'}})
+
     def event(physical, when, action, reasons, intent):
         reasons = sorted({canonical(v): v for v in reasons}.values(), key=canonical)
         utc = when.isoformat().replace('+00:00', 'Z')
@@ -518,5 +601,12 @@ def compile_schedule(config, plan):
         result['events'].append(event(physical, item['start'], item['action'], [item['reason']], 'track_only'))
         if item['end'] is not None and (item['end'] != calendar['end'] or config.get('post_shutoff', True)):
             result['events'].append(event(physical, item['end'], item['release'], [item['reason']], 'track_only'))
-    result['events'] = sorted({v['id']: v for v in result['events']}.values(), key=lambda v: (v['utc'], v['physical_id'], v['id']))
+    lights = lighting_roles(config)
+    def event_order(event):
+        physical = event['physical_id']
+        phase = 0
+        if physical in lights and event['intent'] == 'set_state':
+            phase = -1 if event['action'].get('state') == 'on' else 1
+        return (event['utc'], phase, physical, event['id'])
+    result['events'] = sorted({v['id']: v for v in result['events']}.values(), key=event_order)
     return result

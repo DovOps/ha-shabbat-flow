@@ -6,7 +6,7 @@ import {setupReplacement,replacementApi,replacementDraftKey,replacementWords} fr
 import {journeyWords} from './journey-words.mjs';
 import {draftState,uxWords} from './ux-state.mjs';
 import {renderCommonAreas} from './common-areas.mjs';
-import {renderWeeklyClimate,renderWeeklyClimateSummary} from './weekly-climate.mjs';
+import {renderWeeklyClimate,renderWeeklyClimateSummary,weeklyClimateZones,roomPowerControls} from './weekly-climate.mjs';
 import {thermalSummary,thermalAction} from './climate-ui.mjs';
 import {setupPlanStatus,planStatusWords,commandBarOpen} from './plan-status.mjs';
 import {setupRehearsal,rehearsalWords} from './rehearsal.mjs?v=supervised-rehearsal-1';
@@ -23,7 +23,8 @@ import {renderLightingMap} from './lighting-map.mjs';
 import {renderPrintReport} from './period-report.mjs';
 import {request as fetch} from './transport.mjs';
 import {translate,localeMetadata,localTime} from './model.mjs';
-import {markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
+import {daytimeChoices,daytimeAcExcluded,daytimeSummary,setDaytimeChoice,replaceDaytimeChoices} from './period-model.mjs';
+import {sleepFans,sleepFanDefault,sleepFanChoice,sleepFanSummary,setSleepFan,markDayHomeFromUse,setMealChoice,lateWakeTime,addNap,restDefaults,napBathroomTargets,afternoonActivity,zonedISO,actionBadge,PERIOD_DRAFT_KEY,parsePeriodDraft,availableProfiles,nextId,dayHomeState,setDayHome,setRoomChoice,copyPreviousDay,resolveWindowTime,localDateTimeValue,localDateTimeCandidates} from './period-model.mjs';
 const replaceId=new URLSearchParams(location.search).get('replace');
 const replacementMode=/^[a-f0-9]{32}$/.test(replaceId??'');
 const householdMode=replacementMode||new URLSearchParams(location.search).get('household')==='1';
@@ -90,15 +91,61 @@ function groupPicker(parent,item){
   }
   parent.append(details);
 }
+function daytimeControls(tile,segment,room,choices){
+  for(const {role,inherited,choice,enabled} of choices){
+    const inheritedLabel=t(inherited?'bedroom_daytime_default_all':'bedroom_daytime_default_usual');
+    const label=field('bedroom_daytime_'+role,choice,
+      value=>{bundle=setDaytimeChoice(bundle,segment.id,room,role,value);},
+      [['inherit',inheritedLabel],['all',t('bedroom_daytime_all')],['usual',t('bedroom_daytime_usual')]]);
+    const input=label.querySelector('select');
+    input.id='daytime-'+role+'-'+room;
+    input.addEventListener('change',()=>{render();$(input.id)?.focus({preventScroll:true});});
+    tile.append(label);
+    if(role==='hvac'&&enabled&&daytimeAcExcluded(bundle,room))tile.append(node('p',t('bedroom_daytime_no_ac'),'inline-issue'));
+  }
+}
+function fanControls(parent,use,nap=false){
+  const fans=sleepFans(bundle.config,use,nap);
+  if(!fans.length)return;
+  const box=node('div');
+  for(const [id,fan] of fans){
+    const inherited=t('sleep_fan_'+sleepFanDefault(bundle.config,fan,nap));
+    const source=t(nap&&!bundle.config.nap_sleep_fans?'nap_fan_legacy':'sleep_fan_inherit');
+    const label=node('label',undefined,'field'),input=node('select');
+    const options=[['inherit',source+' · '+inherited],
+      ...['on','off','none'].map(mode=>[mode,t('sleep_fan_'+mode)])];
+    for(const [value,name] of options){
+      const option=node('option',name);option.value=value;input.append(option);
+    }
+    input.value=sleepFanChoice(use,id);
+    input.dataset.sleepFan=(nap?'nap/':'')+use.id+'/'+id;
+    input.addEventListener('change',()=>{
+      setSleepFan(use,id,input.value);changed();render();
+      for(const el of document.querySelectorAll('[data-sleep-fan]')){
+        if(el.dataset.sleepFan===input.dataset.sleepFan&&el.offsetWidth)el.focus({preventScroll:true});
+      }
+    });
+    label.append(node('span',t(nap?'nap_fan':'sleep_fan')+' · '+fan.label[lang()]),input);
+    box.append(label);
+  }
+  box.append(node('p',t(nap?'nap_fan_help':'sleep_fan_help'),'hint'));parent.append(box);
+}
+function fanSummary(use,nap=false){
+  return sleepFanSummary(bundle.config,use,lang(),t,nap).map(line=>' · '+line).join('');
+}
+function napSummary(nap){
+  return `${t('naps_title')}: ${bundle.config.rooms[nap.room][lang()]} · ${safeTime(nap.start)} — ${safeTime(nap.end)}${fanSummary(nap,true)} · ${t('nap_lead')}: ${formatOffset(nap.lead_minutes)}`;
+}
 function roomRow(use){
   const row=node('div',undefined,'period-item');
   row.append(field('room_label',use.room,v=>{
+    delete use.sleep_fans;delete use.sleep_fan_overrides;delete use.hvac_end;
     use.room=v;use.profile=availableProfiles(bundle.config,v,use.purpose)[0]?.[0]??null;
     use.control=use.profile?'planner':'existing';render();
   },Object.entries(bundle.config.rooms).map(([id,label])=>[id,label[lang()]])));
   const profiles=availableProfiles(bundle.config,use.room,use.purpose).map(([id,p])=>[id,p.label[lang()]]);
-  row.append(field('profile_label',use.profile??'',v=>{use.profile=v||null;use.control=v?'planner':'existing';},[['',t('existing_control')],...profiles]));
-  windowFields(row,use);row.append(button('remove_item',()=>remove(bundle.plan.room_uses,use)));return row;
+  row.append(field('profile_label',use.profile??'',v=>{use.profile=v||null;use.control=v?'planner':'existing';if(!v){delete use.sleep_fans;delete use.sleep_fan_overrides;delete use.hvac_end;}render();},[['',t('existing_control')],...profiles]));
+  windowFields(row,use);fanControls(row,use);row.append(button('remove_item',()=>remove(bundle.plan.room_uses,use)));return row;
 }
 function addUse(segment,purpose){
   const room=Object.keys(bundle.config.rooms)[0],profile=availableProfiles(bundle.config,room,purpose)[0]?.[0]??null;
@@ -153,6 +200,18 @@ function workflow(){renderDraft();
  if(householdMode)setFlow(flowStep);
  for(const [id,icon]of [['preview','▤'],['save','✓'],['export-pdf','▧'],['export','⇩']]){const b=$(id);b.textContent=icon+' '+t(b.dataset.i18n);}
 }
+function changeBedroomPower(next,redraw,active){
+  // A new bundle needs fresh form handlers. Anchor the same control across the rebuild.
+  const top=active?.getBoundingClientRect().top;
+  bundle=next;changed();
+  if(!redraw)return;
+  render();
+  const control=active?.id&&$(active.id);
+  if(control){
+    control.focus({preventScroll:true});
+    window.scrollBy(0,control.getBoundingClientRect().top-top);
+  }
+}
 function render(){
   document.documentElement.lang=lang();document.documentElement.dir=localeMetadata[lang()].direction;$('language').value=lang();
   document.querySelectorAll('[data-i18n]').forEach(n=>n.textContent=t(householdMode&&n.dataset.i18n==='period_notice'?'household_notice':n.dataset.i18n));
@@ -186,7 +245,9 @@ function render(){
   }));
   if(pendingCopy?.target===segment.id){
     const review=node('div',undefined,'copy-review');review.append(node('h3',t('review_copy')),node('p',t('copy_explanation')));
-    for(const use of pendingCopy.candidate.plan.room_uses.filter(v=>v.segment===segment.id))review.append(node('p',`${bundle.config.rooms[use.room][lang()]} · ${t(use.purpose)} · ${safeTime(use.start)} — ${safeTime(use.end)}`));
+    for(const use of pendingCopy.candidate.plan.room_uses.filter(v=>v.segment===segment.id))review.append(node('p',`${bundle.config.rooms[use.room][lang()]} · ${t(use.purpose)} · ${safeTime(use.start)} — ${safeTime(use.end)}${fanSummary(use)}`));
+    for(const nap of (pendingCopy.candidate.plan.naps??[]).filter(n=>n.segment===segment.id))review.append(node('p',napSummary(nap)));
+    for(const line of daytimeSummary(pendingCopy.candidate,segment,lang(),t,safeTime,true))review.append(node('p',line));
     for(const meal of pendingCopy.candidate.plan.meals.filter(v=>v.segment===segment.id))review.append(node('p',`${catalogs[lang()]['meal_'+meal.kind]??meal.kind}: ${t(meal.choice)} · ${safeTime(meal.start)}`));
     if(!pendingCopy.check.complete)review.append(node('p',t('period_incomplete'),'inline-issue'));
     review.append(button('apply_copy',()=>{const candidate=pendingCopy.candidate;candidate.plan.language=lang();applyChange(candidate);}),button('cancel_copy',()=>{pendingCopy=null;render();}));main.append(review);
@@ -194,25 +255,33 @@ function render(){
   root.append(main);
 
   const extra=node('details',undefined,'card optional-activities');extra.append(node('summary',reviewWords[lang()].optional),renderFlexible({bundle,segment,node,lang,changed,render,inventory:flexInventory}));
+  const zones=weeklyClimateZones(bundle);
   for(const purpose of ['sleeping','recreation','other']){
     const daytime=purpose==='other';
     if(daytime&&!Object.values(bundle.config.profiles).some(p=>p.purpose==='other'&&p.window?.end?.anchor==='end'))continue;
     const panel=section(daytime?'daytime_common':purpose),tiles=node('div',undefined,'room-tiles');
     if(daytime)panel.append(node('p',t('daytime_help'),'hint'));
+    if(purpose==='sleeping'&&Object.keys(bundle.config.daytime_defaults??{}).length)
+      panel.append(node('p',t('bedroom_daytime_help'),'hint'));
     for(const [room,label] of Object.entries(bundle.config.rooms)){
       if(daytime&&!availableProfiles(bundle.config,room,purpose).some(([,p])=>p.window?.end?.anchor==='end'))continue;
       const matches=dayUses.filter(v=>v.room===room&&v.purpose===purpose),use=matches[0];
       if(!matches.length&&!availableProfiles(bundle.config,room,purpose).length)continue;
       const tile=node('div',undefined,'room-tile'+(use?' selected':''));tile.append(node('h3',label[lang()]));tile.querySelector('h3').prepend(itemIcon(room));
-      const choices=[['off',t('not_used')],...availableProfiles(bundle.config,room,purpose).map(([id,p])=>[id,p.label[lang()]]),['existing',t('existing_control')]];
-      const select=field('profile_label',use?(use.profile??'existing'):'off',v=>{try{applyChange(setRoomChoice(bundle,segment.id,room,purpose,v));}catch(e){error(e);}},choices);
+      const dayChoices=purpose==='sleeping'?daytimeChoices(bundle,segment.id,room):[];
+      const choices=[['off',t(dayChoices.length?'bedroom_no_sleep':'not_used')],...availableProfiles(bundle.config,room,purpose).map(([id,p])=>[id,p.label[lang()]]),['existing',t('existing_control')]];
+      const select=field(dayChoices.length?'bedroom_sleep_profile':'profile_label',use?(use.profile??'existing'):'off',v=>{try{applyChange(setRoomChoice(bundle,segment.id,room,purpose,v));}catch(e){error(e);}},choices);
       if(matches.length>1){select.querySelector('select').disabled=true;tile.append(node('p',t('custom_windows'),'hint'),button('review_custom',openAdvanced));}
       tile.append(select);
+      daytimeControls(tile,segment,room,dayChoices);
+      if(dayChoices.some(c=>c.role==='hvac'))tile.append(...roomPowerControls({
+        zones,room,node,lang,getBundle:()=>bundle,onChange:changeBedroomPower}));
       if(use){
         tile.append(node('p',`${safeTime(use.start)} — ${safeTime(use.end)}`,'hint'));
         const custom=node('details');custom.append(node('summary',t('adjust_window')));windowFields(custom,use);tile.append(custom);
 
         if(purpose==='sleeping'&&use.control==='planner'){
+          if(matches.length===1)fanControls(tile,use);
           const wake=node('details');wake.append(node('summary',t('wake_heading')),node('p',t('wake_help'),'hint'));
           wake.append(field('wake_choice',use.hvac_end?'custom':'default',v=>{try{if(v==='default')delete use.hvac_end;else if(v==='late')use.hvac_end=lateWakeTime(bundle.config.profiles[use.profile],segment,bundle.plan.snapshot.timezone);else use.hvac_end??=use.end;changed();render();}catch(e){error(e);}},[['default',t('wake_default')],['late',t('wake_late')],['custom',t('wake_custom')]]));
           if(use.hvac_end)wake.append(field('wake_time',use.hvac_end,v=>use.hvac_end=v));
@@ -230,6 +299,7 @@ function render(){
   for(const [room,label] of napRooms){const row=node('div',undefined,'room-tile');row.id='nap-room-'+room;const issue=node('p',undefined,'error');issue.setAttribute('role','alert');row.append(node('h3',label[lang()]),button('add_nap',()=>{try{applyChange(addNap(bundle,segment.id,room));const target=document.getElementById('nap-room-'+room);target?.scrollIntoView({block:'center'});target?.querySelector('input')?.focus({preventScroll:true});}catch(e){issue.textContent=t('nap_add_error');error(e);}}),issue);
     for(const nap of (bundle.plan.naps??[]).filter(n=>n.segment===segment.id&&n.room===room)){
       const item=node('div',undefined,'period-item');const defaults=restDefaults(bundle.config.profiles[nap.profile]);if((!defaults.nap_end_mode||defaults.nap_end_mode==='duration')&&+new Date(nap.end)===+new Date(segment.end)&&+new Date(nap.start)+defaults.nap_duration*60000>+new Date(nap.end))item.append(node('p',t('nap_clipped'),'hint'));item.append(field('profile_label',nap.profile,v=>{nap.profile=v;nap.bathroom_targets=[];changed();render();},availableProfiles(bundle.config,room,'sleeping').map(([id,p])=>[id,p.label[lang()]])));windowFields(item,nap);
+      fanControls(item,nap,true);
       const lead=field('nap_lead',nap.lead_minutes,v=>nap.lead_minutes=Number(v));const input=lead.querySelector('input');offsetControl(input,nap.lead_minutes,0,240,v=>{nap.lead_minutes=v;changed();},t('offset_invalid'),changed);item.append(lead,button('nap_until_end',()=>{nap.end=segment.end;changed();render();}));
       const profile=bundle.config.profiles[nap.profile],hvac=profile.groups.some(g=>bundle.config.groups[g].rules.some(r=>['hvac','hvac_power'].includes(r.action.type)&&r.release&&r.action.mode!=='off'&&r.action.state!=='off'));
       if(!hvac)item.append(node('p',t('nap_no_hvac'),'inline-issue'));
@@ -264,7 +334,12 @@ function render(){
   const summary=section('family_summary');
   const sleeping=dayUses.filter(v=>v.purpose==='sleeping'),recreation=dayUses.filter(v=>v.purpose==='recreation');
   summary.append(node('p',`${t('sleeping')}: ${sleeping.length? [...new Set(sleeping.map(v=>bundle.config.rooms[v.room][lang()]))].join(', '):t('not_used')}`),node('p',`${t('recreation')}: ${recreation.length?[...new Set(recreation.map(v=>bundle.config.rooms[v.room][lang()]))].join(', '):t('not_used')}`));
-  for(const nap of (bundle.plan.naps??[]).filter(n=>n.segment===segment.id))summary.append(node('p',`${t('naps_title')}: ${bundle.config.rooms[nap.room][lang()]} · ${safeTime(nap.start)} — ${safeTime(nap.end)} · ${t('nap_lead')}: ${formatOffset(nap.lead_minutes)}`));
+  for(const nap of (bundle.plan.naps??[]).filter(n=>n.segment===segment.id))summary.append(node('p',napSummary(nap)));
+  for(const line of daytimeSummary(bundle,segment,lang(),t,safeTime))summary.append(node('p',line));
+  for(const use of sleeping){
+    const fans=fanSummary(use);
+    if(fans)summary.append(node('p',bundle.config.rooms[use.room][lang()]+fans+' · '+safeTime(use.start)+' — '+safeTime(use.end)));
+  }
   for(const use of sleeping.filter(u=>u.hvac_end))summary.append(node('p',`${bundle.config.rooms[use.room][lang()]} · ${t('wake_time')}: ${safeTime(use.hvac_end)}`));
   for(const meal of meals)summary.append(node('p',`${catalogs[lang()]['meal_'+meal.kind]??meal.kind}: ${t(meal.choice)}`));
   for(const use of dayUses.filter(v=>v.purpose==='other'&&bundle.config.profiles[v.profile]?.window?.end?.anchor==='end'))summary.append(node('p',`${t('daytime_common')}: ${bundle.config.rooms[use.room][lang()]} · ${safeTime(use.start)} — ${safeTime(use.end)}`));
@@ -290,7 +365,7 @@ function renderAdvanced(root){
   for(const item of bundle.plan.availability){const row=node('div',undefined,'period-item');windowFields(row,item);row.append(field('home_status',item.state,v=>item.state=v,options(['home_state','away_state','unset']).map(([key,text])=>[key.replace('_state',''),text])),button('remove_item',()=>remove(bundle.plan.availability,item)));availability.append(row);}
   availability.append(button('add_window',()=>{bundle.plan.availability.push({id:nextId('window',bundle.plan.availability),start:snapshot.start,end:snapshot.end,state:'unset'});changed();render();}));root.append(availability);
   for(const segment of snapshot.segments){
-    const day=section('period_day');const removeDay=button('remove_day',()=>{snapshot.segments=snapshot.segments.filter(v=>v.id!==segment.id);for(const key of ['room_uses','meals','groups',...('naps' in bundle.plan?['naps']:[])])bundle.plan[key]=bundle.plan[key].filter(v=>v.segment!==segment.id);changed();render();});removeDay.disabled=snapshot.segments.length<=1;day.append(removeDay);day.querySelector('h2').append(node('bdi',' · '+segment.id));
+    const day=section('period_day');const removeDay=button('remove_day',()=>{snapshot.segments=snapshot.segments.filter(v=>v.id!==segment.id);replaceDaytimeChoices(bundle.plan,segment.id);for(const key of ['room_uses','meals','groups',...('naps' in bundle.plan?['naps']:[])])bundle.plan[key]=bundle.plan[key].filter(v=>v.segment!==segment.id);changed();render();});removeDay.disabled=snapshot.segments.length<=1;day.append(removeDay);day.querySelector('h2').append(node('bdi',' · '+segment.id));
     day.append(field('day_kind',segment.kind,v=>segment.kind=v,options(['shabbat','yom_tov'])));
     const anchors=node('details');anchors.append(node('summary',t('dated_anchors')));windowFields(anchors,segment);
     anchors.append(field('candle_lighting',segment.candle_lighting,v=>segment.candle_lighting=v),field('sunrise_anchor',segment.sunrise,v=>segment.sunrise=v));day.append(anchors);if(replacementMode)day.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);
@@ -332,8 +407,20 @@ function renderTimeline(){
   for(const event of result.events){
     const row=node('div',undefined,'event');const time=node('time',localTime(event.local,lang(),bundle.plan.snapshot.timezone));time.dateTime=event.local;
     const load=Object.values(bundle.config.loads).find(v=>v.physical_id===event.physical_id);
-    const description=node('div',load?.label[lang()]??event.physical_id);description.prepend(itemIcon(event.physical_id,load?.kind?.startsWith('hvac')?'mdi:thermostat':'mdi:lightbulb-outline'));
-    const reasons=node('small');for(const reason of event.reasons)reasons.append(node('bdi',`${reason.kind==='temporary_usage'?temporaryWords[lang()].sleeping+' · ':reason.kind==='temporary_restore'?temporaryWords[lang()].ordinary+' · ':reason.kind==='nap'?t('naps_title')+' · ':reason.kind==='overnight_hvac'?t('wake_heading')+' · ':''}${dayLabel(bundle.plan.snapshot.segments.find(v=>v.id===reason.segment),0)} · ${(bundle.config.groups[reason.group]?.label[lang()]??bundle.config.rooms[load?.display?.room]?.[lang()]??reason.kind)} `));description.append(reasons);
+    const description=node('div',load?.label[lang()]??event.physical_id);description.prepend(itemIcon(event.physical_id,load?.display?.role==='fan'?'mdi:fan':load?.kind?.startsWith('hvac')?'mdi:thermostat':'mdi:lightbulb-outline'));
+    const reasons=node('small');
+    for(const reason of event.reasons){
+      const day=dayLabel(bundle.plan.snapshot.segments.find(v=>v.id===reason.segment),0);
+      const title=reason.kind==='daytime'?t('bedroom_daytime_'+reason.rule):
+        reason.kind==='temporary_usage'?temporaryWords[lang()].sleeping:
+        reason.kind==='temporary_restore'?temporaryWords[lang()].ordinary:
+        reason.kind==='nap'?t('naps_title'):reason.kind==='sleep_fan'?t('sleep_fan'):
+        reason.kind==='overnight_hvac'?t('wake_heading'):null;
+      const source=reason.kind==='daytime'?bundle.config.rooms[reason.group]?.[lang()]:
+        bundle.config.groups[reason.group]?.label[lang()]??bundle.config.rooms[load?.display?.room]?.[lang()]??reason.kind;
+      reasons.append(node('bdi',[title,day,source].filter(Boolean).join(' · ')+' '));
+    }
+    description.append(reasons);
     const action=event.action,badge=actionBadge(event);let value=t(badge.key);
     if(load?.thermal){value=thermalAction(action.state,lang());description.append(node('small',thermalSummary(load.thermal,lang())));}
     else if(badge.preserve)description.append(node('small',t('power_only_preview')));

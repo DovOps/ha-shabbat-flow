@@ -347,3 +347,11 @@ Feature 039 adds bilingual installation/provider guidance, additive label explan
 
 ## Published 0.40.0 and installation qualification — 2026-12-13
 Feature 039 is published at v0.40.0. Core/web, all three HA compatibility jobs, hassfest and HACS pass. Fresh installation of the public release passes on isolated Linux HA 2026.12.2: 123 files match the public checksum/package, config flow loads, authenticated APIs/static assets work, and duplicate setup is rejected. README release links are evergreen and the EN/HE brochure reflects published metadata. See [verification](../specs/039-onboarding-releases/verification.md). Live HA deployment remains explicitly held; no existing household setup or saved schedule was changed. Catalog listing and physical delivery/phone acceptance remain separate.
+
+## Bedroom comfort and lighting transitions · 2026-12-26
+
+New plans support [nap fan inheritance](../specs/017-room-fan-bindings/spec.md), [revised climate defaults](../specs/043-climate-defaults/spec.md) and [daytime A/C and fan windows](../specs/045-daytime-and-lighting/spec.md). Each A/C can use scheduled power or temperature control. Lighting changeovers check for an incoming light before releasing the outgoing lights. [Private deployment checks](../specs/045-daytime-and-lighting/verification.md) passed. Observe actual lighting feedback, fan starts and thermal cycles during a separately approved run.
+
+## Recurring Shabbat overnight choices · 2026-12-26
+
+[Feature 046](../specs/046-shabbat-overnight-default/spec.md) lets a sleeping room opt into an editable overnight profile for Shabbat in new plans. Private development [rollout and preview checks](../specs/046-shabbat-overnight-default/verification.md) passed. Existing drafts keep their own times. Physical acceptance and publication remain separate.

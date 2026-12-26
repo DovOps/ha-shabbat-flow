@@ -16,3 +16,19 @@ F8–F9 and FAN-NFR-005 passed. Verified native fan and switch setup persistence
 The development build passed 149 core tests, 149 web tests and 431 Home Assistant tests. Generated files, repository hygiene and whitespace checks passed. Exercised both localized setup and dated controls in an isolated DOM, including clearing a default and resetting an override. Verified the private install against all 131 files and 81 served assets after restart, with stored data unchanged during installation.
 
 Separately verified an authorized room preference through the settings API. The saved change was limited to one default and the shared household revision. Fresh plan generation and all four live preview choices matched the local compiler. Other rooms, assignments, climate settings, scheduled events and rehearsal exports were unchanged. No physical test or activation.
+
+## Bedroom nap fan commands
+
+F10–F11 and FAN-NFR-006 passed local checks.
+
+- Four [compiler tests](../../tests/test_nap_fans.py) cover nap-only use, restart after morning Off, earlier snapshots, HVAC independence, adjacent and overlapping naps, dated choices, rehearsal hints, validation and conflicts.
+- Two [web tests](../../tests/nap-fans.test.mjs) cover independent overrides, room filtering, copying, reset and legacy behavior in English and Hebrew. An isolated browser at 360 CSS pixels checked keyboard focus, choice changes, rerender focus retention, preview and the print view in both directions using a fictional plan. English type-ahead worked. The Hebrew choice was changed with the native select through the test harness.
+- Five focused HA tests passed in a staged 2026.12.2 build with five dependency warnings. The [dispatch tests](../../tests/ha/test_nap_fan_dispatch.py) exercised review and simulated activation with native fan and switch spies. Both recorded the complete overnight and nap On/Off sequence. No services were called during review.
+
+No household changes, physical tests or rollout.
+
+### Subsequent private development rollout
+
+FAN-FR-010–011 and FAN-NFR-006 were included in the [combined development deployment](../045-daytime-and-lighting/verification.md). A separately authorized defaults save passed a readback check. The installed preview and readiness APIs showed a fresh On at nap start after an overnight Off, with no early fan start during A/C preconditioning. The nap-only case also passed. Physical operation remains untested.
+
+The [scoped verification](../045-daytime-and-lighting/verification.md#scoped-source-checks) also covers the fan controls and command sequences in the public source changes.

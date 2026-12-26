@@ -2,8 +2,8 @@
 from math import isfinite
 from .compiler import PlanError
 
-DEFAULT_THERMAL = {'direction': 'cool', 'start_delta': 2.0, 'stop_delta': 0.5,
-                   'unit': 'C', 'minimum_on': 5, 'minimum_off': 5,
+DEFAULT_THERMAL = {'direction': 'cool', 'start_delta': 1.5, 'stop_delta': 0.5,
+                   'unit': 'C', 'minimum_on': 60, 'minimum_off': 30,
                    'target_source': 'live'}
 
 
@@ -151,8 +151,9 @@ def apply_climate_defaults(config, value):
         if load['kind'] not in ('hvac', 'hvac_power'):
             continue
         members.add(load['physical_id'])
-        if 'thermal' in load:
-            load['thermal']['direction'] = value['direction']
+        for key in ('thermal', 'thermal_preset'):
+            if key in load:
+                load[key]['direction'] = value['direction']
     if value['scope'] == 'one_system' and members:
         result['climate_platforms'] = {'whole_home': {
             'name': 'Whole-home A/C system', 'members': sorted(members),

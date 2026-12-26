@@ -2,8 +2,8 @@ import {climateSettingsWords,renderApplyClimateSettings} from './climate-setting
 import {resolvePlatform,renderPlatforms} from './outdoor-climate.mjs';
 import {climateWords,thermalDefaults,thermalSummary,convertThresholdUnit} from './climate-ui.mjs';
 export const weeklyClimateWords={
- en:{title:'A/C behavior for this plan',help:'Applies to this whole weekly plan, across all days. House setup and existing armed schedules stay unchanged. Room-use and meal times determine the allowed windows; choosing a behavior does not add times.',behavior:'A/C behavior',scheduled:'Scheduled On/Off',unchanged:'Leave unchanged',temperature:'Temperature-triggered',profile:'Fixed settings from this draft',shared:'Shared A/C — one behavior for these rooms',none:'No A/C is mapped in this draft.',no_times:'No timing rules in this draft. Select a room use or add an A/C activity window to schedule it.',activity_only:'This A/C still uses only the activity windows selected under optional activities.',sensor:'Temperature source: this A/C’s own thermostat reading.',changed:'Preview again to review the updated behavior.'},
- he:{title:'התנהגות המזגן בתוכנית זו',help:'חל על כל התוכנית השבועית, בכל הימים. הגדרות הבית ותוכניות שכבר נדרכו אינן משתנות. זמני השימוש בחדר והארוחות קובעים את החלונות; בחירת התנהגות אינה מוסיפה זמנים.',behavior:'התנהגות המזגן',scheduled:'הפעלה וכיבוי מתוזמנים',unchanged:'ללא שינוי',temperature:'הפעלה לפי טמפרטורה',profile:'הגדרות קבועות מהטיוטה',shared:'מזגן משותף — התנהגות אחת לחדרים אלה',none:'לא משויך מזגן בטיוטה זו.',no_times:'אין כללי תזמון בטיוטה. בחרו שימוש בחדר או הוסיפו חלון פעילות למזגן כדי לתזמן אותו.',activity_only:'מזגן זה עדיין משתמש רק בחלונות הפעילות שנבחרו בפעילויות לבחירה.',sensor:'מקור הטמפרטורה: קריאת התרמוסטט של מזגן זה.',changed:'הציגו שוב תצוגה מקדימה לבדיקת ההתנהגות המעודכנת.'}
+ en:{title:'A/C behavior for this plan',help:'Applies to this whole weekly plan, across all days. House setup and existing armed schedules stay unchanged. Choose when to run each unit separately, including all-day windows. On by schedule skips the temperature check.',behavior:'A/C behavior',scheduled:'On by schedule',power:'A/C power · whole plan',powerHelp:'Power turns on at the scheduled start without a temperature check. The unit keeps its thermostat settings. Shared system rules and the plan’s final shutoff setting still apply.',unchanged:'Leave unchanged',temperature:'Temperature-triggered',profile:'Fixed settings from this draft',shared:'Shared A/C — one behavior for these rooms',none:'No A/C is mapped in this draft.',no_times:'No timing rules in this draft. Select a room use or add an A/C activity window to schedule it.',activity_only:'This A/C still uses only the activity windows selected under optional activities.',sensor:'Temperature source: this A/C’s own thermostat reading.',changed:'Preview again to review the updated behavior.'},
+ he:{title:'התנהגות המזגן בתוכנית זו',help:'חל על כל התוכנית השבועית, בכל הימים. הגדרות הבית ותוכניות שכבר נדרכו אינן משתנות. קבעו בנפרד מתי כל מזגן יפעל, כולל חלונות לכל שעות היום. הפעלה לפי לוח זמנים מדלגת על בדיקת הטמפרטורה.',behavior:'התנהגות המזגן',scheduled:'הפעלה לפי לוח זמנים',power:'הפעלת מזגן · כל התוכנית',powerHelp:'המזגן נדלק בתחילת החלון המתוכנן ללא בדיקת טמפרטורה. הגדרות התרמוסטט נשמרות. כללי המערכת המשותפת והגדרת הכיבוי בסוף התוכנית עדיין חלים.',unchanged:'ללא שינוי',temperature:'הפעלה לפי טמפרטורה',profile:'הגדרות קבועות מהטיוטה',shared:'מזגן משותף — התנהגות אחת לחדרים אלה',none:'לא משויך מזגן בטיוטה זו.',no_times:'אין כללי תזמון בטיוטה. בחרו שימוש בחדר או הוסיפו חלון פעילות למזגן כדי לתזמן אותו.',activity_only:'מזגן זה עדיין משתמש רק בחלונות הפעילות שנבחרו בפעילויות לבחירה.',sensor:'מקור הטמפרטורה: קריאת התרמוסטט של מזגן זה.',changed:'הציגו שוב תצוגה מקדימה לבדיקת ההתנהגות המעודכנת.'}
 };
 export function weeklyClimateZones(bundle){
  const zones=new Map();
@@ -39,12 +39,40 @@ export function setWeeklyClimate(bundle,physical,mode,policy){
  for(const id of ids){const load=next.config.loads[id];
   if(mode==='unchanged'){load.climate_disabled=true;continue;}
   delete load.climate_disabled;load.kind='hvac_power';load.capabilities={};
-  if(mode==='temperature'){const group=Object.values(next.config.climate_platforms??{}).find(g=>g.members.includes(physical));const direction=group?resolvePlatform(group,next.plan.snapshot).mode:next.config.climate_defaults?.direction??'cool';load.thermal=structuredClone(policy??load.thermal??{...thermalDefaults(),direction});}else delete load.thermal;
+  if(mode==='temperature'){const group=Object.values(next.config.climate_platforms??{}).find(g=>g.members.includes(physical));const direction=group?resolvePlatform(group,next.plan.snapshot).mode:next.config.climate_defaults?.direction??'cool';load.thermal=structuredClone(policy??load.thermal??load.thermal_preset??{...thermalDefaults(),direction});
+   delete load.thermal_preset;
+  }else if(load.thermal){
+   load.thermal_preset=load.thermal;
+   delete load.thermal;
+  }
  }
  // An explicit weekly behavior replaces an older leave-unchanged selection, but preserves activity-only timing.
  if(next.plan.flex&&mode!=='unchanged')next.plan.flex.overrides=next.plan.flex.overrides.filter(o=>!ids.has(o.load)||o.mode!=='unchanged');
  return next;
 }
+const behaviorModes=zone=>['scheduled','unchanged','temperature',...(zone.mode==='profile'?['profile']:[])];
+
+export function roomPowerControls({zones,room,node,lang,getBundle,onChange}){
+ const words=weeklyClimateWords[lang()],controls=[];
+ for(const zone of zones.filter(z=>z.rooms.includes(room))){
+  const label=node('label',undefined,'field'),input=node('select');
+  input.id='room-power-'+room+'-'+zone.physical;
+  label.append(node('span',words.power+' · '+zone.load.label[lang()]),input);
+  for(const mode of behaviorModes(zone)){
+   const option=node('option',words[mode]);option.value=mode;input.append(option);
+  }
+  input.value=zone.mode;
+  input.onchange=()=>onChange(setWeeklyClimate(getBundle(),zone.physical,input.value),true,input);
+  if(zone.rooms.length>1){
+   const names=zone.rooms.map(id=>getBundle().config.rooms[id]?.[lang()]??id);
+   label.append(node('small',words.shared+' · '+names.join(' + '),'hint'));
+  }
+  if(zone.mode==='scheduled')label.append(node('small',words.powerHelp,'hint'));
+  controls.push(label);
+ }
+ return controls;
+}
+
 export function renderWeeklyClimate({bundle,node,lang,onChange,getBundle=()=>bundle}){
  const locale=lang(),t=k=>weeklyClimateWords[locale][k]??climateWords[locale][k],root=node('section',undefined,'card weekly-climate');
  root.append(node('h2',t('title')),node('p',t('help'),'hint'));
@@ -55,7 +83,8 @@ export function renderWeeklyClimate({bundle,node,lang,onChange,getBundle=()=>bun
   box.append(node('legend',roomNames.join(' + ')||zone.load.label[locale]),node('p',zone.load.label[locale]));
   if(roomNames.length>1)box.append(node('p',t('shared'),'hint'));
   const choose=(key,value,values,fn)=>{const label=node('label',undefined,'field'),input=node('select');label.append(node('span',t(key)));for(const [v,title] of values){const option=node('option',title);option.value=v;input.append(option);}input.value=value;input.onchange=()=>fn(input.value);label.append(input);return label;};
-  box.append(choose('behavior',zone.mode,['scheduled','unchanged','temperature',...(zone.mode==='profile'?['profile']:[])].map(m=>[m,t(m)]),mode=>onChange(setWeeklyClimate(getBundle(),zone.physical,mode),true)));
+  box.append(choose('behavior',zone.mode,behaviorModes(zone).map(m=>[m,t(m)]),mode=>onChange(setWeeklyClimate(getBundle(),zone.physical,mode),true)));
+  if(zone.mode==='scheduled')box.append(node('p',t('powerHelp'),'hint'));
   if(!zone.hasRules)box.append(node('p',t('no_times'),'hint'));
   if(bundle.plan.flex?.overrides.some(o=>zone.ids.includes(o.load)&&o.mode==='replace'))box.append(node('p',t('activity_only'),'hint'));
   if(zone.mode==='temperature'){

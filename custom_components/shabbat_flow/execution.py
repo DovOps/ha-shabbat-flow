@@ -9,7 +9,7 @@ from uuid import uuid4
 from homeassistant.core import Context
 from homeassistant.helpers import entity_registry as er, device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
-from .engine.schedule import compile_schedule, digest
+from .engine.schedule import compile_schedule, digest, lighting_roles
 from .observe import atomic_save, reading, resolve_mapping, DEFAULT_POLICY
 from .ownership import automation_sources, instant
 from .household import internal_id
@@ -23,6 +23,43 @@ DEFAULT_RECOVERY = {'enabled': False, 'boot_delay_minutes': 5, 'interval_minutes
 
 
 def now_utc(): return datetime.now(timezone.utc)
+
+
+async def ordered_dispatch(run, work, event_of, send):
+    """Complete the incoming light calls first, without occupying waiting slots."""
+    lights = lighting_roles(run['bundle']['config'])
+    batches, independent = {}, []
+    for item in work:
+        event = event_of(item)
+        role = lights.get(event['physical_id'])
+        if not role:
+            independent.append(item)
+            continue
+        first, last = batches.setdefault(event['utc'], ([], []))
+        (first if event['action'].get('state') == 'on' else last).append(item)
+
+    async def handoff(first, last):
+        await asyncio.gather(*(send(item) for item in first))
+        await asyncio.gather(*(send(item) for item in last))
+
+    # The barrier orders lighting calls at this instant only. State feedback
+    # is checked separately per room and never holds an unrelated room open.
+    await asyncio.gather(*(handoff(first, last) for first, last in batches.values()),
+                         *(send(item) for item in independent))
+
+
+def incoming_lights(run, event):
+    """Only included, opposite-role On events at the same changeover count."""
+    if event['action'].get('state') != 'off':
+        return []
+    lights = lighting_roles(run['bundle']['config'])
+    outgoing = lights.get(event['physical_id'])
+    if not outgoing:
+        return []
+    room, role = outgoing
+    incoming = (room, 'night_lights' if role == 'main_lights' else 'main_lights')
+    return [other for other in run['events'] if other['utc'] == event['utc']
+            and lights.get(other['physical_id']) == incoming and other['action'].get('state') == 'on']
 
 
 def recovery(value):
@@ -482,6 +519,11 @@ class Executor:
         entity=r['mapping'][physical]['entity_id']
         return entity.split('.')[0],'turn_'+wanted,{'entity_id':entity}
 
+    def light_ready(self, run, incoming):
+        return any(self.valid_target(run, event['physical_id'])
+                   and reading(self.hass, run['mapping'][event['physical_id']])['state'] == 'on'
+                   for event in incoming)
+
     async def dispatch(self,rid,physical,event,key,now,correction=False):
         now=max(now,now_utc())
         async with self.lock:
@@ -505,6 +547,18 @@ class Executor:
                 if r.get('execution_policy')=='command_sequence':r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'status':'unavailable','at':now.isoformat()}
                 else:r['blocked'][physical]='execute_unavailable'
                 await self.commit(data);return
+            incoming = incoming_lights(r, event)
+            if incoming and state['state'] != 'off' and not self.light_ready(r, incoming):
+                # The next tick can see delayed state feedback. Never replay an
+                # incoming call or hold the executor lock while waiting for it.
+                since = max(instant(r['ledger'].get(e['id'], {}).get('at', e['utc'])) for e in incoming)
+                if not r.get('kind') and not correction and now - since < timedelta(seconds=30):
+                    return
+                r['ledger'][key] = {'event_id': event['id'], 'physical_id': physical,
+                    'wanted': wanted, 'scheduled_at': event['utc'], 'at': now.isoformat(),
+                    'status': 'not_dispatched', 'reason': 'lighting_unconfirmed'}
+                await self.commit(data)
+                return
             platform_reason=platform_control.guard(self,r,physical,wanted,now)
             if platform_reason:
                 r['ledger'][key]={'event_id':event['id'],'physical_id':physical,'wanted':wanted,'status':'suppressed','reason':platform_reason,'at':now.isoformat()}
@@ -536,6 +590,11 @@ class Executor:
                     data['runs'][rid]['ledger'][key]['status']='unavailable'
                     if r.get('execution_policy')!='command_sequence':data['runs'][rid]['blocked'][physical]='execute_unavailable'
                 await self.commit(data);return
+            if incoming and not self.light_ready(r, incoming):
+                data = deepcopy(self.data)
+                data['runs'][rid]['ledger'][key].update(status='not_dispatched', reason='lighting_unconfirmed')
+                await self.commit(data)
+                return
             self.inflight.add((rid,key))
             domain,service,service_data=self.service_command(r,physical,wanted)
             # No yield between the final lifecycle check and starting the explicit service call.
@@ -649,7 +708,12 @@ class Executor:
                 rid,physical,window,wanted,before,at=args
                 if await ensure(self,rid,physical,window,wanted,at,thermal=True):
                     if wanted!=before:await temperature_control.dispatch(self,*args)
-        await asyncio.gather(*(one(args) for args in pending),*(thermal_one(args) for args in thermal_pending))
+        batches = {}
+        for args in pending:
+            batches.setdefault(args[0], []).append(args)
+        await asyncio.gather(*(ordered_dispatch(self.data['runs'][rid], work, lambda row: row[2], one)
+                               for rid, work in batches.items()),
+                             *(thermal_one(args) for args in thermal_pending))
 
     def for_observation(self,observer_id):
         return next((self.public(r) for r in self.data['runs'].values() if r['observer_id']==observer_id),None)

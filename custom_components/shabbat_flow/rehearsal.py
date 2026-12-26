@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 from .activity import record as record_activity
-from .execution import Executor, ACTIVE, DEFAULT_RECOVERY, now_utc
+from .execution import Executor, ACTIVE, DEFAULT_RECOVERY, now_utc, ordered_dispatch
 from .ownership import instant
 from .engine.schedule import digest
 from .engine.rehearsal import catalog, project
@@ -302,7 +302,8 @@ class Rehearsal(Executor):
                     if self.error:return
                     data=deepcopy(self.data);data['runs'][rid]['blocked'][p]='execute_unconfirmed';await self.commit(data)
         try:
-            await asyncio.gather(*(one(e) for e in self.data['runs'][rid]['events']))
+            run = self.data['runs'][rid]
+            await ordered_dispatch(run, run['events'], lambda event: event, one)
             async with self.lock:
                 if self.error:return
                 data=deepcopy(self.data);r=data['runs'][rid]

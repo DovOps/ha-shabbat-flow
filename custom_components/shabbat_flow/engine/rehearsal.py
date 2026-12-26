@@ -15,6 +15,7 @@ def catalog(bundle,events=None):
         require(preview['complete'],'rehearsal_incomplete')
         events=preview['events']
     loads=bundle['config']['loads'];plan=bundle['plan'];moments={}
+    nap_starts = {n['id']: instant(n['start']) for n in plan.get('naps', [])}
     for segment in plan['snapshot']['segments']:
         at=instant(segment['candle_lighting']).isoformat()
         moments.setdefault(at,{'at':at,'kinds':set(),'areas':set()})['kinds'].add('candles')
@@ -26,7 +27,10 @@ def catalog(bundle,events=None):
             if area:m['areas'].add(area)
             state=e['action'].get('state',e['action'].get('mode'));on=state not in ('off',None)
             kinds={r['kind'] for r in e['reasons']}
-            if 'nap' in kinds:kind='nap' if on else 'wake'
+            if 'nap' in kinds:
+                # A fan may receive an explicit Off at the start of the nap.
+                begins = any(nap_starts.get(r.get('id')) == instant(at) for r in e['reasons'] if r['kind']=='nap')
+                kind = 'nap' if on or begins else 'wake'
             elif 'meal' in kinds:kind='meal'
             elif 'overnight_hvac' in kinds:kind='wake'
             elif display.get('area_type')=='bathroom':

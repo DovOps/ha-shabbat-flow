@@ -14,14 +14,14 @@ def project(run):
         devices.append({'id':physical,'label':deepcopy(load.get('label',{'en':physical,'he':physical})),
                         'room':deepcopy(config.get('rooms',{}).get(room,{'en':'Other areas','he':'אזורים נוספים'})),
                         'room_id':room,'area_type':display.get('area_type','legacy'),'role':display.get('role'),
-                        'category':'climate' if domain=='climate' else 'fan' if domain=='fan' else 'lighting',
+                        'category':'climate' if domain=='climate' else 'fan' if domain=='fan' or display.get('role')=='fan' else 'lighting',
                         'mode':contract.get('platform',{}).get('mode',contract.get('mode')),
                         'thermal':({**deepcopy(contract['thermal']),**({'target':contract['target']} if 'target' in contract else {})} if contract.get('thermal') else None),'suppressed':bool(contract.get('on_suppressed')),
                         'platform':{k:deepcopy(contract['platform'][k]) for k in ('name','mode','conflict','stop_conflicts') if k in contract.get('platform',{})},
                         'external_off':any(rule.get('external_release') and any(config['loads'][t]['physical_id']==physical for t in rule['targets']) for group in config['groups'].values() for rule in group['rules']),
                         'blocked':run.get('blocked',{}).get(physical)})
     by_id={d['id']:d for d in devices};events=[]
-    for event in sorted(run['events'],key=lambda e:(e['utc'],e['physical_id'],e['id'])):
+    for event in sorted(run['events'],key=lambda e:e['utc']):
         device=by_id[event['physical_id']];state=event['action'].get('state','off')
         kind='suppressed' if state=='on' and device['suppressed'] else ('window_on' if state=='on' else 'window_off') if device['thermal'] else state
         events.append({'id':event['id'],'device':event['physical_id'],'utc':event['utc'],'state':state,'kind':kind,

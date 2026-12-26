@@ -86,9 +86,9 @@ async def test_thermal_platform_waits_for_peer_then_recovers(host,monkeypatch,st
     f=await platform_fixture(host,monkeypatch,'align',strategy,True);hass,x,b,p,q,e,peer,c,now,attrs=f;r=await activate(f)
     on=next(a for a in r['events'] if a['action']['state']=='on');start=instant(on['utc'])
     states(f,start,temp=temperature)
-    hass.states.get(e.entity_id).last_changed=start  # Newly stopped: five minutes remain.
+    hass.states.get(e.entity_id).last_changed=start  # Newly stopped. Wait for a full rest interval.
     await x.tick(start)
-    at=start+timedelta(minutes=5);states(f,at,peer='heat' if mode=='cool' else 'cool',temp=temperature);await x.tick(at)
+    at=start+timedelta(minutes=30);states(f,at,peer='heat' if mode=='cool' else 'cool',temp=temperature);await x.tick(at)
     assert not c and x.data['runs'][r['id']]['thermal'][p]['status']=='platform_busy'
     at+=timedelta(minutes=1);states(f,at,temp=temperature);await x.tick(at)
     assert [call.data['hvac_mode'] for call in c]==[mode]
@@ -148,7 +148,7 @@ async def test_temperature_late_peer_change_suppressed_after_persist(host,monkey
     states(f,start)
     hass.states.get(e.entity_id).last_changed=start  # Keep the later dispatch race under test.
     await x.tick(start)
-    at=start+timedelta(minutes=5);states(f,at)
+    at=start+timedelta(minutes=30);states(f,at)
     commit=x.commit
     async def changed(data):
         await commit(data)

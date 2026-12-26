@@ -78,6 +78,79 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual([e for e in result['events'] if e not in events],baseline['events'])
         self.assertEqual(self.bundle,before)
 
+    def test_sleep_fan_defaults_and_one_night_overrides(self):
+        use = self.plan['room_uses'][0]
+        for key, mode in [('desk', 'off'), ('ceiling', 'on')]:
+            self.config['loads'][key] = {'label': {'en': key, 'he': 'מאוורר'}, 'physical_id': key,
+                'kind': 'binary', 'owner': 'planner', 'capabilities': {}, 'sleep_fan_default': mode,
+                'display': {'role': 'fan', 'room': use['room'], 'area_type': 'room'}}
+        def actions():
+            return [(e['physical_id'], e['action']['state'], e['local']) for e in self.compile()['events']
+                    if e['physical_id'] in ('desk', 'ceiling')]
+        expected = [('ceiling', 'on', use['start']), ('desk', 'off', use['start']), ('ceiling', 'off', use['end'])]
+        all_nights = actions()
+        self.assertEqual(len(all_nights), 9)
+        use['sleep_fan_overrides'] = {'desk': 'none', 'ceiling': 'none'}
+        self.assertEqual(actions(), all_nights[3:])
+        del use['sleep_fan_overrides']
+        self.plan['room_uses'] = [use]
+        before = copy.deepcopy(self.bundle)
+        self.assertEqual(actions(), expected)
+        self.assertEqual(self.bundle, before)
+        use['sleep_fan_overrides'] = {'desk': 'none', 'ceiling': 'off'}
+        self.assertEqual(actions(), [('ceiling', 'off', use['start'])])
+        use['sleep_fan_overrides'] = {'desk': 'on', 'ceiling': 'none'}
+        self.assertEqual(actions(), [('desk', 'on', use['start']), ('desk', 'off', use['end'])])
+        for invalid in (None, [], {'desk': 'inherit'}, {'missing': 'on'}, {'room_a_hvac': 'none'}):
+            use['sleep_fan_overrides'] = invalid
+            with self.assertRaises(PlanError): self.compile()
+        del use['sleep_fan_overrides']
+        self.assertEqual(actions(), expected)
+        use.update(control='existing', profile=None)
+        self.assertEqual(actions(), [])
+        self.plan['room_uses'] = []
+        self.plan['naps'] = [self.nap()]
+        self.assertEqual(actions(), [])
+        self.config['loads']['room_a_hvac']['sleep_fan_default'] = 'on'
+        with self.assertRaises(PlanError): self.compile()
+
+    def test_sleep_fans_are_dated_independent_and_explicit(self):
+        use = self.plan['room_uses'][0]
+        for name in ('ceiling', 'desk'):
+            self.config['loads'][name] = {'label': {'en': name, 'he': 'מאוורר'}, 'physical_id': name,
+                'kind': 'binary', 'owner': 'planner', 'capabilities': {},
+                'display': {'room': use['room'], 'area_type': 'room', 'role': 'fan'}}
+        use['hvac_end'] = '2027-01-08T11:00:00+02:00'
+        baseline = self.compile()
+        use['sleep_fans'] = ['desk']
+        result = self.compile()
+        self.assertTrue(result['complete'])
+        self.assertNotEqual(result['digest'], baseline['digest'])
+        self.assertEqual([e for e in result['events'] if e['physical_id'] != 'desk'], baseline['events'])
+        self.assertEqual([(e['local'], e['action']['state'], e['intent']) for e in result['events']
+                          if e['physical_id'] == 'desk'], [(use['start'], 'on', 'set_state'), (use['end'], 'off', 'set_state')])
+        for bad in (True, ['missing'], ['desk','desk'], ['room_a_hvac']):
+            use['sleep_fans'] = bad
+            with self.assertRaises(PlanError): self.compile()
+        use['sleep_fans'] = ['desk']
+        use['control'] = 'existing'
+        with self.assertRaises(PlanError): self.compile()
+        use['control'] = 'planner'
+        use['purpose'] = 'recreation'
+        with self.assertRaises(PlanError): self.compile()
+        use['purpose'] = 'sleeping'
+        fan = self.config['loads']['desk']
+        for display in ({'role':'main_lights'}, {'room':next(k for k in self.config['rooms'] if k != use['room'])}):
+            old = fan['display']
+            fan['display'] = {**old, **display}
+            with self.assertRaises(PlanError): self.compile()
+            fan['display'] = old
+        self.config['loads']['alias'] = copy.deepcopy(fan)
+        with self.assertRaises(PlanError): self.compile()
+        del self.config['loads']['alias']
+        del use['sleep_fans']
+        self.assertEqual(self.compile(), baseline)
+
     def test_wake_override_changes_hvac_release_not_lighting(self):
         baseline=self.compile()
         self.plan['room_uses'][0]['hvac_end']='2027-01-08T11:00:00+02:00'

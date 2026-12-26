@@ -159,6 +159,17 @@ def issues(settings, inv):
     return sorted(result, key=lambda v: (v['code'], v['id']))
 
 
+def daytime_options(room):
+    if 'sleeping' not in room['purposes']:
+        return {}
+    options = {}
+    if room['roles']['hvac'] or (room.get('climate_source') and room['hvac']['mode'] != 'none'):
+        options['hvac'] = False
+    if room['roles'].get('fans'):
+        options['fans'] = False
+    return options
+
+
 def validate_settings(rooms, inv):
     require(type(rooms) is dict and len(rooms) <= 200)
     areas = {a['id'] for a in inv['areas']} | {a['id'] for a in planning_areas(rooms)}
@@ -175,7 +186,7 @@ def validate_settings(rooms, inv):
         require(source is None or isinstance(source, str) and source != aid and source in rooms and (not ready(room) or ready(rooms[source])) and not rooms[source].get('climate_source') and bool(rooms[source]['roles']['hvac']) and not room['roles']['hvac'], 'climate_zone_invalid')
         setup = room.get('setup')
         if setup is not None:
-            require(type(setup) is dict and set(setup) == {'status', 'service', 'home', 'bathroom_timing'} | ({'lighting'} if 'lighting' in setup else set()) | ({'phases'} if 'phases' in setup else set()) | ({'area_type'} if 'area_type' in setup else set()) | ({'rest_defaults'} if 'rest_defaults' in setup else set()) | ({'daylight_suitability'} if 'daylight_suitability' in setup else set()))
+            require(type(setup) is dict and set(setup) == {'status', 'service', 'home', 'bathroom_timing'} | ({'lighting'} if 'lighting' in setup else set()) | ({'phases'} if 'phases' in setup else set()) | ({'area_type'} if 'area_type' in setup else set()) | ({'rest_defaults'} if 'rest_defaults' in setup else set()) | (set(setup) & {'daylight_suitability', 'sleep_fan_defaults', 'daytime_defaults', 'shabbat_overnight'}))
             require(setup.get('daylight_suitability','unknown') in ('unknown','suitable','unsuitable'))
             if 'rest_defaults' in setup: validate_rest_defaults(setup['rest_defaults'])
             require(setup.get('area_type', 'legacy') in ('legacy', 'room', 'common', 'bathroom', 'hallway'))
@@ -202,9 +213,18 @@ def validate_settings(rooms, inv):
         require(type(room['enabled']) is bool)
         require(type(room['purposes']) is list and len(room['purposes']) == len(set(room['purposes']))
                 and all(p in ('sleeping', 'recreation') for p in room['purposes']))
+        if setup and 'shabbat_overnight' in setup:
+            require('sleeping' in room['purposes'] and setup['shabbat_overnight'] in ('early', 'standard', 'late'),
+                    'invalid_mapping')
         require(type(room['shared_areas']) is list and len(room['shared_areas']) <= 20
                 and all(isinstance(a, str) for a in room['shared_areas']))
         require(type(room['roles']) is dict and set(room['roles']) in (set(ROLES), set(ROLES) - {'fans'}))
+        if setup and 'sleep_fan_defaults' in setup:
+            defaults = setup['sleep_fan_defaults']
+            assigned = room['roles'].get('fans', [])
+            require(type(defaults) is dict and type(assigned) is list and 'sleeping' in room['purposes']
+                    and all(rid in assigned and mode in ('on', 'off') for rid, mode in defaults.items()),
+                    'invalid_mapping')
         hvac = room['hvac']
         require(type(hvac) is dict and set(hvac) == {'mode', 'temperature', 'fan_mode', 'lead_minutes'} | ({'thermal'} if 'thermal' in hvac else set()))
         require(hvac['mode'] in ('none', 'preserve', 'temperature', 'profile', 'heat', 'cool'))
@@ -212,6 +232,9 @@ def validate_settings(rooms, inv):
         require(hvac['temperature'] is None or finite(hvac['temperature']))
         require(hvac['fan_mode'] is None or isinstance(hvac['fan_mode'], str) and len(hvac['fan_mode']) <= 100)
         require(type(hvac['lead_minutes']) is int and 0 <= hvac['lead_minutes'] <= 180)
+        if setup and 'daytime_defaults' in setup:
+            from .engine.daytime import validate_choices
+            validate_choices(setup['daytime_defaults'], daytime_options(room))
         if room['enabled']:
             enabled += 1
             require(aid in areas, 'invalid_mapping')
@@ -321,7 +344,7 @@ def workspace(settings, inv, snapshot):
     calendar = validate_calendar(snapshot)
     entities = {e['id']: e for e in inv['entities']}
     areas = {a['id']: a for a in [*inv['areas'],*planning_areas(settings['rooms'])]}
-    config = {'nap_nightlights': True, 'post_shutoff': settings.get('post_shutoff', False), 'schema_version': 2, 'rooms': {}, 'loads': {}, 'groups': {}, 'profiles': {}}
+    config = {'lighting_handoff': True, 'nap_nightlights': True, 'post_shutoff': settings.get('post_shutoff', False), 'schema_version': 2, 'rooms': {}, 'loads': {}, 'groups': {}, 'profiles': {}}
     label = lambda text: {'en': text[:100], 'he': text[:100]}
     rooms = {a: r for a, r in settings['rooms'].items() if ready(r)}
 
@@ -343,6 +366,12 @@ def workspace(settings, inv, snapshot):
             config['loads'][lid] = {'label': label(e['name']), 'physical_id': lid, 'owner': 'planner',
                                     'kind': 'hvac_power' if power_only else 'hvac' if role == 'hvac' else 'binary', 'capabilities': e['capabilities'] if role == 'hvac' and not power_only else {}}
             config['loads'][lid]['display'] = {'room': internal_id('room_', aid), 'area_type': rooms[aid].get('setup', {}).get('area_type', 'legacy'), 'role': 'fan' if role == 'fans' else role}
+            if role == 'fans':
+                # Earlier snapshots only inherited these defaults overnight.
+                config['nap_sleep_fans'] = True
+                mode = rooms[aid].get('setup', {}).get('sleep_fan_defaults', {}).get(rid)
+                if mode:
+                    config['loads'][lid]['sleep_fan_default'] = mode
             if role == 'hvac':
                 config['loads'][lid]['climate_rooms'] = [internal_id('room_', a) for a in rooms if climate_owner(a)==aid]
                 if rooms[aid]['hvac']['mode'] == 'none': config['loads'][lid]['climate_disabled'] = True
@@ -351,11 +380,14 @@ def workspace(settings, inv, snapshot):
             result.append(lid)
         return result
 
+    overnight_profiles = []
     for aid, room in sorted(rooms.items()):
         room_id = internal_id('room_', aid)
         config['rooms'][room_id] = label(areas[aid]['name'])
+        if options := daytime_options(room):
+            config.setdefault('daytime_defaults', {})[room_id] = {**options, **room.get('setup', {}).get('daytime_defaults', {})}
         targets(aid, 'main_lights'); targets(aid, 'night_lights')  # Mapped lights remain visible even without timing.
-        targets(aid, 'fans')  # Available to explicit activity windows; never scheduled implicitly.
+        targets(aid, 'fans')  # Snapshot assignments and defaults for dated sleep choices.
         phase = room_phases(room)
         for purpose in room['purposes']:
             gid = internal_id('group_', aid + purpose)
@@ -396,10 +428,13 @@ def workspace(settings, inv, snapshot):
             for name, delay, duration, en, he in variants:
                 window = {'start': {'anchor': 'candle_lighting', 'offset_minutes': delay},
                           'end': {'anchor': 'sunrise' if purpose == 'sleeping' else 'candle_lighting', 'offset_minutes': duration}}
-                config['profiles'][internal_id('profile_', aid + purpose + name)] = {'label': {'en': en, 'he': he}, 'room': room_id,
+                pid = internal_id('profile_', aid + purpose + name)
+                config['profiles'][pid] = {'label': {'en': en, 'he': he}, 'room': room_id,
                     'purpose': purpose, 'groups': [gid], 'window': window}
                 if purpose == 'sleeping':
-                    config['profiles'][internal_id('profile_', aid + purpose + name)]['rest_defaults'] = deepcopy(room.get('setup', {}).get('rest_defaults', {'nap_after_sunrise':480,'nap_duration':120,'lead_minutes':room['hvac']['lead_minutes'],'late_wake_after_sunrise':240}))
+                    config['profiles'][pid]['rest_defaults'] = deepcopy(room.get('setup', {}).get('rest_defaults', {'nap_after_sunrise':480,'nap_duration':120,'lead_minutes':room['hvac']['lead_minutes'],'late_wake_after_sunrise':240}))
+                    if room.get('setup', {}).get('shabbat_overnight') == name:
+                        overnight_profiles.append(pid)
             if purpose == 'recreation':
                 # Daytime is independent of the evening selection. Preserve the
                 # room's main/HVAC/bathroom policies, excluding its night handoff.
@@ -522,7 +557,17 @@ def workspace(settings, inv, snapshot):
     plan = {'schema_version': 2, 'language': 'en', 'snapshot': deepcopy(snapshot),
             'availability': [{'id': 'home_1', 'start': snapshot['preparation_start'], 'end': snapshot['end'], 'state': 'unset'}],
             'room_uses': [], 'meals': [], 'groups': []}
+    # Seed ordinary editable uses once. Never infer home availability from a default.
+    shabbat_ids = {s['id'] for s in snapshot['segments'] if s['kind'] == 'shabbat'}
     for sid, seg in calendar['segments'].items():
+        if sid in shabbat_ids:
+            for pid in overnight_profiles:
+                profile = config['profiles'][pid]
+                times = {key: (seg[ref['anchor']] + timedelta(minutes=ref['offset_minutes']))
+                         .astimezone(calendar['zone']).isoformat() for key, ref in profile['window'].items()}
+                plan['room_uses'].append({'id': internal_id('use_', sid + ':' + pid), 'room': profile['room'],
+                                          'purpose': 'sleeping', 'segment': sid, 'control': 'planner',
+                                          'profile': pid, **times})
         for kind, anchor, delay, duration in [('evening', seg['candle_lighting'], 120, 180), ('daytime', seg['sunrise'], 300, 120)]:
             start = max(seg['start'], min(anchor + timedelta(minutes=delay), seg['end'] - timedelta(minutes=1)))
             end = min(start + timedelta(minutes=duration), seg['end'])

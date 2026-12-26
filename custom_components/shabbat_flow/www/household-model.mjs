@@ -70,3 +70,63 @@ export function plannerIssueDetails(issues,inventory,rooms){
   return {...issue,name:entity?.name??entity?.entity_id??issue.id,entity_id:entity?.entity_id??issue.id,areas};
  });
 }
+
+export function setSleepFanDefault(room,id,mode){
+ const preferences={...room.setup.sleep_fan_defaults};
+ if(mode==='none')delete preferences[id];
+ else preferences[id]=mode;
+ if(Object.keys(preferences).length)room.setup.sleep_fan_defaults=preferences;
+ else delete room.setup.sleep_fan_defaults;
+}
+
+export function roomDaytimeRoles(room){
+ if(!room.purposes?.includes('sleeping'))return [];
+ return ['hvac','fans'].filter(role=>room.roles[role]?.length||
+  (role==='hvac'&&room.climate_source&&room.hvac.mode!=='none'));
+}
+
+export function setRoomDaytime(room,role,enabled){
+ const prefs={...room.setup.daytime_defaults};
+ if(enabled&&roomDaytimeRoles(room).includes(role))prefs[role]=true;
+ else delete prefs[role];
+ if(Object.keys(prefs).length)room.setup.daytime_defaults=prefs;
+ else delete room.setup.daytime_defaults;
+}
+
+export const overnightProfiles=Object.freeze(['early','standard','late']);
+export function setShabbatOvernight(room,profile){
+ if(!room.purposes.includes('sleeping')||profile==='')delete room.setup.shabbat_overnight;
+ else if(overnightProfiles.includes(profile))room.setup.shabbat_overnight=profile;
+ else throw Error('invalid_mapping');
+}
+
+export function setRoomPurpose(room,purpose,enabled){
+ room.purposes=enabled?[...room.purposes,purpose]:room.purposes.filter(p=>p!==purpose);
+ if(purpose==='sleeping'&&!enabled){
+  delete room.setup.sleep_fan_defaults;
+  delete room.setup.daytime_defaults;
+  delete room.setup.shabbat_overnight;
+ }
+}
+
+export function setClimateSource(room,source){
+ if(source){room.climate_source=source;room.hvac.mode='preserve';}
+ else{
+  delete room.climate_source;
+  room.hvac.mode='none';
+  if(!room.roles.hvac.length)setRoomDaytime(room,'hvac',false);
+ }
+}
+
+export function setLinkedClimateMode(room,mode){
+ room.hvac.mode=mode;
+ if(mode==='none')setRoomDaytime(room,'hvac',false);
+}
+
+export function setRoomRole(room,role,id,enabled){
+ const selected=room.roles[role]??[];
+ room.roles[role]=enabled?[...selected,id]:selected.filter(k=>k!==id);
+ if(role==='fans'&&!enabled)setSleepFanDefault(room,id,'none');
+ if(!enabled&&Object.hasOwn(room.setup?.daytime_defaults??{},role)&&!roomDaytimeRoles(room).includes(role))
+  setRoomDaytime(room,role,false);
+}

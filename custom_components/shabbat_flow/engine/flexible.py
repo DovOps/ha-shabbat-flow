@@ -27,7 +27,7 @@ def comfort(value):
 
 def expand(config,plan):
     """Transform opt-in extensions into the unchanged generic demand compiler."""
-    from .schedule import digest, validate_configuration
+    from .schedule import digest, sleep_fan_modes, validate_configuration
     validate_configuration(config)
     c,p=deepcopy(config),deepcopy(plan); f=p.pop('flex'); cal=validate_calendar(p['snapshot'])
     keys(f,{'version','windows','meals','overrides','feedback'}); require(f['version']==1 and type(f['version']) is int)
@@ -48,6 +48,11 @@ def expand(config,plan):
     for entry in f['overrides']:
         keys(entry,{'load','mode'});references([entry['load']],c['loads']);choice(entry['mode'],('unchanged','replace'))
         require(entry['load'] not in overridden,'invalid_mapping');overridden.add(entry['load'])
+    if overridden:
+        for use in p.get('room_uses', []):
+            require(not overridden.intersection(sleep_fan_modes(c, use)), 'sleep_fan_conflict')
+        for nap in p.get('naps', []):
+            require(not overridden.intersection(sleep_fan_modes(c, nap, nap=True)), 'sleep_fan_conflict')
     if p.get('temporary_usage'):
         for entry in f['overrides']:
             if entry['mode'] != 'unchanged': continue
