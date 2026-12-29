@@ -22,9 +22,9 @@ export function previewCoverage(bundle,report){
   return [{id:load.physical_id,label:load.label,room:bundle.config.rooms[load.display?.room],included,reasons:state?.reasons??[],hint:state?.first_event?null:state?.planning_hint??'no_actions'}];
  });
 }
-export function renderCoverage(rows,lang,node,reason=k=>uxWords[lang][k]??uxWords[lang].unknown,frozen=false){
+export function renderCoverage(rows,lang,node,reason=k=>uxWords[lang][k]??uxWords[lang].unknown,frozen=false,compact=false){
  const w=uxWords[lang],root=node('section',undefined,'coverage-card');root.append(node('h3',w.coverage),node('p',w[frozen?'frozen_coverage':'coverage_hint'],'hint'));
  const groups=new Map();for(const row of rows){const room=name(row.room,lang)||w.other;if(!groups.has(room))groups.set(room,[]);groups.get(room).push(row);}
- for(const [room,devices]of groups){const detail=node('details');detail.open=true;const included=devices.filter(d=>d.included).length;detail.append(node('summary',`${room} · ${w.included}: ${included} · ${w.omitted}: ${devices.length-included}`));const list=node('ul');for(const d of devices){const line=node('li'),state=d.included?w.included:w.omitted;line.append(node('strong',name(d.label,lang)||d.id),node('span',' · '+state));if(!d.included)line.append(node('p',frozen?w.not_in_run:(d.reasons.length?d.reasons.map(reason).join(' '):reason(d.hint??'no_actions')),'hint'));list.append(line);}detail.append(list);root.append(detail);}
+ for(const [room,devices]of groups){const detail=node('details');const included=devices.filter(d=>d.included).length;detail.open=!compact||devices.some(d=>d.reasons.length);detail.append(node('summary',`${room} · ${w.included}: ${included} · ${w.omitted}: ${devices.length-included}`));const list=node('ul');for(const d of devices){const line=node('li'),state=d.included?w.included:w.omitted;line.append(node('strong',name(d.label,lang)||d.id),node('span',' · '+state));if(!d.included)line.append(node('p',frozen?w.not_in_run:(d.reasons.length?d.reasons.map(reason).join(' '):reason(d.hint??'no_actions')),'hint'));list.append(line);}detail.append(list);root.append(detail);}
  return root;
 }

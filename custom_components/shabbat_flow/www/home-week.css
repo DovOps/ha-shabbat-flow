@@ -1,0 +1,38 @@
+/* Scoped to the dated start page. */
+.topbar {padding-block: .8rem}
+.topbar label {display: grid; gap: .2rem; font-size: .78rem; flex: none}
+.brand-logo {width: 235px}
+main {padding-block-start: 1rem}
+.journey-nav {margin-bottom: 1rem}
+.period-hero {margin-block: 0 1rem}
+.period-hero h1 {margin: 0 0 .6rem; font-size: 1.1rem; color: #25565d}
+.week-content {display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 1.75rem; align-items: center}
+.week-dates {margin: 0; font-size: clamp(1.4rem, 2.4vw, 1.9rem); font-weight: 720; line-height: 1.18}
+.week-zone {margin: .5rem 0 0; font-size: .85rem; color: #435865; overflow-wrap: anywhere}
+.week-anchors {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin: .9rem 0 0}
+.week-anchors dt {font-size: .85rem; color: #425865}
+.week-anchors dd {margin: .25rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums}
+.week-actions {display: flex; flex-direction: column; gap: .65rem; align-items: stretch}
+.week-actions .hint, .week-actions .error {margin: 0; font-size: .92rem}
+.week-actions .planner-primary {display: flex; align-items: center; justify-content: center; text-align: center; padding: .8rem 1rem; font-size: 1.05rem; border-radius: .65rem; text-decoration: none}
+.week-actions button, .week-actions .command-link {min-height: 44px; overflow-wrap: anywhere}
+#upcoming .week-actions .command-link {display: flex; align-items: center; justify-content: center; margin: 0}
+.week-options {display: flex; flex-wrap: wrap; gap: .45rem}
+.week-options>* {flex: 1 1 auto}
+.week-options button {background: transparent; font-size: .9rem}
+.home-columns {gap: 1rem}
+.home-columns section, #house-summary {overflow-wrap: anywhere}
+.home-columns h2, #house-summary h2 {margin-block-end: .8rem}
+.home-columns p, #house-summary p {margin-block: .5rem}
+#house-summary {margin-block: 1rem}
+main :is(button,a):focus-visible {outline: 3px solid #005b89; outline-offset: 3px}
+@media (max-width: 700px) {
+  .topbar {gap: .7rem; padding: .65rem 1rem}
+  .brand-logo {width: 180px}
+  main {padding: .75rem .85rem 2rem}
+  .journey-nav {margin-bottom: .7rem; gap: .15rem}
+  .card {padding: 1rem}
+  .week-content {grid-template-columns: minmax(0,1fr); gap: 1rem}
+  .week-anchors {gap: .65rem}
+  .week-anchors dd {font-size: .95rem}
+}

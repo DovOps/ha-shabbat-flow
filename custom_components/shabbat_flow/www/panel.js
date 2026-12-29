@@ -14,6 +14,8 @@ const routes=new Map([
   ['GET /api/v2/household','shabbat_flow/household'],
   ['POST /api/v2/household','shabbat_flow/household'],
   ['POST /api/v2/household_plan','shabbat_flow/household_plan'],
+  ['GET /api/v2/usual','shabbat_flow/usual'],
+  ['POST /api/v2/usual','shabbat_flow/usual'],
   ['GET /api/v2/example','shabbat_flow/sample'],
   ['GET /api/v2/i18n','shabbat_flow/catalog'],
   ['GET /api/v2/calendar','shabbat_flow/calendar'],

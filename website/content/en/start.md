@@ -65,7 +65,15 @@ Open **House setup**. Map each room's main lights, night lights, HVAC and indepe
 
 ## 2. Prepare this dated period
 
-Return to **This period → Prepare** or **Continue draft**. Check the actual dates, timezone, candle lighting and end of the continuous observance. Choose home availability, overnight rooms, meals, naps and optional activity windows. Save progress in this browser. Drafts are not yet shared automatically between phones.
+In **This period**, check the dates, time zone, candle lighting and end time. If a schedule is already armed, open **View armed schedule** first.
+
+- **Prepare this period** starts fresh from House setup. Use this for a first plan, a holiday or several consecutive days.
+- **Use my usual Shabbat** starts a new draft for a single upcoming Shabbat using your [saved choices](room-options.md) and this week’s times. Choose it only if someone will be home throughout, including preparation.
+- **Resume saved draft** continues the draft for these dates in this browser. **Open earlier draft** keeps its original dates.
+
+For a single Shabbat, choose **Home for both family meals** or set dinner and lunch separately. To add a nap, open a bedroom, choose **+ Nap**, then **Apply to draft**. **Full planner** edits the same draft and lets you set partial days at home, exact times, guest arrangements and activities.
+
+Weekly edits stay with this draft. Use **Save draft** to keep it in this browser. There is no automatic save or arming. Choose **Review plan** to check what will run before you arm it.
 
 For guests sleeping in a common room, choose **Use as sleeping area** or **Add temporary room usage**. Set the exact From/Until dates; the observance day may begin the previous evening. Defaults are lights off and sleeping comfort. Keep selected night lights on their ordinary policy if needed. This assignment changes only the dated plan, not House setup. Copy day does not copy temporary assignments.
 

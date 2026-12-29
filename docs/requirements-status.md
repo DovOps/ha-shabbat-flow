@@ -327,3 +327,7 @@ Feature 039 is published at v0.40.0. Core/web, all three HA compatibility jobs, 
 [OD-FR-001–003 and OD-NFR-001](../specs/046-shabbat-overnight-default/spec.md) are implemented, tested and deployed privately. A setting save, fresh dated selection and lighting preview passed [verification](../specs/046-shabbat-overnight-default/verification.md). Physical acceptance remains open.
 
 The [source checks](../specs/045-daytime-and-lighting/verification.md#scoped-source-checks) cover these four changes separately. A later fix for saving consecutive room edits in the same form passed local regression checks.
+
+## My usual Shabbat · 2026-12-28
+
+[US-FR-001–006 and US-NFR-001](../specs/047-usual-shabbat/spec.md) are implemented, tested and privately installed. The [verification record](../specs/047-usual-shabbat/verification.md) covers the dated entry, household preference, editable weekly summary, full planner, review and deployment checks. Live acceptance of a preference save and an armed weekend remains open.

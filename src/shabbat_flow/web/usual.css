@@ -1,0 +1,92 @@
+/* One draft and two views. Hide only the long form while the summary is active. */
+body:not([data-household-flow="plan"]) :is(#week-shell,#week-toggle,#weekly-issues),
+body[data-household-flow="plan"][data-week="quick"] :is(.planner-intro,.workflow-guide,#flow-nav,#plan-command-drawer,#period-form){display:none}
+body[data-week="quick"][data-household-flow="plan"] #status:not(.error){display:none}
+body[data-week="quick"] .topbar{padding-block:8px}
+body[data-week="quick"] .brand-logo{max-width:145px}
+body[data-week="quick"] main{max-width:1060px;padding-block-start:14px}
+body[data-week="quick"] .journey-nav{margin-block-end:12px;flex-wrap:nowrap;overflow:auto;justify-content:start;gap:4px;padding:4px}
+body[data-week="quick"] .journey-nav a{flex:none;min-height:39px;font-size:14px;white-space:nowrap}
+#week-shell,.week-sheet,.week-card,#weekly-issues{--week-green:#006960;--week-line:#d5e4e7;color:#122f44;overflow-wrap:anywhere}
+:is(#week-shell,.week-sheet,.week-card,#weekly-issues,#week-toggle) :is(button,select,summary),#week-toggle{cursor:pointer;min-height:44px;font:inherit;font-size:.9rem;line-height:1.32}
+:is(#week-shell,.week-sheet,.week-card,#weekly-issues) :is(button,summary){font-weight:650}
+:is(#week-shell,.week-sheet,.week-card,#weekly-issues) :is(button,select,summary):focus-visible,#week-toggle:focus-visible{outline:3px solid #006d95;outline-offset:2px}
+#week-title{margin:0;font-size:clamp(1.45rem,3.8vw,2rem);letter-spacing:-.03em}
+.week-row,.week-bar,.week-dates{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.week-dates{flex-wrap:wrap;color:#446273;font-size:.87rem;gap:4px 12px;margin-block:2px 0;font-variant-numeric:tabular-nums}
+.week-origin-row{margin-block:0 6px}
+.week-origin-row .week-note{margin:0}
+#week-usual{flex:none}
+.week-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:16px;align-items:start}
+.week-stack{display:grid;gap:14px}
+.week-card,#weekly-issues{padding:17px;border:1px solid var(--week-line);background:white;border-radius:16px;box-shadow:0 3px 12px #13364b04}
+.week-card h2,#weekly-issues h2{font-size:1.1rem;line-height:1.25;margin:0}
+.week-card .week-row{min-height:34px;font-size:.92rem}
+.week-card .week-row + .week-row{border-block-start:1px solid #e9eff2}
+.week-note,.week-warn,.week-sheet .hint{margin:6px 0;font-size:.85rem;line-height:1.43;color:#466173}
+.week-note:empty{display:none}
+.week-warn,#weekly-issues{background:#fff5de;color:#724406;border-radius:10px;padding:10px}
+.week-highlight{border-inline-start:3px solid var(--week-green);padding-inline-start:10px}
+button.week-link,button.week-room{color:var(--week-green);border:0;background:transparent;text-align:start;padding:6px}
+button.week-usual{color:#075850;border-color:#88bdb4;text-align:start;width:100%;background:#effaf7;margin-block-start:6px;padding:13px}
+button.week-mini{background:white;color:var(--week-green);border-color:#c8ddda;padding:8px 11px}
+:is(#week-shell,.week-sheet,.week-card) button:not(.primary):hover{color:#074d52;background:#eaf5f5}
+.week-room-line{gap:6px;padding-block:4px}
+.week-room-line button.week-room{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:10px;color:inherit;padding-inline:0}
+.week-room .ha-assigned-icon{margin:0;width:32px;height:32px;background:#e9f5fb;color:#175b7e;border-radius:10px}
+.week-room .ha-assigned-icon svg{max-width:22px;max-height:22px}
+.week-room span{min-width:0}
+.week-room small,.week-review small{display:block;font-weight:450;color:#476272;font-size:.82rem;line-height:1.45;margin-block-start:2px}
+.week-room .week-change{color:#05635d;font-weight:600}
+.week-room strong .week-change{display:inline}
+.week-extra button{display:block}
+body[data-week='quick'] #week-shell :is(button,select){scroll-margin-block:12px 92px}
+.week-bar{position:sticky;bottom:0;z-index:5;background:white;margin:12px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-radius:14px;border:1px solid var(--week-line);box-shadow:0 -4px 15px #143e5010}
+.week-progress{flex:1;font-size:.82rem}
+.week-progress .week-note{margin:1px 0}
+.week-bar button.primary,.week-sheet button.primary{background:var(--week-green);color:white;border-color:transparent}
+.week-review,.week-review .week-mini,#week-toggle,#weekly-issues{margin-block:12px}
+.week-card summary,.week-sheet summary{padding-block:12px;cursor:pointer}
+.week-sheet{padding:20px;border:none;border-radius:20px;width:min(490px,95vw);max-height:92vh;max-height:92dvh;overflow:auto;box-shadow:0 18px 65px #0526373a}
+.week-sheet::backdrop{background:#09273877}
+.week-sheet h2,.week-sheet h3{margin:0}
+.week-sheet h2{font-size:1.22rem}
+.week-sheet h3{margin-block-start:14px}
+.week-sheet .field,.week-card .field{margin:10px 0;display:flex;flex-direction:column;gap:4px}
+.week-sheet .field span,.week-card .field span{font-weight:600;font-size:.9rem}
+.week-sheet .toggle{gap:12px;align-items:center;justify-content:flex-start;font-size:.9rem;font-weight:550}
+.week-sheet select,.week-card select{min-width:0;width:100%;text-overflow:ellipsis;padding-inline:9px}
+.week-sheet details{margin:0;padding-block:0;border:0;border-block-end:1px solid var(--week-line);border-radius:0;background:white}
+.week-sheet .week-delete{color:#942416}
+.week-sheet .primary{display:block;width:100%;margin-block:10px}
+.week-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#weekly-issues button{display:block;margin-top:7px;text-align:start}
+#weekly-issues{scroll-margin:12px}
+@media(max-width:740px){
+ body[data-week="quick"] main{padding:8px 13px 36px}
+ body[data-week="quick"] .topbar{padding:7px 14px;gap:5px}
+ body[data-week="quick"] .brand-logo{max-width:132px}
+ body[data-week="quick"] .language{font-size:12px;gap:5px}
+ body[data-week="quick"] .journey-nav{margin-bottom:4px}
+ .week-grid{display:flex;flex-direction:column;gap:11px}
+ .week-stack{display:contents}
+ .week-card{width:100%;padding:12px 14px}
+ .week-rooms{order:1}
+ .week-extra{order:3}
+ .week-bar{padding-inline:9px;gap:6px}
+ .week-bar button{padding-inline:9px}
+ .week-bar .week-note{font-size:.76rem}
+ .week-room-line button.week-room{gap:6px}
+ .week-sheet{padding:16px}
+ .week-dates{font-size:.81rem}
+ .week-room-line{padding-block:2px}
+ .week-origin-row .week-note{font-size:.78rem}
+}
+@media(max-width:365px){
+ .week-room .ha-assigned-icon{display:none}
+ .week-pair{grid-template-columns:1fr;gap:0}
+ .week-bar{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding-block-start:5px}
+ .week-progress{grid-column:1/-1;text-align:center}
+}
+[dir=rtl] #week-title{letter-spacing:normal}
+[hidden]{display:none!important}

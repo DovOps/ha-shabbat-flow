@@ -1778,3 +1778,5 @@ test('bedroom power shortcut selects a shared unit for the whole plan and restor
   assert.deepEqual(b,before);
  }
 });
+import './usual.test.mjs';
+import './usual-home.test.mjs';

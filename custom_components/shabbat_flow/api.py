@@ -1,14 +1,17 @@
 """Bounded authenticated workflow API with native Activity outcomes."""
+import asyncio
 from datetime import datetime, timezone
 import json
 from zoneinfo import ZoneInfo
 from aiohttp import web
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import HomeAssistantView
 from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN, CALENDAR_FIELDS
 from .engine.compiler import PlanError
 from .engine.schedule import compile_schedule, digest
 from .activity import record, request_context, preview_intent
+from .usual import MAX_REVISION, valid_record
 
 MAX_BODY = 128 * 1024
 
@@ -292,6 +295,35 @@ class ClimateDirectionView(BaseView):
         except OSError:
             return self.response({'error': 'storage_failed'}, 500)
         return await self.get(request)
+
+
+class UsualView(BaseView):
+    url = "/api/shabbat_flow/usual"
+    name = "api:shabbat_flow:usual"
+
+    async def get(self, request):
+        self.check(request)
+        try:
+            return self.response(await self.hass.data[DOMAIN]["usual"].read())
+        except (HomeAssistantError, OSError, ValueError, TypeError, KeyError, RecursionError):
+            return self.response({"error": "storage_failed"}, 500)
+
+    async def post(self, request):
+        self.check(request)
+        try:
+            payload = await read_body(request)
+            if not valid_record(payload) or payload["revision"] == MAX_REVISION:
+                raise ValueError("invalid_request")
+        except (ValueError, TypeError, RecursionError):
+            return self.response({"error": "invalid_request"}, 400)
+        try:
+            # A disconnected client cannot release the revision lock mid-write.
+            saved = await asyncio.shield(self.hass.data[DOMAIN]["usual"].replace(payload))
+        except (HomeAssistantError, OSError, ValueError, TypeError, KeyError, RecursionError):
+            return self.response({"error": "storage_failed"}, 500)
+        if saved is None:
+            return self.response({"error": "stale_usual"}, 409)
+        return self.response(saved)
 
 
 class HouseholdPlanView(BaseView):

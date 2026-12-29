@@ -355,3 +355,7 @@ New plans support [nap fan inheritance](../specs/017-room-fan-bindings/spec.md),
 ## Recurring Shabbat overnight choices · 2026-12-26
 
 [Feature 046](../specs/046-shabbat-overnight-default/spec.md) lets a sleeping room opt into an editable overnight profile for Shabbat in new plans. Private development [rollout and preview checks](../specs/046-shabbat-overnight-default/verification.md) passed. Existing drafts keep their own times. Physical acceptance and publication remain separate.
+
+## Weekly planning from saved choices · 2026-12-28
+
+[My usual Shabbat](../specs/047-usual-shabbat/spec.md) supports explicit reuse of home, meals, sleeping arrangements, naps and daytime comfort with each new calendar. The detailed planner and explicit arming review remain available. The private development [installation and preview](../specs/047-usual-shabbat/verification.md) passed. Household use and public release are separate milestones.

@@ -13,6 +13,9 @@ WEB = Path(__file__).parent / 'web'
 MAX_BODY = 128 * 1024
 STATIC = {'/':('index.html','text/html'),'/app.mjs':('app.mjs','text/javascript'),'/model.mjs':('model.mjs','text/javascript'),'/style.css':('style.css','text/css')}
 
+for name in ('usual-words.mjs','usual-model.mjs','usual-editor.mjs','usual-week.mjs','usual.css','home-week.css',
+             'lighting-review.css', 'lighting-review.mjs', 'temporary-usage.mjs', 'climate-summary.mjs'):
+    STATIC['/'+name]=(name,'text/css' if name.endswith('.css') else 'text/javascript')
 STATIC['/guide.css']=('guide.css','text/css')
 STATIC['/adoption-guide.json']=('adoption-guide.json','application/json')
 for name in ('saved-rehearsal.html','saved-rehearsal.mjs','language.mjs','report-priority.mjs','loading.mjs','journey-words.mjs','home.html','home.mjs','armed-plans.html','armed-plans.mjs','ux-state.mjs','manage-plan.html','manage-plan.mjs','climate-settings.mjs','outdoor-climate.mjs','weekly-climate.mjs','climate-ui.mjs','guide.html','guide.mjs','rehearsal.mjs','execution.mjs','pdf-download.mjs','reports.html','reports.mjs','review-ui.mjs','navigation.mjs','observation.html','observation.mjs'):

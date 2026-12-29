@@ -13,7 +13,7 @@ export function operationalSummary(data){
  }]));
 }
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-export function setupPlanStatus({root,lang,onManageControl,compact=false}){
+export function setupPlanStatus({root,lang,onManageControl,onControl,compact=false}){
  let data=null,failed=false,busy=false,last=0,disposed=false;
  const t=k=>planStatusWords[lang()][k]??k;
  const date=(v,zone)=>new Intl.DateTimeFormat(lang(),{timeZone:zone,dateStyle:'medium',timeStyle:'short'}).format(new Date(v));
@@ -47,7 +47,13 @@ export function setupPlanStatus({root,lang,onManageControl,compact=false}){
  }
  async function update(force=false){
   if(disposed||busy||(!force&&Date.now()-last<5000))return;busy=true;last=Date.now();render();
-  try{const response=await request(compact?'/api/v2/execution':'/api/v2/observe',compact?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'status'})});if(!response.ok)throw Error();const next=await response.json();if(next.error||!Array.isArray(next.runs))throw Error();data=compact?{execution:next,runs:[]}:next;failed=false;}catch{failed=true;}finally{busy=false;if(!disposed)render();}
+  try{const response=await request(compact?'/api/v2/execution':'/api/v2/observe',compact?undefined:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'status'})});if(!response.ok)throw Error();const next=await response.json();if(next.error||!Array.isArray(next.runs))throw Error();data=compact?{execution:next,runs:[]}:next;failed=false;}catch{failed=true;}finally{
+   busy=false;
+   if(!disposed){
+    render();
+    if(compact)onControl?.(failed?null:data.execution.runs);
+   }
+  }
  }
  refresh.onclick=()=>update(true);const focus=()=>{if(!document.hidden)update();};window.addEventListener('focus',focus);
  const timer=setInterval(()=>{if(!document.hidden)update();},30000);render();update(true);

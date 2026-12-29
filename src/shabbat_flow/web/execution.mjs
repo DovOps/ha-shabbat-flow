@@ -66,7 +66,7 @@ Object.assign(executionWords.en,{try_title:'Try it in a room first?',try_help:'O
 Object.assign(executionWords.he,{try_title:'רוצים לנסות בחדר קודם?',try_help:'לבחירה: בדקו רגע מתוכנן לפני הדריכה. פתיחת החזרה אינה משנה דבר; בוחרים חדרים ומכשירים, בודקים ואז מאשרים שינויים אמיתיים בנפרד.',try_now:'נסו את התוכנית עכשיו',try_optional:'התצוגה מתאימה לכם? אפשר לדרוך גם ללא חזרה.'});
 Object.assign(executionWords.en,{saved_rehearsal:'Rehearse this saved schedule',device_list:'View included devices',saved_view:'View schedule / PDF',supporting_details:'Reports & execution details',saved_actions:'Show saved actions',make_changes:'Make changes',replacement_view:'View replacement schedule'});
 Object.assign(executionWords.he,{saved_rehearsal:'חזרה על התוכנית השמורה',device_list:'הצגת המכשירים שנכללו',saved_view:'תצוגת התוכנית ו־PDF',supporting_details:'דוחות ופרטי ביצוע',saved_actions:'הצגת הפעולות השמורות',make_changes:'הכנת שינויים',replacement_view:'הצגת התוכנית החלופית'});
-export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onState=()=>{},onEdit=()=>{},onRehearse=null,integrated=false,runId=null}){
+export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onState=()=>{},onEdit=()=>{},onRehearse=null,integrated=false,runId=null,week=null}){
  root.hidden=false;root.replaceChildren();const t=k=>executionWords[lang()][k]??uxWords[lang()][k]??uxWords[lang()].unknown;
  const status=element('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const runs=element('div'),reviewBox=element('div');let generation=0,statusGeneration=0;const expandedDevices=new Set(),expandedTools=new Set();
@@ -116,14 +116,16 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
   if(token!==generation||identity!==JSON.stringify(getBundle()))throw Error('changed');
   const requestId=crypto.randomUUID();let busy=false;
   const included=report.loads.filter(l=>l.first_event&&!l.reasons.length).map(l=>l.physical_id);
-  reviewBox.append(renderCoverage(previewCoverage(bundle,report),lang(),element,t));
+  const rows=previewCoverage(bundle,report);
+  const compact=week?.compactReview();
+  reviewBox.append(renderCoverage(rows,lang(),element,t,false,compact));
   reviewBox.append(element('h2',t('ready_actions')),element('p',`${t('start')}: ${date(report.start)} — ${t('end')}: ${date(report.end)}`),element('p',`${t('deadline')}: ${date(report.deadline)}`));
   const canArm=included.length&&report.has_home&&new Date(report.deadline)>new Date();
   const names=Object.fromEntries(report.loads.map(l=>[l.physical_id,l]));
   const skipped=report.events.filter(e=>e.action.state==='on'&&names[e.physical_id]?.contract?.on_suppressed).length;
   reviewBox.append(element('h3',`${t('ready_actions')}: ${included.length} · ${report.events.length-skipped} ${t(report.loads.some(l=>l.contract?.thermal)?'thermal_count':'scheduled_actions')}`));
   if(skipped)reviewBox.append(element('p',`${t('platform_skipped_count')}: ${skipped}`));
-  const readyEvents=element('details');readyEvents.open=true;readyEvents.append(element('summary',t('ready_actions')),timeline(report.events,names,bundle.plan.snapshot.timezone));
+  const readyEvents=element('details');readyEvents.open=!compact;readyEvents.append(element('summary',t('ready_actions')),timeline(report.events,names,bundle.plan.snapshot.timezone));
   if(report.events.length)reviewBox.append(readyEvents);
   const proofs=element('details');proofs.append(element('summary',t('information')));
   for(const load of report.loads.filter(l=>included.includes(l.physical_id))){
@@ -160,10 +162,14 @@ export function setupExecution({root,getBundle,isReady,lang,onChange=()=>{},onSt
   if(onRehearse){
    const invitation=element('section',undefined,'rehearsal-invitation');
    invitation.append(element('h3',t('try_title')),element('p',t('try_help')),button('try_now',onRehearse),element('p',t('try_optional'),'hint'));
-   reviewBox.append(invitation);
+   if(compact){
+    const option=element('details');option.append(element('summary',t('try_title')),invitation);
+    reviewBox.append(option);
+   }else reviewBox.append(invitation);
   }
   const actions=element('div',undefined,'flow-actions');actions.append(button('edit_plan',()=>onEdit()),arm);
   reviewBox.append(element('p',t('arm_meaning')),actions);status.textContent=t('not_armed');
+  if(compact)week.readiness(report,rows);
  };
  const showPreview=async()=>{const expected=generation+1;try{await preparePreview();status.className='';}catch(e){if(expected!==generation||e.message==='changed')return;reviewBox.replaceChildren(element('p',t('readiness_error'),'error'),button('retry',showPreview));status.textContent=t(e.message);status.className='error';}};
  const showStatus=async()=>{const token=++generation;reviewBox.replaceChildren();runs.hidden=false;try{await refresh();if(token===generation){status.textContent='';status.className='';}}catch(e){if(token===generation){status.textContent=t(e.message);status.className='error';}}};

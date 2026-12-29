@@ -213,3 +213,13 @@ Enable bathroom lighting while someone is home and select continuous daytime lig
 In **House setup**, edit a sleeping room and choose **Shabbat overnight default**. Early starts four hours after candle lighting and ends one hour after sunrise. Standard uses six and two hours respectively. Late uses eight and three. Select **No default** to clear the preference.
 
 Save and create a new plan. Each Shabbat night gets an editable stay. You can change the profile, adjust the times or remove that stay for one week. Check home or away separately. Yom Tov days without Shabbat, naps and existing drafts keep their own choices.
+
+## My usual Shabbat
+
+For a single Shabbat at home, open **My usual Shabbat** in the planner. Review dinner and lunch, then open any bedroom. **Follow House setup** uses the latest room defaults each time. You can choose a specific overnight profile or **No overnight stay**, add the room’s usual nap, and choose daytime A/C and fans separately.
+
+**All day while home** adds coverage from sunrise until the day ends. A/C still follows the unit’s current policy. Choosing **On by schedule** in the weekly draft skips the temperature check for that unit across all linked rooms for this plan only. Check the final shutoff setting before arming.
+
+To update an existing pattern, **Start from this draft’s choices** offers suggestions. Review what will repeat, check the confirmation box and select **Save my usual Shabbat**. Home Assistant shares these preferences across browsers. Saving or deleting them leaves drafts and schedules unchanged. Each new use recalculates times. Custom hours, individual fan changes, weekly power choices, guests and extra activities stay with the dated draft.
+
+If another browser changed the settings or a save is uncertain, close and reopen **My usual Shabbat** before retrying. If a room or device no longer matches, choose **Prepare this period** and review the usual settings. Saving again removes unavailable choices.

@@ -83,6 +83,16 @@ export function daytimeAcExcluded({config,plan},room){
     !plan.flex?.overrides?.some(o=>o.load===id&&['replace','unchanged'].includes(o.mode)));
 }
 
+export function daytimeHomeWindows(plan,segment){
+  const windows=[];
+  for(const window of plan.availability){
+    const start=Math.max(Date.parse(window.start),Date.parse(segment.sunrise));
+    const end=Math.min(Date.parse(window.end),Date.parse(segment.end));
+    if(window.state==='home'&&start<end)windows.push({start,end});
+  }
+  return windows;
+}
+
 // Show the requested scope separately from the actual compiled commands.
 export function daytimeSummary(bundle,segment,lang,t,format,showAll=false){
   const lines=[];
@@ -99,12 +109,7 @@ export function daytimeSummary(bundle,segment,lang,t,format,showAll=false){
     lines.push(parts.join(' · '));
   }
   if(active){
-    const times=[];
-    for(const window of bundle.plan.availability){
-      const start=Math.max(Date.parse(window.start),Date.parse(segment.sunrise));
-      const end=Math.min(Date.parse(window.end),Date.parse(segment.end));
-      if(window.state==='home'&&start<end)times.push(format(start)+' — '+format(end));
-    }
+    const times=daytimeHomeWindows(bundle.plan,segment).map(({start,end})=>format(start)+' — '+format(end));
     lines.unshift(times.length?t('bedroom_daytime')+' · '+times.join(', '):t('bedroom_daytime_no_home'));
   }
   return lines;
