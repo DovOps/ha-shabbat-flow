@@ -5,6 +5,7 @@ import re
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .engine.flexible import valid_finishes
 
 STORE_KEY = DOMAIN + ".usual"
 ROOM_ID = re.compile(r"room_[0-9a-f]{20}")
@@ -23,7 +24,8 @@ def valid_record(value):
     pattern = value["pattern"]
     if pattern is None:
         return True
-    if (type(pattern) is not dict or set(pattern) != {"schema_version", "home", "meals", "rooms"}
+    if (type(pattern) is not dict or set(pattern) - {"dinner"} != {"schema_version", "home", "meals", "rooms"}
+            or ("dinner" in pattern and not valid_finishes(pattern["dinner"]))
             or type(pattern["schema_version"]) is not int or pattern["schema_version"] != 1
             or pattern["home"] != "home"):
         return False

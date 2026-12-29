@@ -1,0 +1,1 @@
+Resolve once before linked windows are expanded. Retain inactive choices for switching. Keep explicit total duration separate from dated presets. Fail closed on ambiguous local times and avoid inferring a next-day end. Never capture weekly finishes into reusable defaults.

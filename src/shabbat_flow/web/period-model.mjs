@@ -193,6 +193,7 @@ export function setRoomChoice(bundle,segmentId,room,purpose,profileId){
   }
   plan.room_uses.push({id:existing?.id??nextId('use',plan.room_uses),room,purpose,segment:segmentId,
     control:profileId==='existing'?'existing':'planner',profile:profileId==='existing'?null:profileId,...window,
+    ...(existing?.finish&&profileId!=='existing'?{finish:existing.finish}:{}),
     ...(existing?.sleep_fan_overrides&&profileId!=='existing'?{sleep_fan_overrides:existing.sleep_fan_overrides}:{}),
     ...(existing?.sleep_fans&&profileId!=='existing'?{sleep_fans:existing.sleep_fans}:{}),
     ...(existing?.hvac_end&&profileId!=='existing'?{hvac_end:existing.hvac_end}:{})});
@@ -244,7 +245,7 @@ export function copyPreviousDay(bundle,targetId){
     for(const w of sourceWindows){const copy={...structuredClone(w),id:nextId('activity',f.windows),segment:targetId,start:shiftWallDays(w.start,days,zone),end:shiftWallDays(w.end,days,zone)};
       if(w.meal){const original=bundle.plan.meals.find(m=>m.id===w.meal),targetMeal=plan.meals.find(m=>m.segment===targetId&&m.kind===original?.kind);if(!targetMeal)continue;copy.meal=targetMeal.id;}f.windows.push(copy);}
     f.meals=f.meals.filter(m=>plan.meals.some(x=>x.id===m.id));
-    for(const setting of bundle.plan.flex.meals){const original=bundle.plan.meals.find(m=>m.id===setting.id);if(original?.segment!==source.id)continue;const targetMeal=plan.meals.find(m=>m.segment===targetId&&m.kind===original.kind);if(targetMeal){f.meals=f.meals.filter(m=>m.id!==targetMeal.id);f.meals.push({...setting,id:targetMeal.id});}}
+    for(const setting of bundle.plan.flex.meals){const original=bundle.plan.meals.find(m=>m.id===setting.id);if(original?.segment!==source.id)continue;const targetMeal=plan.meals.find(m=>m.segment===targetId&&m.kind===original.kind);if(targetMeal){f.meals=f.meals.filter(m=>m.id!==targetMeal.id);f.meals.push({...structuredClone(setting),id:targetMeal.id});}}
   }
   next=setDayHome(next,targetId,state);return next;
 }

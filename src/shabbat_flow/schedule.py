@@ -252,6 +252,26 @@ def compile_schedule(config, plan):
     if 'temporary_usage' in plan: bounded_list(plan['temporary_usage'], 100)
     if 'temporary_usage' in plan and plan['temporary_usage'] == []:
         return compile_schedule(config, {k:v for k,v in plan.items() if k != 'temporary_usage'})
+    # Resolve before overlap checks and shared evening lighting decisions.
+    rooms = plan.get('room_uses', [])
+    bounded_list(rooms, 300)
+    if any(isinstance(use, dict) and 'finish' in use for use in rooms):
+        from .flexible import finish_time
+        zone = validate_calendar(plan['snapshot'])['zone']
+        resolved = []
+        for use in rooms:
+            require(type(use) is dict)
+            if 'finish' in use:
+                require(use.get('purpose') == 'recreation' and use.get('control') == 'planner', 'invalid_mapping')
+                start, end = (parse_instant(use.get(k), zone) for k in ('start', 'end'))
+                use = use.copy()
+                end = finish_time(start, end, use.pop('finish'), zone)
+                use['end'] = end.astimezone(zone).isoformat()
+            resolved.append(use)
+        result = compile_schedule(config, {**plan, 'room_uses': resolved})
+        result['digest'] = digest({'base': result['digest'], 'finishes': sorted(
+            (u['id'], u['finish']) for u in rooms if 'finish' in u)})
+        return result
     if 'flex' in plan:
         from .flexible import expand
         expanded_config, expanded_plan, metadata = expand(config, plan)

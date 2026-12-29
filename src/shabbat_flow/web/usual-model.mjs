@@ -1,3 +1,4 @@
+import {validFinishes,setFinish} from './finish.mjs';
 // An undated set of suggestions. Only application to a fresh House workspace
 // may turn those choices into ordinary dated room uses and meal decisions.
 import {overnightProfiles} from './household-model.mjs';
@@ -55,7 +56,8 @@ function fail(code){
 }
 
 function checkPattern(pattern){
-  if(!exact(pattern,['schema_version','home','meals','rooms']) || pattern.schema_version !== 1 ||
+  if(!exact(pattern,['schema_version','home','meals','rooms',...(pattern&&Object.hasOwn(pattern,'dinner')?['dinner']:[])]) ||
+     (Object.hasOwn(pattern,'dinner')&&!validFinishes(pattern.dinner)) || pattern.schema_version !== 1 ||
      pattern.home !== 'home' || !exact(pattern.meals,slots) ||
      slots.some(key=>!meals.includes(pattern.meals[key])) ||
      !record(pattern.rooms) || Object.keys(pattern.rooms).length > 40)fail('usual_invalid');
@@ -119,6 +121,10 @@ export function applyUsual(fresh,pattern){
     for(const id of ids)checkRoom(fresh,id,pattern.rooms[id]);
     let next = setDayHome(fresh,sid,'home');
     for(const meal of fresh.plan.meals)next = setMealChoice(next,meal.id,pattern.meals[meal.kind]);
+    if(pattern.dinner){
+      const dinner=next.plan.meals.find(m=>m.kind==='evening');
+      for(const [choice,rule] of Object.entries(pattern.dinner))setFinish(next.plan,dinner.id,choice,rule);
+    }
     for(const id of ids){
       const room = pattern.rooms[id];
       if(room.overnight !== 'inherit'){

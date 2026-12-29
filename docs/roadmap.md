@@ -359,3 +359,7 @@ New plans support [nap fan inheritance](../specs/017-room-fan-bindings/spec.md),
 ## Weekly planning from saved choices · 2026-12-28
 
 [My usual Shabbat](../specs/047-usual-shabbat/spec.md) supports explicit reuse of home, meals, sleeping arrangements, naps and daytime comfort with each new calendar. The detailed planner and explicit arming review remain available. The private development [installation and preview](../specs/047-usual-shabbat/verification.md) passed. Household use and public release are separate milestones.
+
+## Seasonal dinner and evening timing
+
+[Flexible finishes](../specs/048-finish-times/spec.md) are implemented locally for meals, evening rooms and custom activities. Family and hosting dinner preferences can be reused independently. Private installation and dated previews passed. A live seasonal check remains open.

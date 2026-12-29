@@ -1,3 +1,4 @@
+import {finishTime,finishEditor,setFinish} from './finish.mjs';
 import {dayHomeState} from './period-model.mjs';
 import {DEFAULT_DWELL_MINUTES} from './climate-ui.mjs';
 import {zonedISO,localDateTimeValue,localDateTimeCandidates,restClockTime,markDayHomeFromUse} from './period-model.mjs';
@@ -5,8 +6,31 @@ import {offsetControl} from './time-input.mjs';
 import {itemIcon} from './ha-icons.mjs';
 export const mealPresets={early:{duration:90,cleanup:30},family:{duration:180,cleanup:60},hosting:{duration:240,cleanup:60}};
 export const emptyFlex=()=>({version:1,windows:[],meals:[],overrides:[],feedback:[]});
-export function mealPreset(bundle,id,preset){const next=structuredClone(bundle),f=next.plan.flex??=emptyFlex();f.meals=f.meals.filter(m=>m.id!==id);if(preset!=='custom')f.meals.push({id,preset,...mealPresets[preset]});return next;}
-export function effectiveMealEnd(bundle,meal){const entry=bundle.plan.flex?.meals.find(m=>m.id===meal.id);return entry?new Date(+new Date(meal.start)+(entry.duration+entry.cleanup)*60000).toISOString():meal.end;}
+export function mealPreset(bundle,id,preset){
+ const next=structuredClone(bundle),f=next.plan.flex??=emptyFlex();
+ const finishes=f.meals.find(m=>m.id===id)?.finishes;
+ f.meals=f.meals.filter(m=>m.id!==id);
+ if(preset!=='custom'||finishes)f.meals.push({id,...(finishes?{finishes}:{}),...(preset==='custom'?{}:{preset,...mealPresets[preset]})});
+ return next;
+}
+function plannedEnd(bundle,meal){
+ const entry=bundle.plan.flex?.meals.find(m=>m.id===meal.id);
+ return entry?.preset&&Number.isFinite(Date.parse(meal.start))?new Date(+new Date(meal.start)+(entry.duration+entry.cleanup)*60000).toISOString():meal.end;
+}
+function mealRule(bundle,meal){
+ return bundle.plan.flex?.meals.find(m=>m.id===meal.id)?.finishes?.[meal.choice];
+}
+export function effectiveMealEnd(bundle,meal){
+ return finishTime(meal.start,plannedEnd(bundle,meal),mealRule(bundle,meal),bundle.plan.snapshot.timezone)??'';
+}
+export function mealFinishEditor(bundle,meal,changed,title){
+ const editor=finishEditor({lang:bundle.plan.language,rule:mealRule(bundle,meal),title,
+   start:meal.start,end:plannedEnd(bundle,meal),zone:bundle.plan.snapshot.timezone,
+   onChange:rule=>{setFinish(bundle.plan,meal.id,meal.choice,rule);changed();}});
+ editor.dataset.finishPreview='';
+ editor.refreshPreview=()=>editor.refreshFinish(meal.start,plannedEnd(bundle,meal));
+ return editor;
+}
 export function windowDefaults(bundle,segment,room){let i=1;const windows=bundle.plan.flex?.windows??[];while(windows.some(w=>w.id==='activity_'+i))i++;return {id:'activity_'+i,room,segment:segment.id,category:'recreation',start:restClockTime(segment,'11:00',bundle.plan.snapshot.timezone),end:restClockTime(segment,'16:00',bundle.plan.snapshot.timezone),targets:[],hvac:[],policy:'none',comfort:{mode:'cool',target:23,tolerance:1,hysteresis:.5,...DEFAULT_DWELL_MINUTES,sensor:'',unit:'C',signals:[]},release:'off',home_only:true,sleep_conflict:'review',initial_state:'review',resume:'unknown'};}
 export async function physicalId(registryId){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(registryId));return 'load_'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('').slice(0,20);}
 export const words={en:{title:'Activities, fans and comfort',help:'Optional dated windows. Existing room schedules remain unless you explicitly replace a device’s schedule below. Save the plan to retain these choices. No device control.',add:'Add activity window',room:'Room',category:'Activity',recreation:'Daytime recreation',playtime:'Bedroom playtime',service:'Hallway / service lighting',fan:'Independent fan (preview only)',appliance:'Outlet appliance (preview only)',start:'Start',end:'End',clock:'Local date and time',candles:'Candle lighting offset',sunrise:'Sunrise offset',sunset:'Sunset offset',period_end:'End of day / observance segment',offset:'Offset (HH:MM)',targets:'Lights / fans / outlets for this window',hvac:'HVAC for this window',policy:'HVAC policy',none:'Do not request HVAC',scheduled:'Scheduled throughout this window',gated:'Temperature-gated (observe only)',replace:'Replace existing plan demands for selected HVAC',replace_help:'Required for temperature gating. Removes other planned demands for these units across this whole period; add every desired sleep/meal/activity window here.',release:'At window end',off:'Request Off (except final boundary if final shutoff is disabled)',existing:'Leave release to existing automation',leave:'Leave unchanged',home:'Only during explicitly Home periods',sleep:'Overlap with sleeping',review:'Block until reviewed',allow:'Allow explicitly',remove:'Remove',comfort:'Temperature comparison (does not set thermostat)',mode:'Operating interpretation',cool:'Cooling',heat:'Heating',target:'Comparison target',tolerance:'On tolerance — strictly greater than',hysteresis:'Return band',minimum_on:'Minimum On duration',minimum_off:'Minimum Off duration',sensor:'Temperature sensor',builtin:'Selected A/C room reading',signals:'Optional activity signals (any On; not occupancy)',initial:'Initial state responsibility',already_set:'Set before the period',resume:'Power restoration behavior',unknown:'Unverified',stays_off:'Stays off',resumes:'Resumes previous operation',overrides:'Optional load exclusions / replacement schedules',override_help:'Leave unchanged removes all planner demands for this device; it does not turn it off. Choose replacement only when defining all desired windows here.',normal:'Keep existing plan schedule',unchanged:'Leave unchanged / remove planner demands',replacement:'Use only activity windows',meal:'Meal duration preset',early:'Very early / short',family:'Family',hosting:'Entertaining / guests',custom:'Keep custom meal times',duration:'Meal duration',cleanup:'Cleanup buffer',meal_help:'Start stays candle-relative to the dated plan. Duration plus cleanup determines meal demand end. Separate room-use windows may keep devices on longer.',feedback:'Feedback for the next plan',feedback_help:'Reported experience only; does not modify or activate this plan.',intentional:'Intentional new behavior',exceptional:'Exceptional period',configuration:'Configuration mismatch',comfort_issue:'Comfort issue',missing:'Missing observation',uncertain:'Uncertain',note:'Feedback note',add_feedback:'Add feedback',conditional:'Conditional HVAC eligibility — not guaranteed On',preview_only:'Preview / observation only; live eligibility not verified',import_title:'Add a fan, outlet or light from HA',import_button:'Add selected device to this plan',device:'Device',import_kind:'Load type',main_lights:'Main lighting',night_lights:'Night lighting',freeze:'Use selected thermostat target as comparison',freeze_help:'Copies the current target into this plan only. It does not change the thermostat.',no_inventory:'Additional devices unavailable here; existing plan mappings remain usable.',window_error:'Choose a valid time within this observance day.',conditional_note:'Temperature decisions need live evidence. Missing readings produce Unknown; no future On runtime is assumed.'},he:{title:'פעילויות, מאווררים ונוחות',help:'חלונות מתוארכים לבחירה. התוכניות הקיימות נשמרות אלא אם מחליפים אותן במפורש. יש לשמור את התוכנית. אין שליטה במכשירים.',add:'הוספת חלון פעילות',room:'חדר',category:'פעילות',recreation:'פעילות פנאי ביום',playtime:'משחק בחדר שינה',service:'תאורת מסדרון / שירות',fan:'מאוורר עצמאי (תצוגה בלבד)',appliance:'מכשיר בשקע (תצוגה בלבד)',start:'התחלה',end:'סיום',clock:'תאריך ושעה מקומיים',candles:'היסט מהדלקת נרות',sunrise:'היסט מהזריחה',sunset:'היסט מהשקיעה',period_end:'סוף היום / מקטע החג',offset:'היסט (שעות:דקות)',targets:'תאורה / מאווררים / שקעים לחלון זה',hvac:'מיזוג לחלון זה',policy:'מדיניות מיזוג',none:'ללא בקשת מיזוג',scheduled:'מיזוג לאורך החלון',gated:'לפי טמפרטורה (מעקב בלבד)',replace:'החלפת דרישות המיזוג הקיימות בתוכנית',replace_help:'נדרש למיזוג מותנה. מסיר דרישות אחרות ליחידות אלו לאורך כל התקופה; יש להגדיר כאן את כל חלונות השינה, הארוחות והפעילות.',release:'בסיום החלון',off:'בקשת כיבוי (למעט גבול החג אם כיבוי סופי מבוטל)',existing:'הכיבוי באוטומציה קיימת',leave:'ללא שינוי',home:'רק בזמנים שסומנו בבית',sleep:'חפיפה לשינה',review:'חסימה עד בדיקה',allow:'אישור מפורש',remove:'הסרה',comfort:'השוואת טמפרטורה (ללא שינוי התרמוסטט)',mode:'מצב להשוואה',cool:'קירור',heat:'חימום',target:'יעד להשוואה',tolerance:'סף הפעלה — גדול ממש',hysteresis:'טווח חזרה',minimum_on:'משך הפעלה מזערי',minimum_off:'משך כיבוי מזערי',sensor:'חיישן טמפרטורה',builtin:'קריאת החדר מהמזגן שנבחר',signals:'סימני פעילות לבחירה (אחד פועל; לא נוכחות)',initial:'אחריות למצב התחלתי',already_set:'מוגדר לפני התקופה',resume:'התנהגות בחזרת החשמל',unknown:'לא נבדק',stays_off:'נשאר כבוי',resumes:'חוזר לפעולה קודמת',overrides:'החרגות / החלפת לוחות זמנים למכשירים',override_help:'ללא שינוי מסיר דרישות מתוכננות ואינו מכבה את המכשיר. החלפה דורשת הגדרת כל החלונות הרצויים כאן.',normal:'שמירת לוח הזמנים הקיים',unchanged:'ללא שינוי / הסרת דרישות המתכנן',replacement:'חלונות פעילות בלבד',meal:'משך הארוחה',early:'מוקדם מאוד / קצר',family:'משפחה',hosting:'אירוח',custom:'שמירת שעות מותאמות',duration:'משך ארוחה',cleanup:'זמן פינוי',meal_help:'ההתחלה נשארת יחסית לנרות בתוכנית המתוארכת. משך הארוחה והפינוי קובעים את הסיום. שימוש נפרד בחדר עשוי להאריך פעולה.',feedback:'משוב לתוכנית הבאה',feedback_help:'דיווח חוויה בלבד; אינו משנה או מפעיל תוכנית.',intentional:'התנהגות חדשה מכוונת',exceptional:'תקופה חריגה',configuration:'אי התאמה בהגדרות',comfort_issue:'בעיית נוחות',missing:'חסר במעקב',uncertain:'לא ודאי',note:'הערת משוב',add_feedback:'הוספת משוב',conditional:'חלון מיזוג מותנה — אינו הבטחת הפעלה',preview_only:'תצוגה ומעקב בלבד; כשירות לשליטה לא אומתה',import_title:'הוספת מאוורר, שקע או תאורה מ־HA',import_button:'הוספת המכשיר לתוכנית',device:'מכשיר',import_kind:'סוג עומס',main_lights:'תאורה ראשית',night_lights:'תאורת לילה',freeze:'שימוש ביעד התרמוסטט להשוואה',freeze_help:'מעתיק את היעד לתוכנית בלבד. אינו משנה את התרמוסטט.',no_inventory:'מכשירים נוספים אינם זמינים כאן; המיפויים הקיימים ניתנים לשימוש.',window_error:'יש לבחור שעה תקינה בתוך יום החג.',conditional_note:'החלטות טמפרטורה דורשות נתוני אמת. קריאה חסרה מסומנת לא ידוע; אין תחזית הפעלה ודאית.'}};
@@ -23,11 +47,21 @@ export function renderFlexible({bundle,segment,node,lang,changed,render,inventor
  const btn=(key,fn)=>{const b=node('button',t(key));b.type='button';b.onclick=fn;return b;};
  const details=(key)=>{const d=node('details');d.append(node('summary',t(key)));return d;};
  const rooms=Object.entries(bundle.config.rooms).map(([k,v])=>[k,v[lang()]]);
+ function mealRange(m){
+   const range=node('p',undefined,'hint');
+   range.dataset.finishPreview='';
+   range.refreshPreview=()=>{
+     const end=effectiveMealEnd(bundle,m);
+     range.textContent=m.start&&end?localDateTimeValue(m.start,zone)+' → '+localDateTimeValue(end,zone):t('window_error');
+   };
+   range.refreshPreview();
+   return range;
+ }
  const meals=details('meal');meals.append(node('p',t('meal_help'),'hint'));
  for(const m of bundle.plan.meals.filter(m=>m.segment===segment.id&&m.kind!=='afternoon'&&dayHomeState(bundle.plan,segment)!=='away')){
   const d=node('div',undefined,'period-item');d.append(node('h3',m.kind==='evening'?(lang()==='he'?'ארוחת ערב':'Dinner'):(lang()==='he'?'ארוחת צהריים':'Lunch')));
   const entry=bundle.plan.flex?.meals.find(x=>x.id===m.id);d.append(select('meal',entry?.preset??'custom',['custom','early','family','hosting'].map(x=>[x,t(x)]),v=>{bundle.plan=mealPreset(bundle,m.id,v).plan;render();}));
-  if(entry){d.append(duration('duration',entry.duration,v=>entry.duration=v,15,600),duration('cleanup',entry.cleanup,v=>entry.cleanup=v,0,240));const end=zonedISO(+new Date(m.start)+(entry.duration+entry.cleanup)*60000,zone);d.append(node('p',localDateTimeValue(m.start,zone)+' → '+localDateTimeValue(end,zone),'hint'));}meals.append(d);
+  if(entry?.preset){d.append(duration('duration',entry.duration,v=>entry.duration=v,15,600),duration('cleanup',entry.cleanup,v=>entry.cleanup=v,0,240));d.append(mealRange(m));}meals.append(d);
  }if(dayHomeState(bundle.plan,segment)!=='away')root.append(meals);
  const time=(w,key)=>{
   const box=node('div'),saved=w.timing?.[key],mode=saved?.anchor??'clock';
@@ -39,6 +73,19 @@ export function renderFlexible({bundle,segment,node,lang,changed,render,inventor
   const d=details('category');d.open=true;d.className='period-item';d.querySelector('summary').textContent=(bundle.config.rooms[w.room]?.[lang()]??'')+' · '+t(w.category);
   d.append(select('bind_meal',w.meal??'',[['',t('independent')],...bundle.plan.meals.filter(m=>m.segment===segment.id).map(m=>[m.id,(m.kind==='evening'?t('dinner'):m.kind==='daytime'?t('lunch'):t('afternoon'))])],v=>{if(v)w.meal=v;else delete w.meal;render();}));
   d.append(select('room',w.room,rooms,v=>{w.room=v;render();}),select('category',w.category,['recreation','playtime','service','fan','appliance'].map(x=>[x,t(x)]),v=>{w.category=v;render();}),time(w,'start'),time(w,'end'));
+  if(!w.meal){
+    const editor=finishEditor({lang:lang(),rule:w.finish,start:w.start,end:w.end,zone,meal:false,
+    onChange:rule=>{if(rule)w.finish=rule;else delete w.finish;changed();}});
+    editor.dataset.finishPreview='';
+    editor.refreshPreview=()=>editor.refreshFinish(w.start,w.end);
+    d.append(editor);
+  }
+  else{
+    const linked=bundle.plan.meals.find(m=>m.id===w.meal);
+    if(linked&&['family','hosting'].includes(linked.choice)){
+      d.append(mealRange(linked));
+    }
+  }
   const pick=(field,key,hvac)=>{const list=details(key);for(const [id,load]of Object.entries(bundle.config.loads).filter(([id,l])=>(l.display?.room===w.room||(!l.display&&Object.values(bundle.config.profiles).some(p=>p.room===w.room&&p.groups.some(g=>bundle.config.groups[g].rules.some(r=>r.targets.includes(id))))))&&(hvac?l.kind==='hvac_power':l.kind==='binary'))){const label=check(load.label[lang()],w[field].includes(id),on=>{w[field]=on?[...w[field],id]:w[field].filter(x=>x!==id);});label.querySelector('span').prepend(itemIcon(load.physical_id));list.append(label);}d.append(list);};
   pick('targets','targets',false);d.append(select('policy',w.policy,['none','scheduled','gated'].map(x=>[x,t(x)]),v=>{w.policy=v;if(v==='none')w.hvac=[];render();}));
   if(w.policy!=='none'){pick('hvac','hvac',true);d.append(node('p',t('replace_help'),'hint'),btn('replace',()=>{for(const id of w.hvac){f().overrides=f().overrides.filter(o=>o.load!==id);f().overrides.push({load:id,mode:'replace'});}changed();render();}));}

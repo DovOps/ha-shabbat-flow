@@ -229,10 +229,19 @@ async function roundTrip(browser,lang,width){
     await at('#usual-confirm').waitFor();
     assert.equal(await at('#usual-confirm').isChecked(),false);
     assert.equal(api.writes.length,0);
+    for(const [choice,clock] of [['family','23:00'],['hosting','23:30']]){
+      const details=at('#usual-finish-'+choice);
+      await details.locator('summary').click();
+      await details.locator('select').selectOption('cap');
+      await details.locator('input[type=time]').fill(clock);
+      await details.locator('input[type=number]').fill('270');
+      await details.locator('summary').click();
+    }
     await at('#usual-confirm').check();
     await at('#usual-save').click();
     await at('dialog').waitFor({state:'detached'});
     const pattern = {schema_version:1,home:'home',meals:{evening:'family',daytime:'family'},
+      dinner:{family:{mode:'cap',clock:'23:00',minutes:270},hosting:{mode:'cap',clock:'23:30',minutes:270}},
       rooms:{[room]:{overnight:'inherit',nap:true,hvac:'all',fans:'inherit'}}};
     assert.deepEqual(api.writes,[{revision:0,pattern}]);
     assert.equal(await draft(),null);
@@ -241,6 +250,16 @@ async function roundTrip(browser,lang,width){
     // Applying the usual choices and then saving a one-week exception has
     // different effects on the shared preference and the local dated draft.
     await start('usual');
+    await at('#quick-meal-edit').click();
+    await at('#quick-evening').selectOption('hosting');
+    assert.match(await at('#quick-finish-evening summary').innerText(),/23:30/);
+    await at('#quick-evening').selectOption('family');
+    await at('#quick-finish-evening summary').click();
+    await at('#quick-finish-evening input[type=time]').fill('22:45');
+    await at('#quick-meals-done').click();
+    await at('#week-full').click();
+    assert.equal(await at('#day-meals .finish-editor input[type=time]').first().inputValue(),'22:45');
+    await at('#week-toggle').click();
     assert.match(await quick.innerText(),/14:00.*16:00/);
     await quick.click();
     await at('#quick-remove-nap').click();
@@ -254,6 +273,7 @@ async function roundTrip(browser,lang,width){
     await page.waitForFunction(()=>!!localStorage.getItem('shabbat-flow-household-draft-v2'));
     const saved = await draft();
     assert.equal(JSON.parse(saved).plan.naps.length,0);
+    assert.equal(JSON.parse(saved).plan.flex.meals[0].finishes.family.clock,'22:45');
     await start('saved');
     assert.doesNotMatch(await quick.innerText(),/14:00/);
     assert.deepEqual(api.usual,{revision:1,pattern});

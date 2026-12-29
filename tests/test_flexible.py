@@ -106,3 +106,55 @@ class FlexibleTests(unittest.TestCase):
   c=self.b['config'];c['loads']['extra_hvac']={'label':{'en':'Extra HVAC','he':'מיזוג נוסף'},'physical_id':'extra_hvac','kind':'hvac_power','capabilities':{},'owner':'planner'}
   f=self.flex();w=self.window();w.update(targets=[],hvac=['extra_hvac'],policy='gated');f['windows']=[w,{**copy.deepcopy(w),'id':'fixed','policy':'scheduled'}];f['overrides']=[{'load':'extra_hvac','mode':'replace'}]
   with self.assertRaises(PlanError):compile_schedule(**self.b)
+
+ def test_finish_after_cleanup_and_linked_or_independent_activity(self):
+  f=self.flex()
+  meal=self.b['plan']['meals'][0]
+  w=self.window()
+  self.b['config']['loads']['extra']={'label':{'en':'Light','he':'מנורה'},'physical_id':'extra','kind':'binary','capabilities':{},'owner':'planner'}
+  w.update(category='service',meal=meal['id'],targets=['extra'])
+  f['windows']=[w]
+  rules={'family':{'mode':'cap','clock':'22:30'},'hosting':{'mode':'fixed','clock':'23:30'}}
+  f['meals']=[{'id':meal['id'],'preset':'family','duration':180,'cleanup':60,'finishes':rules}]
+  def end():
+   return compile_schedule(**self.b)['flex']['activities'][0]['end'][11:16]
+  self.assertEqual(end(),'22:30')
+  meal['choice']='hosting'
+  self.assertEqual(end(),'23:30')
+  del w['meal']
+  w['timing']={'start':{'anchor':'candle_lighting','offset_minutes':120},
+               'end':{'anchor':'candle_lighting','offset_minutes':420}}
+  w['finish']={'mode':'cap','clock':'21:30'}
+  self.assertEqual(end(),'21:30')
+  w['finish']['clock']='16:00'
+  with self.assertRaisesRegex(PlanError,'invalid_time'):end()
+
+ def test_seasonal_dinner_and_invalid_wall_times(self):
+  from datetime import datetime,UTC
+  from zoneinfo import ZoneInfo
+  from shabbat_flow.flexible import finish_time
+  zone=ZoneInfo('America/New_York')
+  for date,expected in [('2027-01-08T18:20','22:50'),('2027-06-04T20:30','23:00')]:
+   start=datetime.fromisoformat(date).replace(tzinfo=zone).astimezone(UTC)
+   actual=finish_time(start,start,{'mode':'cap','minutes':270,'clock':'23:00'},zone)
+   self.assertEqual(actual.astimezone(zone).strftime('%H:%M'),expected)
+  for date,clock in [('2027-03-14','02:30'),('2027-11-07','01:30')]:
+   start=datetime.fromisoformat(date).replace(tzinfo=zone).astimezone(UTC)
+   with self.assertRaises(PlanError):finish_time(start,start,{'mode':'fixed','clock':clock},zone)
+
+ def test_evening_room_finish_precedes_overlap_and_release(self):
+  plan=self.b['plan']
+  use={'id':'evening_use','room':'room_a','purpose':'recreation','profile':'room_a_recreation',
+       'control':'planner','segment':'day_1','start':'2027-01-07T18:30:00+02:00',
+       'end':'2027-01-08T00:30:00+02:00','finish':{'mode':'cap','clock':'21:00'}}
+  plan['room_uses'].append(use)
+  actual=compile_schedule(**self.b)
+  self.assertTrue(actual['complete'])
+  self.assertEqual(use['end'][11:16],'00:30')
+  manual=copy.deepcopy(self.b)
+  room=manual['plan']['room_uses'][-1]
+  del room['finish']
+  room['end']='2027-01-07T21:00:00+02:00'
+  self.assertEqual(actual['events'],compile_schedule(**manual)['events'])
+  plan['room_uses'][0]['finish']=use['finish']
+  with self.assertRaises(PlanError):compile_schedule(**self.b)

@@ -55,7 +55,7 @@ const copy={
  create:['Set up my usual Shabbat','הגדרת השבת הרגילה שלי'],
  suggest:['Start from this draft’s choices','התחלה מבחירות הטיוטה הזו'],
  future:['Shared across this home. You choose when to use it. Saving leaves this draft and armed plans unchanged.','משותף לבית זה. אתם בוחרים מתי להשתמש. השמירה משאירה את הטיוטה והתוכניות הדרוכות ללא שינוי.'],
- exclusions:['Only the choices shown here will repeat. Each week uses fresh dates, room timings, fan defaults and climate rules. Custom times, individual fan changes, forced power, activities, extra meals and guests stay with their dated plan.','רק הבחירות המוצגות כאן יחזרו. בכל שבוע ייעשה שימוש בתאריכים, בזמני חדרים, בברירות מחדל למאווררים ובכללי מיזוג עדכניים. שעות מותאמות, שינויי מאוורר, הפעלה כפויה, פעילויות, ארוחות נוספות ואורחים נשארים בתוכנית המקורית.'],
+ exclusions:['Only the choices shown here will repeat. Each week uses fresh dates, room timings, fan defaults and climate rules. Other custom times, individual fan changes, forced power, activities, extra meals and guests stay with their dated plan.','רק הבחירות המוצגות כאן יחזרו. בכל שבוע ייעשה שימוש בתאריכים, בזמני חדרים, בברירות מחדל למאווררים ובכללי מיזוג עדכניים. שעות מותאמות אחרות, שינויי מאוורר, הפעלה כפויה, פעילויות, ארוחות נוספות ואורחים נשארים בתוכנית המקורית.'],
  newHome:['Use this pattern when someone will be home for the whole period','שימוש בתבנית זו כשמישהו יהיה בבית לכל התקופה'],
  night:['Overnight','לינה'],
  inherit:['Follow House setup','לפי הגדרות הבית'],

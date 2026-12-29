@@ -1,7 +1,7 @@
 import {dayHomeState,setDayHome,setMealChoice,availableProfiles,setRoomChoice,resolveWindowTime,
   daytimeChoices,daytimeAcExcluded,daytimeHomeWindows,setDaytimeChoice,addNap,sleepFanSummary} from './period-model.mjs';
 import {weeklyClimateZones,roomPowerControls,weeklyClimateWords} from './weekly-climate.mjs';
-import {effectiveMealEnd} from './flexible.mjs';
+import {effectiveMealEnd,mealFinishEditor} from './flexible.mjs';
 import {weekWords} from './usual-words.mjs';
 import {canUseUsual} from './usual-model.mjs';
 import {action,bedrooms,editUsual,el,field,mealOptions,sheet} from './usual-editor.mjs';
@@ -136,11 +136,12 @@ function roomSheet(bundle,id,t,update,full){
   draw();
 }
 
-function mealPanel(bundle,t,w,editing,change,draw,full){
+function mealPanel(bundle,t,w,editing,change,draw,full,changed){
   const panel=el('section',null,'week-card'),day=segment(bundle),state=dayHomeState(bundle.plan,day);
   const meals=bundle.plan.meals.filter(m=>m.kind==='evening'||m.kind==='daytime');
   const ordinary=meals.length===2&&meals[0].kind!==meals[1].kind&&['home','unset'].includes(state);
   const missing=meals.some(m=>m.choice==='unset');
+  if(meals.some(m=>['family','hosting'].includes(m.choice)&&!effectiveMealEnd(bundle,m)))editing=true;
   const h=buttonRow(el('h2',w.meals));
   panel.append(h);
   if(!ordinary){
@@ -160,6 +161,11 @@ function mealPanel(bundle,t,w,editing,change,draw,full){
     for(const m of meals)pair.append(field(t('meal_'+m.kind),mealOptions(t),m.choice,
       v=>change(setMealChoice(bundle,m.id,v),'quick-'+m.kind,true),'quick-'+m.kind));
     panel.append(pair);
+    for(const m of meals)if(['family','hosting'].includes(m.choice)){
+      const editor=mealFinishEditor(bundle,m,changed,t('meal_'+m.kind)+' · '+t(m.choice));
+      editor.id='quick-finish-'+m.kind;
+      panel.append(editor);
+    }
     if(!missing)h.append(action(w.done,()=>draw(false,'quick-meal-edit'),'week-link','quick-meals-done'));
   }else{
     h.append(action(w.edit,()=>draw(true,'quick-evening'),'week-link','quick-meal-edit'));
@@ -175,7 +181,7 @@ function mealPanel(bundle,t,w,editing,change,draw,full){
   return panel;
 }
 
-export function createWeek({getBundle,t,apply,preview,save,draftStatus,context}){
+export function createWeek({getBundle,t,changed,refreshFull,apply,preview,save,draftStatus,context}){
   let compact=true,editing=false;
   const shell=$('week-shell'),toggle=$('week-toggle');
   const redraw=(edit,focus)=>{editing=edit;render();$(focus)?.focus({preventScroll:true});};
@@ -184,7 +190,7 @@ export function createWeek({getBundle,t,apply,preview,save,draftStatus,context})
     $(focus)?.focus({preventScroll:true});
   }
   function full(id){
-    compact=false;render();
+    compact=false;refreshFull();
     const target=$(id||'period-form');
     if(target){
       for(let n=target;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
@@ -225,7 +231,7 @@ export function createWeek({getBundle,t,apply,preview,save,draftStatus,context})
     const top=buttonRow(heading,action(w.full,()=>full(),'week-link','week-full'));
     const source=el('p',w[context.label],'week-note week-origin');
     const main=el('div',null,'week-grid'),left=el('div',null,'week-stack');
-    const meals=mealPanel(b,t,w,editing,change,redraw,full);
+    const meals=mealPanel(b,t,w,editing,change,redraw,full,changed);
     const rows=el('section',null,'week-card week-rooms'),ids=bedrooms(b);
     const updates=changedRooms(b,context.start);
     rows.append(el('h2',w.beds),note(w.bedHelp));
@@ -298,7 +304,8 @@ export function createWeek({getBundle,t,apply,preview,save,draftStatus,context})
       card.append(buttonRow(el('h2',w.title),action(w.editPlan,()=>$('flow-nav').querySelector('button').click(),'week-link')));
       card.append(note(timeText(day.candle_lighting,b.plan.snapshot.timezone,lang,true)+' – '+timeText(day.end,b.plan.snapshot.timezone,lang,true)+' · '+b.plan.snapshot.timezone));
       const home=dayHomeState(b.plan,day);
-      card.append(note([home==='custom'?t('custom_windows'):t(home+'_state'),...b.plan.meals.map(m=>t('meal_'+m.kind)+' · '+t(m.choice))].join(' / ')));
+      card.append(note([home==='custom'?t('custom_windows'):t(home+'_state'),...b.plan.meals.map(m=>t('meal_'+m.kind)+' · '+t(m.choice)+
+        (['family','hosting'].includes(m.choice)?' '+interval(b,{...m,end:effectiveMealEnd(b,m)}):''))].join(' / ')));
       summary.append(el('summary',w.beds+' · '+w.changedRooms+' '+diff.size));
       for(const id of bedrooms(b)){
         const row=el('p',b.config.rooms[id][lang]+' · '+nightText(b,id,t,w),'week-note');

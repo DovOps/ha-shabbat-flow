@@ -247,3 +247,25 @@ test('a saved pattern follows the installation time zone across seasonal clock c
     assert.equal(compile(dated).complete,true);
   }
 });
+
+test('dinner choices carry separate finishes and weekly changes stay in the draft',async()=>{
+  const {setFinish,finishTime}=await import('../src/shabbat_flow/web/finish.mjs');
+  const {effectiveMealEnd,mealPreset}=await import('../src/shabbat_flow/web/flexible.mjs');
+  const pattern=choices();
+  pattern.dinner={family:{mode:'cap',minutes:270,clock:'23:00'},hosting:{mode:'fixed',clock:'23:30'}};
+  const draft=applyUsual(house(),pattern);
+  const {localDateTimeValue}=await import('../src/shabbat_flow/web/period-model.mjs');
+  const end=b=>localDateTimeValue(effectiveMealEnd(b,b.plan.meals[0]),b.plan.snapshot.timezone).slice(11,16);
+  assert.equal(end(draft),'23:00');
+  const host=setMealChoice(draft,'dinner','hosting');
+  assert.equal(end(host),'23:30');
+  setFinish(host.plan,'dinner','hosting',{mode:'duration',minutes:180});
+  assert.equal(end(host),'22:00');
+  assert.equal(end(setMealChoice(host,'dinner','family')),'23:00');
+  assert.equal(pattern.dinner.hosting.clock,'23:30');
+  assert.equal(captureUsual(host).pattern.dinner,undefined);
+  setFinish(host.plan,'dinner','hosting',null);
+  assert.equal(end(mealPreset(host,'dinner','early')),'21:00');
+  assert.equal(finishTime('2027-03-14T00:00:00-05:00',null,{mode:'fixed',clock:'02:30'},'America/New_York'),null);
+  assert.equal(finishTime('2027-11-07T00:00:00-04:00',null,{mode:'fixed',clock:'01:30'},'America/New_York'),null);
+});

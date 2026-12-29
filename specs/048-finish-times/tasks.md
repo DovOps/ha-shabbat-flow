@@ -1,0 +1,5 @@
+- [x] Validate optional preferences and dated rules.
+- [x] Add bilingual weekly, preference and detailed controls.
+- [x] Verify expansion, review, preference isolation and builds.
+- [x] Verify private installation and dated previews.
+- [ ] Validate live seasonal behavior during actual use.

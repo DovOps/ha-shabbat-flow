@@ -13,7 +13,7 @@ WEB = Path(__file__).parent / 'web'
 MAX_BODY = 128 * 1024
 STATIC = {'/':('index.html','text/html'),'/app.mjs':('app.mjs','text/javascript'),'/model.mjs':('model.mjs','text/javascript'),'/style.css':('style.css','text/css')}
 
-for name in ('usual-words.mjs','usual-model.mjs','usual-editor.mjs','usual-week.mjs','usual.css','home-week.css',
+for name in ('finish.mjs','usual-words.mjs','usual-model.mjs','usual-editor.mjs','usual-week.mjs','usual.css','home-week.css',
              'lighting-review.css', 'lighting-review.mjs', 'temporary-usage.mjs', 'climate-summary.mjs'):
     STATIC['/'+name]=(name,'text/css' if name.endswith('.css') else 'text/javascript')
 STATIC['/guide.css']=('guide.css','text/css')

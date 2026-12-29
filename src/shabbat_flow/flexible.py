@@ -1,6 +1,7 @@
 """Additive activity planning and deterministic comfort shadow evaluation. No actuators."""
 from copy import deepcopy
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+import re
 from math import isfinite
 from .compiler import require, keys, identifier, parse_instant, references
 from .planning import validate_calendar, bounded_list, choice
@@ -11,6 +12,42 @@ FEEDBACK = ('intentional','exceptional','configuration','comfort','missing','unc
 
 def numeric(v, lo, hi):
     require(type(v) in (int,float) and isfinite(v) and lo <= v <= hi)
+
+
+def valid_finish(rule):
+    if type(rule) is not dict:
+        return False
+    mode = rule.get('mode')
+    fields = {'mode'}
+    if mode in ('fixed', 'cap'):
+        fields.add('clock')
+        if type(rule.get('clock')) is not str or not re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', rule['clock']):
+            return False
+    if mode == 'duration' or (mode == 'cap' and 'minutes' in rule):
+        fields.add('minutes')
+        if type(rule.get('minutes')) is not int or not 15 <= rule['minutes'] <= 840:
+            return False
+    return mode in ('duration', 'fixed', 'cap') and set(rule) == fields
+
+
+def valid_finishes(rules):
+    return (type(rules) is dict and bool(rules) and set(rules) <= {'family', 'hosting'}
+            and all(valid_finish(rule) for rule in rules.values()))
+
+
+def finish_time(start, end, rule, zone):
+    """Resolve on the local start date, comparing instants in UTC."""
+    require(valid_finish(rule))
+    if 'minutes' in rule:
+        end = start + timedelta(minutes=rule['minutes'])
+    if 'clock' in rule:
+        wall = datetime.combine(start.astimezone(zone).date(), datetime.strptime(rule['clock'], '%H:%M').time())
+        candidates = {wall.replace(tzinfo=zone, fold=fold).astimezone(UTC) for fold in (0, 1)}
+        valid = [t for t in candidates if t.astimezone(zone).replace(tzinfo=None) == wall]
+        require(len(valid) == 1, 'invalid_time')
+        end = valid[0] if rule['mode'] == 'fixed' else min(end, valid[0])
+    require(end > start, 'invalid_time')
+    return end
 
 
 def comfort(value):
@@ -38,11 +75,30 @@ def expand(config,plan):
         require(entry['room'] in c['rooms'] or entry['room']=='')
         require(type(entry['note']) is str and len(entry['note'])<=2000)
     for entry in f['meals']:
-        keys(entry,{'id','preset','duration','cleanup'});choice(entry['preset'],('early','family','hosting','custom'))
-        numeric(entry['duration'],15,600);numeric(entry['cleanup'],0,240)
-        require(entry['id'] not in seen,'invalid_mapping');seen.add(entry['id'])
-        m=next((m for m in p['meals'] if m['id']==entry['id']),None);require(m is not None,'invalid_mapping')
-        m['end']=(parse_instant(m['start'],cal['zone'])+timedelta(minutes=entry['duration']+entry['cleanup'])).astimezone(cal['zone']).isoformat()
+        require(type(entry) is dict)
+        fields = {'id'}
+        if 'preset' in entry:
+            fields.update(('preset', 'duration', 'cleanup'))
+            choice(entry['preset'], ('early', 'family', 'hosting', 'custom'))
+            numeric(entry.get('duration'), 15, 600)
+            numeric(entry.get('cleanup'), 0, 240)
+        if 'finishes' in entry:
+            fields.add('finishes')
+            require(valid_finishes(entry['finishes']))
+        keys(entry, fields)
+        require(len(fields) > 1)
+        identifier(entry['id'])
+        require(entry['id'] not in seen, 'invalid_mapping')
+        seen.add(entry['id'])
+        m = next((m for m in p['meals'] if m['id'] == entry['id']), None)
+        require(m is not None, 'invalid_mapping')
+        start = parse_instant(m['start'], cal['zone'])
+        end = (start + timedelta(minutes=entry['duration'] + entry['cleanup'])
+               if 'preset' in entry else parse_instant(m['end'], cal['zone']))
+        rule = entry.get('finishes', {}).get(m['choice'])
+        if rule:
+            end = finish_time(start, end, rule, cal['zone'])
+        m['end'] = end.astimezone(cal['zone']).isoformat()
     # Explicit per-load choices remove old demands, never invent an initial Off.
     overridden=set()
     for entry in f['overrides']:
@@ -70,7 +126,7 @@ def expand(config,plan):
         group['rules']=[r for r in group['rules'] if r['targets']]
     ids=set()
     for w in f['windows']:
-        keys(w,{'id','room','segment','category','start','end','targets','hvac','policy','comfort','release','home_only','sleep_conflict','initial_state','resume'} | ({'meal'} if 'meal' in w else set()) | ({'timing'} if 'timing' in w else set()))
+        keys(w,{'id','room','segment','category','start','end','targets','hvac','policy','comfort','release','home_only','sleep_conflict','initial_state','resume'} | ({'finish'} if 'finish' in w else set()) | ({'meal'} if 'meal' in w else set()) | ({'timing'} if 'timing' in w else set()))
         identifier(w['id']);require(w['id'] not in ids,'invalid_mapping');ids.add(w['id'])
         require(w['room'] in c['rooms'] and w['segment'] in cal['segments'],'invalid_mapping')
         choice(w['category'],CATEGORIES);choice(w['policy'],('none','scheduled','gated'));comfort(w['comfort'])
@@ -86,6 +142,8 @@ def expand(config,plan):
         for target in w['targets']:
             role=c['loads'][target].get('display',{}).get('role')
             require(role not in ('fan','appliance') or w['category']==role,'invalid_mapping')
+        if 'finish' in w:
+            require(valid_finish(w['finish']))
         if 'timing' in w:
             require(type(w['timing']) is dict and set(w['timing']) <= {'start','end'})
             for side,timing in w['timing'].items():
@@ -99,6 +157,9 @@ def expand(config,plan):
             if meal['choice'] not in ('family','hosting'): continue
             w={**w,'start':meal['start'],'end':meal['end']}
         a,b=[parse_instant(w[k],cal['zone']) for k in ('start','end')];seg=cal['segments'][w['segment']]
+        if 'finish' in w and 'meal' not in w:
+            b = finish_time(a, b, w['finish'], cal['zone'])
+            w = {**w, 'end': b.astimezone(cal['zone']).isoformat()}
         require(cal['preparation_start']<=a<b<=seg['end'] and b>seg['start'],'invalid_sequence')
         if w['category']=='playtime' and w['sleep_conflict']=='review':
             require(not any(u['room']==w['room'] and u['purpose']=='sleeping' and parse_instant(u['start'],cal['zone'])<b and a<parse_instant(u['end'],cal['zone']) for u in p['room_uses']),'activity_sleep_conflict')

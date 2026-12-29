@@ -1,3 +1,4 @@
+import {finishEditor} from './finish.mjs';
 import {request} from './transport.mjs';
 import {availableProfiles,daytimeChoices} from './period-model.mjs';
 import {blankRoom,captureUsual,nightProfile} from './usual-model.mjs';
@@ -109,7 +110,22 @@ export async function editUsual({bundle,base,fromRevision,lang,t,announce}){
       picker.querySelector('select').required=true;
       meals.append(picker);
     }
-    form.append(meals,el('h3',w.beds),el('p',w.keep,'week-note'));
+    form.append(meals);
+    // Suggestions may change meal choices, never promote weekly finish edits.
+    if(saved.pattern?.dinner)inputs.dinner=structuredClone(saved.pattern.dinner);
+    for(const choice of ['family','hosting']){
+      const editor=finishEditor({lang,title:t('meal_evening')+' · '+t(choice),rule:inputs.dinner?.[choice],
+        onChange:rule=>{
+          if(rule)(inputs.dinner??={})[choice]=rule;
+          else if(inputs.dinner){
+            delete inputs.dinner[choice];
+            if(!Object.keys(inputs.dinner).length)delete inputs.dinner;
+          }
+        }});
+      editor.id='usual-finish-'+choice;
+      form.append(editor);
+    }
+    form.append(el('h3',w.beds),el('p',w.keep,'week-note'));
     const choices=new Map();
     for(const room of available){
       const state=structuredClone(pattern.rooms[room]??blankRoom()),panel=el('details');

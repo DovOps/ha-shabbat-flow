@@ -1,4 +1,5 @@
 import {sleepFanSummary,daytimeSummary} from './period-model.mjs';
+import {finishTime} from './finish.mjs';
 import {effectiveMealEnd} from './flexible.mjs';
 import {formatOffset} from './time-input.mjs';
 import {platformSummary,platformWords} from './outdoor-climate.mjs';
@@ -21,7 +22,7 @@ export function renderPrintReport({report,bundle,result,t,lang,dayLabel,node,tim
     section.append(node('h3',t('meals_title')));
     for(const meal of bundle.plan.meals.filter(m=>m.segment===segment.id))section.append(node('p',`${t('meal_'+meal.kind)}: ${t(meal.choice)} · ${date(meal.start)} — ${date(effectiveMealEnd(bundle,meal))}`));
     const uses=bundle.plan.room_uses.filter(u=>u.segment===segment.id);
-    if(uses.length){section.append(node('h3',t('report_uses')));for(const use of uses)section.append(node('p',`${bundle.config.rooms[use.room]?.[lang()]??use.room} · ${t(use.purpose)} · ${date(use.start)} — ${date(use.end)}`));}
+    if(uses.length){section.append(node('h3',t('report_uses')));for(const use of uses)section.append(node('p',`${bundle.config.rooms[use.room]?.[lang()]??use.room} · ${t(use.purpose)} · ${date(use.start)} — ${date(finishTime(use.start,use.end,use.finish,snapshot.timezone))}`));}
     for(const use of uses)for(const line of sleepFanSummary(bundle.config,use,lang(),t))
       section.append(node('p',[line,date(use.start)+' — '+date(use.end)].join(' · ')));
     for(const line of daytimeSummary(bundle,segment,lang(),t,date))section.append(node('p',line));

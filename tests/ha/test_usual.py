@@ -142,3 +142,18 @@ async def test_shape_bounds_and_excluded_data(host):
     assert decoded(await view.get(Request())) == EMPTY
     rooms.popitem()
     assert (await view.post(request(0, {**PATTERN, "rooms": rooms}))).status == 200
+
+
+@pytest.mark.asyncio
+async def test_dinner_rules_are_undated_and_atomic(host):
+    hass, _ = host
+    view, = [c.args[0] for c in hass.http.register_view.call_args_list if isinstance(c.args[0], UsualView)]
+    pattern = {**PATTERN, "dinner": {"family": {"mode": "cap", "clock": "23:00", "minutes": 270},
+                                    "hosting": {"mode": "fixed", "clock": "23:30"}}}
+    saved = {"revision": 1, "pattern": pattern}
+    assert decoded(await view.post(request(0, pattern))) == saved
+    for invalid in ({"mode": "cap", "clock": "24:00"}, {"mode": "duration", "minutes": True},
+                    {"mode": "fixed", "clock": "23:00", "date": "2027-01-01"}):
+        response = await view.post(request(1, {**pattern, "dinner": {"family": invalid}}))
+        assert response.status == 400
+        assert decoded(await view.get(Request())) == saved

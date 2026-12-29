@@ -331,3 +331,7 @@ The [source checks](../specs/045-daytime-and-lighting/verification.md#scoped-sou
 ## My usual Shabbat · 2026-12-28
 
 [US-FR-001–006 and US-NFR-001](../specs/047-usual-shabbat/spec.md) are implemented, tested and privately installed. The [verification record](../specs/047-usual-shabbat/verification.md) covers the dated entry, household preference, editable weekly summary, full planner, review and deployment checks. Live acceptance of a preference save and an armed weekend remains open.
+
+## Flexible finishes
+
+[FT-01–04](../specs/048-finish-times/spec.md) add optional fixed, duration and capped finishes to meal and activity planning. My usual Shabbat accepts separate undated family and hosting dinner rules. Weekly changes stay with the draft. Private development installation and read-back passed. Live event validation remains pending.
