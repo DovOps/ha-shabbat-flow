@@ -254,7 +254,7 @@ Feature 029 / AR-FR-001–005 and AR-NFR-001 add Friday 09:00 and candle-minus-t
 
 0.32.1 corrects the On-only nightlight eligibility mismatch. Existing armed plans remain immutable; an owner-reviewed replacement is required to add formerly excluded lights. Other unscheduled devices are not automatically enrolled. Whole-app UX review requested separately; recommendations do not authorize live setup changes.
 
-0.32.1 is deployed and live-validated (checkpoint 042). Package, restart, saved-state preservation and read-only readiness checks pass. The existing armed run remains unchanged; the owner must review and explicitly replace it to include the corrected nightlights. The independent UX recommendations are recorded in `docs/ux-review-2026-12.md` and are not implemented changes.
+0.32.1 is deployed and live-validated (checkpoint 042). Package, restart, saved-state preservation and read-only readiness checks pass. The existing armed run remains unchanged; the owner must review and explicitly replace it to include the corrected nightlights. The [independent UX review](ux-audits/ux-review-2026-12.md) records recommendations from this checkpoint.
 
 ## Phase 1 UX clarity — Feature 031
 Approved for local implementation: existing-journey clarity, coverage, draft/save status, exact-run management, EN/HE continuity and recoverable errors. Preserve scheduling and armed plans. Larger navigation/forms, shared drafts and safe replacement remain deferred. No production rollout is implied by local completion.

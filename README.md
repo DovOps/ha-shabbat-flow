@@ -66,6 +66,7 @@ The [developer guide](website/content/en/contributing.md) includes the workflow 
 - [Optional MCP/chat interface](specs/005-chat-interface/spec.md) (planned)
 - [Next implementation plan](specs/002-extensible-schedule-groups/plan.md)
 - [Product roadmap](docs/roadmap.md)
+- [UX audits and annotated screenshots](docs/ux-audits/README.md)
 
 ```sh
 PYTHONPATH=src python3 -m unittest discover -s tests -v

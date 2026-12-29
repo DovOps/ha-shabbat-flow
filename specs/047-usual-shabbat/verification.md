@@ -19,3 +19,9 @@ The isolated source build passed 156 core tests, 161 web tests, 451 integration 
 ## Private development installation
 
 A separate build containing this feature passed backup, restart, asset verification and read-only preview checks. Stored settings and run histories were unchanged. These checks did not save a household preference, arm a schedule or exercise physical devices. They do not constitute a public release.
+
+## UX audit archive
+
+The [weekly audit](../../docs/ux-audits/weekly-planning-2026-12-26.md) documents the measured layout, recovery cases and prototype separately from the later implementation. The three earlier documents match their original contents byte for byte. All three images embedded in the December 26 audit match the archived phone captures.
+
+The archive links eleven PNGs, including English and Hebrew examples. Visual inspection confirmed fictional labels. The PNGs contain no text or EXIF metadata. Repository links from the archive and the new references resolve to tracked files. The publication includes only Markdown and PNG changes. Raw logs, executable prototypes, local scripts and test data remain outside the archive.
